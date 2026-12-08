@@ -1,3 +1,9 @@
+# [v2.41.2](https://github.com/howard86/howardism/compare/v2.41.1...v2.41.2) (2026-12-08)
+
+## 🐛 Bug Fixes
+
+- [`db5f336e`](https://github.com/howard86/howardism/commit/db5f336e) fix(ci): publish the content marker in the Pages artifact
+
 # [v2.41.1](https://github.com/howard86/howardism/compare/v2.41.0...v2.41.1) (2026-11-24)
 
 ## 🐛 Bug Fixes
