@@ -1,3 +1,9 @@
+# [v2.41.3](https://github.com/howard86/howardism/compare/v2.41.2...v2.41.3) (2026-12-08)
+
+## 🐛 Bug Fixes
+
+- [`e2de358d`](https://github.com/howard86/howardism/commit/e2de358d) fix(ci): run CI on Node 26 so semantic-release 26 can release
+
 # [v2.41.2](https://github.com/howard86/howardism/compare/v2.41.1...v2.41.2) (2026-12-08)
 
 ## 🐛 Bug Fixes
