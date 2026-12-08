@@ -7,8 +7,8 @@ import {
   OPTIONAL_CONTENT_MANIFESTS,
 } from "./content-release";
 
-const TRAILING_DOT = /\.$/;
-const IPV4_HOST = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+const TRAILING_DOT = /\.$/u;
+const IPV4_HOST = /^(?:\d{1,3}\.){3}\d{1,3}$/u;
 
 export const MAX_SAMPLE_ARTICLES_PER_LOCALE = 32;
 export const MAX_SAMPLE_ASSETS = 64;

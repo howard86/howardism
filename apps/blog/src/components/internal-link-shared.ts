@@ -15,7 +15,7 @@ export const ARTICLES_PREFIX = "/articles/";
 /** Callers truncate the description to this before it reaches the preview. */
 export const PREVIEW_DESCRIPTION_MAX = 140;
 
-const SLUG_TERMINATOR_RE = /[?#/]/;
+const SLUG_TERMINATOR_RE = /[?#/]/u;
 
 export function extractArticleSlug(href: string): string | null {
   if (!href.startsWith(ARTICLES_PREFIX)) {

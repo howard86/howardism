@@ -23,7 +23,7 @@ export function SubjectChip({ tag, href }: SubjectChipProps) {
   if (href) {
     return (
       <InternalLink
-        className={`subject-chip ${SPACING} transition-colors hover:border-brand hover:text-brand`}
+        className={`subject-chip ${SPACING} hover:border-brand hover:text-brand transition-colors`}
         href={href}
       >
         {label}

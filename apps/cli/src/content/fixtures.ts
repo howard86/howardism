@@ -1,5 +1,4 @@
 /** biome-ignore-all lint/performance/noAwaitInLoops: Filesystem operations are deliberately serialized to bound memory and preserve snapshot/replacement order. */
-const STRUCTURE_PATTERNS = [/```/, /\|[^\n]+\|/];
 
 import { cp, lstat, mkdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -20,6 +19,8 @@ import { WikiSourcesManifestSchema } from "@howardism/article-contract/manifests
 import { extractHeroImage } from "../content-check";
 import { contentPaths } from "./paths";
 import { validateSnapshot } from "./validate";
+
+const STRUCTURE_PATTERNS = [/```/u, /\|[^\n]+\|/u];
 
 /** Deterministic curated coverage: domains, entity kinds, structure and both locales. */
 /** Copy a hero, plus whichever of its srcset variants the source carries. */

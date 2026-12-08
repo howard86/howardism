@@ -11,15 +11,13 @@ import { env } from "@/config/env";
 import { SOCIAL_LINKS } from "../social-links";
 import { ArticleLayout } from "./[slug]/article-layout";
 import { DOMAIN_META } from "./domain-meta";
+import type { ArticleHeading, ArticleMeta, Locale } from "./service";
 import {
-  type ArticleHeading,
-  type ArticleMeta,
   articleExists,
   getNavigableTagSet,
   getSiblings,
   hasTranslation,
   isTranslationStale,
-  type Locale,
 } from "./service";
 import { buildArticleBreadcrumbs, buildBlogPosting } from "./structured-data";
 

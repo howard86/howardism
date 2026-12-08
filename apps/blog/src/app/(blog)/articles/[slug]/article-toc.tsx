@@ -42,7 +42,7 @@ export function ArticleToc({
   return (
     <nav aria-label="On this page" className="font-mono text-xs">
       {!hideLabel && (
-        <div className="mb-3 font-medium text-foreground-subtle uppercase tracking-[0.16em]">
+        <div className="text-foreground-subtle mb-3 font-medium tracking-[0.16em] uppercase">
           On this page
         </div>
       )}
@@ -52,16 +52,16 @@ export function ArticleToc({
           return (
             <li
               className={cn(
-                "border-transparent border-l-2 pl-3 leading-[1.4] transition-colors",
+                "border-l-2 border-transparent pl-3 leading-[1.4] transition-colors",
                 heading.depth === 3 && "pl-6",
-                isActive && "border-[var(--article-accent)] text-foreground"
+                isActive && "text-foreground border-[var(--article-accent)]"
               )}
               key={heading.id}
             >
               <a
                 aria-current={isActive ? "location" : undefined}
                 className={cn(
-                  "no-underline transition-colors hover:text-foreground [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center",
+                  "hover:text-foreground no-underline transition-colors [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center",
                   isActive ? "text-foreground" : "text-foreground-subtle"
                 )}
                 href={`#${heading.id}`}

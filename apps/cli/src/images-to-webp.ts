@@ -20,9 +20,9 @@ import { ensureHeroVariants, pngToWebp, rewriteHeroImportToWebp } from "./webp";
 const ASSETS_DIR = contentPaths().assets;
 const ARTICLE_DIRS = [contentPaths().articles, contentPaths().translated];
 
-const PNG_SUFFIX = /\.png$/;
-const WEBP_SUFFIX = /\.webp$/;
-const MDX_SUFFIX = /\.mdx$/;
+const PNG_SUFFIX = /\.png$/u;
+const WEBP_SUFFIX = /\.webp$/u;
+const MDX_SUFFIX = /\.mdx$/u;
 /** sharp encodes off the libuv threadpool; more in flight than this just queues. */
 const TRANSCODE_CONCURRENCY = 8;
 

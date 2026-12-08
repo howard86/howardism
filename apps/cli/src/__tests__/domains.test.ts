@@ -9,9 +9,9 @@ import {
 } from "../import-wiki/domains.ts";
 import type { ParsedWikiFile } from "../import-wiki/parse.ts";
 
-const UNKNOWN_MOC_ERROR = /moc-nonsense/;
-const UNKNOWN_DOMAIN_ERROR = /nonsense-domain/;
-const UNCATALOGED_ERROR = /orphan-concept/;
+const UNKNOWN_MOC_ERROR = /moc-nonsense/u;
+const UNKNOWN_DOMAIN_ERROR = /nonsense-domain/u;
+const UNCATALOGED_ERROR = /orphan-concept/u;
 
 function page(
   slug: string,

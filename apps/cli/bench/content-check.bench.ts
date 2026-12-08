@@ -4,9 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { parseArticleGraph } from "@howardism/article-contract/manifests/graph";
-
+import type { ArticleRecord } from "../src/content-check";
 import {
-  type ArticleRecord,
   checkArticlesMeta,
   checkGraphSlugRefs,
   parseArticle,

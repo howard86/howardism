@@ -10,13 +10,14 @@
  * `EntityType` union and `ENTITY_TYPES` array. This file owns only the
  * derivation logic that maps entity slugs → types.
  */
-import { ENTITY_TYPES, type EntityType } from "@howardism/article-contract";
+import type { EntityType } from "@howardism/article-contract";
+import { ENTITY_TYPES } from "@howardism/article-contract";
 
 import type { ParsedWikiFile } from "./parse.ts";
 import { extractInternalSlugs } from "./wikilink.ts";
 
 const ENTITIES_MOC_SLUG = "moc-entities";
-const SECTION_HEADING_RE = /^###\s+(.+)$/gm;
+const SECTION_HEADING_RE = /^###\s+(?<title>.+)$/gmu;
 const ENTITY_TYPE_SET: ReadonlySet<string> = new Set(ENTITY_TYPES);
 
 /** `### <Heading>` text -> `EntityType`, sourced from `moc-entities.md`. */

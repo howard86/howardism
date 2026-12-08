@@ -8,7 +8,7 @@ import {
 import type { GlossaryEntry } from "../src/glossary/store.ts";
 import { bench, checksum, log, readCorpus } from "./harness.ts";
 
-const CAPITALISED_RE = /[A-Z][A-Za-z0-9]+/g;
+const CAPITALISED_RE = /[A-Z][A-Za-z0-9]+/gu;
 const GLOSSARY_SOURCE_FILES = 80;
 const SINGLE_TERMS = 1600;
 const PHRASE_TERMS = 400;

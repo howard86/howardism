@@ -9,7 +9,7 @@ export function TagChip({ tag, className }: TagChipProps) {
   return (
     <span
       className={cn(
-        "font-medium font-mono text-[0.625rem] text-brand uppercase tracking-[0.16em]",
+        "text-brand font-mono text-[0.625rem] font-medium tracking-[0.16em] uppercase",
         className
       )}
     >

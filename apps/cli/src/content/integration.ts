@@ -1,7 +1,8 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { type PreparationMetrics, prepareContent } from "./prepare";
+import type { PreparationMetrics } from "./prepare";
+import { prepareContent } from "./prepare";
 import { publishContent } from "./publish";
 import { r2Store } from "./r2";
 import { packageRelease } from "./release";

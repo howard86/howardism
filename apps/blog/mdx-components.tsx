@@ -21,7 +21,7 @@ interface MdxLinkLikeProps
   href?: string;
 }
 
-const EXTERNAL_HREF_RE = /^https?:\/\//i;
+const EXTERNAL_HREF_RE = /^https?:\/\//iu;
 
 function MdxTable(props: TableHTMLAttributes<HTMLTableElement>) {
   return (

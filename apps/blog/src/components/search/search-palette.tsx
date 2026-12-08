@@ -24,8 +24,10 @@ import { useArticleNav } from "@/components/article-nav-context";
 import { ArticleFindBar } from "../find/article-find";
 import { useFindHighlights } from "../find/use-find-highlights";
 import { ResultRow } from "./result-row";
-import { buildFacets, type Scope, ScopeBar } from "./scope-bar";
-import { loadSearchIndex, type SearchEntry } from "./search-data";
+import type { Scope } from "./scope-bar";
+import { buildFacets, ScopeBar } from "./scope-bar";
+import type { SearchEntry } from "./search-data";
+import { loadSearchIndex } from "./search-data";
 
 interface SearchPaletteProps {
   onOpenChange: (open: boolean) => void;
@@ -302,7 +304,7 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
               ))}
         </CommandList>
         {!articleScope && matches.length > shown.length && (
-          <div className="border-border border-t px-3 py-2 font-mono text-[10px] text-foreground-subtle uppercase tracking-[0.12em]">
+          <div className="border-border text-foreground-subtle border-t px-3 py-2 font-mono text-[10px] tracking-[0.12em] uppercase">
             Showing {shown.length} of {matches.length}
             {matches.length === RANK_LIMIT ? "+" : ""} — narrow with a filter
           </div>

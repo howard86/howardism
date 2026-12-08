@@ -5,8 +5,8 @@ import { join } from "node:path";
 
 import { chunkArticle } from "../translate/chunk.ts";
 import type { EngineRunner } from "../translate/engines.ts";
+import type { EngineOptions } from "../translate/index.ts";
 import {
-  type EngineOptions,
   runChunkedWithRetry,
   STRUCTURED_MAX_SOURCE_BYTES,
   sumUsages,
@@ -15,13 +15,13 @@ import {
 } from "../translate/index.ts";
 
 const SLUG = "chunked-fixture";
-const PART_RE = /PART (\d+) OF (\d+)/;
-const SOURCE_MARKER_RE = /\nSOURCE MDX — PART \d+ OF \d+\n/;
+const PART_RE = /PART (?<part>\d+) OF (?<total>\d+)/u;
+const SOURCE_MARKER_RE = /\nSOURCE MDX — PART \d+ OF \d+\n/u;
 const RETRY_FEEDBACK = "\n\nPREVIOUS ATTEMPT REJECTED";
-const FAILED_PART_2_RE = /^part 2\/\d+: /;
-const LINK_ERROR_RE = /Link URLs changed/;
-const MOSTLY_ENGLISH_RE = /^reassembled article: .*mostly English/;
-const PROSE_LINE_RE = /^(?:## |- |[A-Z])/;
+const FAILED_PART_2_RE = /^part 2\/\d+: /u;
+const LINK_ERROR_RE = /Link URLs changed/u;
+const MOSTLY_ENGLISH_RE = /^reassembled article: .*mostly English/u;
+const PROSE_LINE_RE = /^(?:## |- |[A-Z])/u;
 const ZH = "這是一段翻譯後的繁體中文內容，用來取代原本的英文段落。";
 
 const SOURCE = [
@@ -182,7 +182,7 @@ describe("runChunkedWithRetry", () => {
     expect(calls.every((c) => c.total === chunks.length)).toBe(true);
     const output = await Bun.file(outputAbsPath).text();
     expect(output).toBe(fakeTranslate(SOURCE));
-    expect(output.match(/^---$/gm)).toHaveLength(2);
+    expect(output.match(/^---$/gmu)).toHaveLength(2);
   });
 
   it("tells only part 1 to emit frontmatter, and inlines the DNT glossary", async () => {
@@ -222,7 +222,7 @@ describe("runChunkedWithRetry", () => {
     const outcome = await run(
       fakeRunner(calls, (part, call) =>
         call.part === 2
-          ? fakeTranslate(part).replace(/\]\([^)]*\)/g, "")
+          ? fakeTranslate(part).replace(/\]\([^)]*\)/gu, "")
           : fakeTranslate(part)
       )
     );

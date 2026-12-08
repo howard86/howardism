@@ -6,12 +6,14 @@ import {
   digestSchema,
   MAX_FILE_BYTES,
 } from "@howardism/article-contract/manifests/content-release";
+import type {
+  SampleFile,
+  SampleRelease,
+} from "@howardism/article-contract/manifests/sample-release";
 import {
   MAX_SAMPLE_ARTICLES_PER_LOCALE,
   MAX_SAMPLE_ASSETS,
   MAX_SAMPLE_RELEASE_BYTES,
-  type SampleFile,
-  type SampleRelease,
   SampleReleaseSchema,
 } from "@howardism/article-contract/manifests/sample-release";
 import { inventory, sha256 } from "./release";

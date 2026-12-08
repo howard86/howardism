@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
-
+import type { InlineSegment } from "@howardism/article-contract/markup";
 import {
-  type InlineSegment,
   parseInline,
   segmentsToText,
   titleFromSlug,

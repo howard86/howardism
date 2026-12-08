@@ -1,4 +1,4 @@
-const WORD_SPLIT = /[\s-]+/;
+const WORD_SPLIT = /[\s-]+/u;
 
 /** Domain acronyms that should render upper-case rather than title-cased. */
 const ACRONYMS = new Set([

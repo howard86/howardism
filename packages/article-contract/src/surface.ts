@@ -29,7 +29,7 @@ const asString = (value: unknown): string => {
 };
 
 const normalizeBody = (body: string): string =>
-  body.replace(/\r\n/g, "\n").trim();
+  body.replace(/\r\n/gu, "\n").trim();
 
 /**
  * A frontmatter parse the caller already has. Structurally what gray-matter

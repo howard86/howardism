@@ -3,7 +3,7 @@
 import { computeReadingTime } from "../src/import-wiki/transform.ts";
 import { bench, checksum, log, readCorpus } from "./harness.ts";
 
-const WORD_RE = /\b\w+\b/g;
+const WORD_RE = /\b\w+\b/gu;
 const WORDS_PER_MINUTE = 200;
 
 const corpus = readCorpus();

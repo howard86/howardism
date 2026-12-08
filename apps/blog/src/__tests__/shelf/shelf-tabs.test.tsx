@@ -6,6 +6,12 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { ClearReadingData } from "@/app/(blog)/shelf/clear-reading-data";
+import { ShelfStats } from "@/app/(blog)/shelf/shelf-stats";
+import { ShelfTabs } from "@/app/(blog)/shelf/shelf-tabs";
+import { resetReadingStoreCache } from "@/lib/reading-store";
+import { resetShelfManifestCache } from "@/lib/shelf-manifest";
+import type { ShelfManifestEntry } from "@/lib/shelf-rows";
 
 mock.module("next/navigation", () => ({
   useRouter: () => ({
@@ -15,13 +21,6 @@ mock.module("next/navigation", () => ({
     prefetch: () => undefined,
   }),
 }));
-
-import { ClearReadingData } from "@/app/(blog)/shelf/clear-reading-data";
-import { ShelfStats } from "@/app/(blog)/shelf/shelf-stats";
-import { ShelfTabs } from "@/app/(blog)/shelf/shelf-tabs";
-import { resetReadingStoreCache } from "@/lib/reading-store";
-import { resetShelfManifestCache } from "@/lib/shelf-manifest";
-import type { ShelfManifestEntry } from "@/lib/shelf-rows";
 
 afterEach(() => {
   cleanup();
@@ -76,22 +75,22 @@ globalThis.fetch = mock(() =>
 
 const HISTORY_KEY = "howardism:reading-history";
 const SAVED_KEY = "howardism:reading-saved";
-const ROW_TITLE = /Alpha Article/i;
-const BETA_TITLE = /Beta Article/i;
-const GAMMA_TITLE = /Gamma Article/i;
-const EMPTY_STATE = /fills itself as you read/i;
-const TAB_EMPTY_STATE = /nothing on your shelf yet/i;
-const FILTERED_EMPTY = /nothing on your shelf under/i;
-const TOMBSTONE = /no longer available/i;
-const ARCHIVED_TAG = /archived/i;
-const REMOVE_ALPHA = /remove alpha article from shelf/i;
-const DISMISS_GHOST = /dismiss ghost-slug/i;
-const PROGRESS_SORT = /^progress$/i;
-const BROWSE_LINK = /browse all articles/i;
-const AGENT_SYSTEMS_CHIP = /agent systems/i;
-const ALL_CHIP = /^all/i;
-const CLEAR_DATA = /clear reading data/i;
-const CONFIRM_CLEAR = /confirm clear/i;
+const ROW_TITLE = /Alpha Article/iu;
+const BETA_TITLE = /Beta Article/iu;
+const GAMMA_TITLE = /Gamma Article/iu;
+const EMPTY_STATE = /fills itself as you read/iu;
+const TAB_EMPTY_STATE = /nothing on your shelf yet/iu;
+const FILTERED_EMPTY = /nothing on your shelf under/iu;
+const TOMBSTONE = /no longer available/iu;
+const ARCHIVED_TAG = /archived/iu;
+const REMOVE_ALPHA = /remove alpha article from shelf/iu;
+const DISMISS_GHOST = /dismiss ghost-slug/iu;
+const PROGRESS_SORT = /^progress$/iu;
+const BROWSE_LINK = /browse all articles/iu;
+const AGENT_SYSTEMS_CHIP = /agent systems/iu;
+const ALL_CHIP = /^all/iu;
+const CLEAR_DATA = /clear reading data/iu;
+const CONFIRM_CLEAR = /confirm clear/iu;
 
 function seedHistory(
   entries: { slug: string; pct: number; ageMs?: number; firstAgeMs?: number }[]

@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-
-import {
-  type ComparePanel,
-  CompareView,
-} from "@/app/(blog)/compare/compare-view";
+import type { ComparePanel } from "@/app/(blog)/compare/compare-view";
+import { CompareView } from "@/app/(blog)/compare/compare-view";
 
 afterEach(cleanup);
 

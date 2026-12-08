@@ -82,7 +82,7 @@ export default async function ArticlesIndex() {
     <PlatePage
       bleed
       headerChildren={
-        <p className="mt-6 max-w-[680px] font-body text-[clamp(16px,2.2vw,18px)] text-muted-foreground leading-[1.55]">
+        <p className="font-body text-muted-foreground mt-6 max-w-[680px] text-[clamp(16px,2.2vw,18px)] leading-[1.55]">
           Every article in the wiki, grouped by kind: <em>Concept</em> notes,{" "}
           <em>Entity</em> profiles, and <em>Essay</em> pieces. Hover any title
           for a preview; click to enter.

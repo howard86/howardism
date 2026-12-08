@@ -18,15 +18,15 @@
  */
 export const CHUNK_TARGET_BYTES = 40_000;
 
-const FRONTMATTER_RE = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
-const FENCE_RE = /^\s*(`{3,}|~{3,})/;
-const H2_RE = /^## /;
-const BLANK_RE = /^\s*$/;
-const DISPLAY_MATH_FENCE_RE = /^\s*\$\$\s*$/;
-const JSX_CLOSE_RE = /^<\/[A-Za-z][\w.:-]*\s*>/;
-const JSX_OPEN_RE = /^<([A-Za-z][\w.:-]*)/;
-const TRAILING_WS_RE = /\s*$/;
-const LEADING_BLANK_LINES_RE = /^(?:[ \t]*\r?\n)+/;
+const FRONTMATTER_RE = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/u;
+const FENCE_RE = /^\s*(?<marker>`{3,}|~{3,})/u;
+const H2_RE = /^## /u;
+const BLANK_RE = /^\s*$/u;
+const DISPLAY_MATH_FENCE_RE = /^\s*\$\$\s*$/u;
+const JSX_CLOSE_RE = /^<\/[A-Za-z][\w.:-]*\s*>/u;
+const JSX_OPEN_RE = /^<(?<name>[A-Za-z][\w.:-]*)/u;
+const TRAILING_WS_RE = /\s*$/u;
+const LEADING_BLANK_LINES_RE = /^(?:[ \t]*\r?\n)+/u;
 
 /** HTML void elements: an unclosed `<br>` must not open a JSX block forever. */
 const VOID_ELEMENTS = new Set([

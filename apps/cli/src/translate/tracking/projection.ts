@@ -1,7 +1,5 @@
-import {
-  type TranslationRecord,
-  TranslationsManifestSchema,
-} from "@howardism/article-contract/manifests/translations";
+import type { TranslationRecord } from "@howardism/article-contract/manifests/translations";
+import { TranslationsManifestSchema } from "@howardism/article-contract/manifests/translations";
 
 export type { TranslationRecord } from "@howardism/article-contract/manifests/translations";
 

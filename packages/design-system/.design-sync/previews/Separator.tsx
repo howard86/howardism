@@ -2,7 +2,7 @@ import { Separator } from "@howardism/design-system";
 
 export const Horizontal = () => (
   <div className="w-80">
-    <h4 className="font-medium text-sm">Evals & Benchmarks</h4>
+    <h4 className="text-sm font-medium">Evals & Benchmarks</h4>
     <p className="text-muted-foreground text-sm">
       Measuring what agents can actually do.
     </p>

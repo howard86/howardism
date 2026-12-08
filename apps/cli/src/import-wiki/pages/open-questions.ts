@@ -1,9 +1,11 @@
 import type { WikiDomain } from "@howardism/article-contract";
+import type {
+  OpenQuestion,
+  OpenQuestionConcept,
+  OpenQuestionsManifest,
+} from "@howardism/article-contract/manifests/open-questions";
 import {
   OPEN_QUESTION_KINDS,
-  type OpenQuestion,
-  type OpenQuestionConcept,
-  type OpenQuestionsManifest,
   OpenQuestionsManifestSchema,
 } from "@howardism/article-contract/manifests/open-questions";
 import { titleFromSlug } from "@howardism/article-contract/markup";
@@ -17,18 +19,18 @@ export type {
   OpenQuestionsManifest,
 } from "@howardism/article-contract/manifests/open-questions";
 
-const BULLET_RE = /^-\s+(.+)$/;
+const BULLET_RE = /^-\s+(?<text>.+)$/u;
 /**
  * The tag usually trails its bullet, but the vault also writes it mid-line when
  * a parenthetical follows ("… #oq/source (Not addressed by …)"), so it is
  * matched anywhere. A backticked mention is the taxonomy being discussed rather
  * than a tag, and is left alone.
  */
-const OQ_TAG_RE = /(?<!`)#oq\/([a-z]+)\b/;
-const REPEATED_SPACE_RE = /\s{2,}/g;
-const OPEN_HEADING_RE = /^##\s+Open Questions\s*$/i;
-const RESOLVED_HEADING_RE = /^##\s+Resolved Questions\s*$/i;
-const H2_RE = /^##\s/;
+const OQ_TAG_RE = /(?<!`)#oq\/(?<tag>[a-z]+)\b/u;
+const REPEATED_SPACE_RE = /\s{2,}/gu;
+const OPEN_HEADING_RE = /^##\s+Open Questions\s*$/iu;
+const RESOLVED_HEADING_RE = /^##\s+Resolved Questions\s*$/iu;
+const H2_RE = /^##\s/u;
 
 const KINDS: ReadonlySet<string> = new Set(OPEN_QUESTION_KINDS);
 

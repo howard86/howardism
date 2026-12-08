@@ -8,19 +8,20 @@ import matter from "gray-matter";
 export const VERBATIM_KEYS = ["date", "tag", "domain", "readingTime"] as const;
 export type VerbatimKey = (typeof VERBATIM_KEYS)[number];
 
-const FRONTMATTER_RE = /^(---\r?\n)([\s\S]*?)(\r?\n---)/;
+const FRONTMATTER_RE =
+  /^(?<open>---\r?\n)(?<block>[\s\S]*?)(?<close>\r?\n---)/u;
 
 const frontmatterBlock = (text: string): string => {
   const m = text.match(FRONTMATTER_RE);
   return m ? m[2] : "";
 };
 
-const TRAILING_CR_RE = /\r$/;
+const TRAILING_CR_RE = /\r$/u;
 
 const verbatimRawLine = (block: string, key: VerbatimKey): string | null => {
   // ^key: ... $ — `^tag:` cannot match `tags:` (the char after "tag" is "s",
   // not ":"), so the keys never collide.
-  const m = block.match(new RegExp(`^${key}:.*$`, "m"));
+  const m = block.match(new RegExp(`^${key}:.*$`, "mu"));
   return m ? m[0].replace(TRAILING_CR_RE, "") : null;
 };
 
@@ -67,7 +68,7 @@ export function resyncVerbatimFields(
     if (srcLine == null) {
       continue;
     }
-    const re = new RegExp(`^${key}:.*$`, "m");
+    const re = new RegExp(`^${key}:.*$`, "mu");
     block = re.test(block)
       ? block.replace(re, srcLine)
       : `${block}\n${srcLine}`;

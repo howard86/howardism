@@ -3,8 +3,8 @@ import { describe, expect, it } from "bun:test";
 import { buildReport, printReport } from "../translate/report.ts";
 import { openTrackingDb, recordRuns } from "../translate/tracking/store.ts";
 
-const ESTIMATED_TOTAL_RE = /Cost:\s+\$2\.0000\*/;
-const REPORTED_TOTAL_RE = /Cost:\s+\$1\.5000$/m;
+const ESTIMATED_TOTAL_RE = /Cost:\s+\$2\.0000\*/u;
+const REPORTED_TOTAL_RE = /Cost:\s+\$1\.5000$/mu;
 
 describe("buildReport", () => {
   it("returns an empty report when the DB has no rows for the locale", () => {

@@ -1,6 +1,7 @@
 import { Card } from "@howardism/ui/components/card";
 import { cn } from "@howardism/ui/lib/utils";
-import { getImageProps, type StaticImageData } from "next/image";
+import type { StaticImageData } from "next/image";
+import { getImageProps } from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { preload } from "react-dom";
 
@@ -218,14 +219,14 @@ export function ArticleLayout({
       eyebrowEnd={
         <>
           {locale === "zh-TW" && (
-            <span className="rounded-sm border border-border px-1.5 py-0.5 font-mono text-[9.5px] text-foreground-subtle uppercase tracking-[0.18em]">
+            <span className="border-border text-foreground-subtle rounded-sm border px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.18em] uppercase">
               <span className="whitespace-nowrap">
                 機器翻譯 · machine-translated
               </span>
             </span>
           )}
           {locale === "zh-TW" && isStale && (
-            <span className="rounded-sm border border-amber-400/50 px-1.5 py-0.5 font-mono text-[9.5px] text-amber-600 uppercase tracking-[0.18em] dark:text-amber-400">
+            <span className="rounded-sm border border-amber-400/50 px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.18em] text-amber-600 uppercase dark:text-amber-400">
               <span className="whitespace-nowrap">
                 過時翻譯 · stale translation
               </span>
@@ -257,7 +258,7 @@ export function ArticleLayout({
   );
 
   const lede = (
-    <p className="mt-10 mb-8 border-[var(--article-accent)] border-l-2 pl-4 font-body text-base text-muted-foreground italic leading-[1.65]">
+    <p className="font-body text-muted-foreground mt-10 mb-8 border-l-2 border-[var(--article-accent)] pl-4 text-base leading-[1.65] italic">
       {meta.description}
     </p>
   );
@@ -280,20 +281,20 @@ export function ArticleLayout({
 
   const endRule = (
     <div className="my-10 flex items-center gap-3">
-      <div className="h-px flex-1 bg-border" />
-      <span className="font-mono text-[var(--article-accent)] text-xs">
+      <div className="bg-border h-px flex-1" />
+      <span className="font-mono text-xs text-[var(--article-accent)]">
         § end
       </span>
-      <div className="h-px flex-1 bg-border" />
+      <div className="bg-border h-px flex-1" />
     </div>
   );
 
   const aboutCard = (
     <Card className="px-6 py-5">
-      <div className="mb-2 font-medium font-mono text-[10.5px] text-foreground-subtle uppercase tracking-[0.22em]">
+      <div className="text-foreground-subtle mb-2 font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase">
         About this piece
       </div>
-      <p className="m-0 font-body text-muted-foreground text-xs">
+      <p className="font-body text-muted-foreground m-0 text-xs">
         Articles in this journal are synthesised by AI agents from a curated
         wiki and are refreshed automatically as new concepts arrive. Topics,
         framing, and editorial direction are curated by Howardism.
@@ -319,18 +320,18 @@ export function ArticleLayout({
       {lede}
 
       <details className="mb-8">
-        <summary className="cursor-pointer rounded-md border border-border bg-card px-4 py-3 font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.1em] transition-colors hover:bg-accent">
+        <summary className="border-border bg-card text-foreground-subtle hover:bg-accent cursor-pointer rounded-md border px-4 py-3 font-mono text-[11px] tracking-[0.1em] uppercase transition-colors">
           Article metadata
         </summary>
         <div className="mt-4 space-y-4">
           <Card className="px-6 py-5">
-            <div className="mb-2 font-medium font-mono text-[10.5px] text-foreground-subtle uppercase tracking-[0.22em]">
+            <div className="text-foreground-subtle mb-2 font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase">
               Publication details
             </div>
             <div className="space-y-2">
               {metaRows.map(([label, value]) => (
                 <div className="flex items-baseline gap-2 text-xs" key={label}>
-                  <span className="font-medium text-foreground-subtle">
+                  <span className="text-foreground-subtle font-medium">
                     {label}:
                   </span>
                   <span className="text-muted-foreground">{value}</span>
@@ -362,7 +363,7 @@ export function ArticleLayout({
       />
       <TapScrollZones />
       <ResumeReading headings={headings} slug={slug} />
-      <div className="grid rail:grid-cols-[minmax(0,720px)_320px] gap-12">
+      <div className="rail:grid-cols-[minmax(0,720px)_320px] grid gap-12">
         <div className="min-w-0">
           {articleHead}
 

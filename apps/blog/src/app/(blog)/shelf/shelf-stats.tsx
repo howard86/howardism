@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-
-import { getHistory, type ReadingEntry } from "@/lib/reading-store";
+import type { ReadingEntry } from "@/lib/reading-store";
+import { getHistory } from "@/lib/reading-store";
 import { useShelfManifest } from "@/lib/shelf-manifest";
-import {
-  computeShelfStats,
-  type ShelfStats as ShelfStatsData,
-} from "@/lib/shelf-view";
+import type { ShelfStats as ShelfStatsData } from "@/lib/shelf-view";
+import { computeShelfStats } from "@/lib/shelf-view";
 
 import { READING_DATA_CLEARED_EVENT } from "./clear-reading-data";
 
@@ -80,7 +78,7 @@ export function ShelfStats() {
   }
 
   return (
-    <div className="mt-7 grid grid-cols-3 overflow-hidden rounded-xl border border-border bg-card">
+    <div className="border-border bg-card mt-7 grid grid-cols-3 overflow-hidden rounded-xl border">
       <StatCell label="notes read" value={String(stats.notesRead)} />
       <StatCell
         className="border-l"

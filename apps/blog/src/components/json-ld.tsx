@@ -7,7 +7,7 @@ interface JsonLdProps {
 // Escapes `<` so a value containing `</script>` cannot close the tag early
 // (https://nextjs.org/docs/app/guides/json-ld).
 export function serializeJsonLd(data: JsonLdNode | JsonLdNode[]): string {
-  return JSON.stringify(data).replace(/</g, "\\u003c");
+  return JSON.stringify(data).replace(/</gu, "\\u003c");
 }
 
 export default function JsonLd({ data }: JsonLdProps) {

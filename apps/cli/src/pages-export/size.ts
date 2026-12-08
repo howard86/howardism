@@ -106,7 +106,7 @@ const EXTENSIONS: Record<string, Category> = {
   ".xml": "data",
 };
 
-const BUILD_ID_MANIFEST = /^_next\/static\/([^/]+)\/_buildManifest\.js$/;
+const BUILD_ID_MANIFEST = /^_next\/static\/(?<id>[^/]+)\/_buildManifest\.js$/u;
 const NORMALISED_EXTENSIONS = new Set([
   ".css",
   ".html",
@@ -117,8 +117,8 @@ const NORMALISED_EXTENSIONS = new Set([
 ]);
 // React streams the RSC payload into the HTML as `self.__next_f.push` chunks
 // whose split points vary with timing; the joint adds or drops ~43 B per split.
-const FLIGHT_JOINT = /"\]\)<\/script><script>self\.__next_f\.push\(\[1,"/g;
-const LAST_BUILD_DATE = /<lastBuildDate>[^<]*<\/lastBuildDate>/g;
+const FLIGHT_JOINT = /"\]\)<\/script><script>self\.__next_f\.push\(\[1,"/gu;
+const LAST_BUILD_DATE = /<lastBuildDate>[^<]*<\/lastBuildDate>/gu;
 
 /** The random per-build id Next names `_next/static/<id>/` with, if present. */
 export function findBuildId(entries: readonly string[]): string | undefined {
@@ -188,11 +188,11 @@ function delta(head: number, base: number | undefined): string {
 }
 
 const GROUP_PATTERNS: [RegExp, string][] = [
-  [/^\/zh-TW\/articles\/[^/]+\/$/, "/zh-TW/articles/[slug]/"],
-  [/^\/articles\/domain\/[^/]+\/$/, "/articles/domain/[domain]/"],
-  [/^\/articles\/tagged\/[^/]+\/$/, "/articles/tagged/[tag]/"],
-  [/^\/articles\/tag\/[^/]+\/$/, "/articles/tag/[tag]/"],
-  [/^\/articles\/[^/]+\/$/, "/articles/[slug]/"],
+  [/^\/zh-TW\/articles\/[^/]+\/$/u, "/zh-TW/articles/[slug]/"],
+  [/^\/articles\/domain\/[^/]+\/$/u, "/articles/domain/[domain]/"],
+  [/^\/articles\/tagged\/[^/]+\/$/u, "/articles/tagged/[tag]/"],
+  [/^\/articles\/tag\/[^/]+\/$/u, "/articles/tag/[tag]/"],
+  [/^\/articles\/[^/]+\/$/u, "/articles/[slug]/"],
 ];
 
 const RESERVED_ARTICLE_ROUTES = new Set([
@@ -215,14 +215,14 @@ export function routeGroup(route: string): string {
   return route;
 }
 
-const TAG_PATTERN = /<(script|link)\b[^>]*>/gi;
-const SRC_ATTR = /\bsrc="([^"]*)"/i;
-const HREF_ATTR = /\bhref="([^"]*)"/i;
-const REL_STYLESHEET = /\brel="stylesheet"/i;
-const AS_SCRIPT = /\bas="script"/i;
-const REL_PRELOAD = /\brel="preload"/i;
-const QUERY_OR_HASH = /[?#]/;
-const NEXT_STATIC_PREFIX = /^\/(_next\/static\/.*)$/;
+const TAG_PATTERN = /<(?<name>script|link)\b[^>]*>/giu;
+const SRC_ATTR = /\bsrc="(?<url>[^"]*)"/iu;
+const HREF_ATTR = /\bhref="(?<url>[^"]*)"/iu;
+const REL_STYLESHEET = /\brel="stylesheet"/iu;
+const AS_SCRIPT = /\bas="script"/iu;
+const REL_PRELOAD = /\brel="preload"/iu;
+const QUERY_OR_HASH = /[?#]/u;
+const NEXT_STATIC_PREFIX = /^\/(?<path>_next\/static\/.*)$/u;
 
 /** Unique `_next/static` paths (relative to the out dir) a page loads as script or stylesheet. */
 export function extractAssetRefs(html: string): string[] {
@@ -598,7 +598,7 @@ export async function buildReport(outDir: string): Promise<Report> {
   return report;
 }
 
-const REFRESH_STUB = /http-equiv="refresh"/i;
+const REFRESH_STUB = /http-equiv="refresh"/iu;
 
 function buildPages(
   sizes: ReadonlyMap<string, Stat>,
@@ -639,9 +639,7 @@ function buildPages(
     return [route, page] as const;
   });
   const pages: Record<string, PageStat> = {};
-  for (const entry of entries
-    .filter((e) => e !== undefined)
-    .sort(([a], [b]) => a.localeCompare(b))) {
+  for (const entry of entries.sort(([a], [b]) => a.localeCompare(b))) {
     pages[entry[0]] = entry[1];
   }
   return pages;

@@ -2,8 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
-import { type ArticleMeta, emitArticle } from "../import-wiki/emit.ts";
+import type { ArticleMeta } from "../import-wiki/emit.ts";
+import { emitArticle } from "../import-wiki/emit.ts";
 
 const META: ArticleMeta = {
   date: "2026-01-01",

@@ -23,10 +23,10 @@ import matter from "gray-matter";
  */
 
 /** Fence line: up to 3 leading spaces then 3+ backticks or 3+ tildes. */
-const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
+const FENCE_RE = /^ {0,3}(?<marker>`{3,}|~{3,})/u;
 
 /** Capture groups split a line on single-backtick inline code spans. */
-const CODE_SPAN_RE = /(`[^`]*`)/;
+const CODE_SPAN_RE = /(?<span>`[^`]*`)/u;
 
 const fenceMarkerOf = (line: string): string | null => {
   const m = line.match(FENCE_RE);
@@ -51,7 +51,7 @@ const toggleFence = (current: string | null, marker: string): string | null => {
 const splitOnCodeSpans = (line: string): string[] => line.split(CODE_SPAN_RE);
 
 /** A line with none of these can never be changed by fixSegment/splitOnCodeSpans. */
-const FIXABLE_CHAR_RE = /[{}<`\\]/;
+const FIXABLE_CHAR_RE = /[{}<`\\]/u;
 
 /**
  * Apply MDX-escaping fixes to a single prose segment (no backtick content).
@@ -59,10 +59,10 @@ const FIXABLE_CHAR_RE = /[{}<`\\]/;
  */
 const fixSegment = (seg: string): string =>
   seg
-    .replace(/\\{2,}(?=[{}|])/g, "\\")
-    .replace(/(?<!\\)\{/g, "\\{")
-    .replace(/(?<!\\)\}/g, "\\}")
-    .replace(/<(?=[0-9$])/g, "&lt;");
+    .replace(/\\{2,}(?=[{}|])/gu, "\\")
+    .replace(/(?<!\\)\{/gu, "\\{")
+    .replace(/(?<!\\)\}/gu, "\\}")
+    .replace(/<(?=[0-9$])/gu, "&lt;");
 
 const fixProseLine = (line: string): string => {
   if (!FIXABLE_CHAR_RE.test(line)) {
@@ -163,10 +163,10 @@ export function fixMdxEscaping(text: string): string {
 const TRANSLATED_FRONTMATTER_KEYS = ["title", "description", "imageAlt"];
 
 /** A value already quoted or a block scalar: left for validation to judge. */
-const QUOTED_OR_BLOCK_RE = /^["'|>]/;
+const QUOTED_OR_BLOCK_RE = /^["'|>]/u;
 
 /** A plain scalar's continuation line; a column-0 line is the next key. */
-const INDENTED_LINE_RE = /^\s+\S/;
+const INDENTED_LINE_RE = /^\s+\S/u;
 
 /** Top-level article frontmatter keys (translated + verbatim, see prompt.ts). */
 const TOP_LEVEL_KEYS = [
@@ -186,7 +186,7 @@ const isStrayIndentedKey = (line: string): boolean =>
   TOP_LEVEL_KEYS.some((k) => line.trimStart().startsWith(`${k}:`));
 
 /** A one-line `key: value` entry: nothing indented may legitimately follow it but a continuation. */
-const SCALAR_ENTRY_RE = /^[A-Za-z][\w-]*:\s+\S/;
+const SCALAR_ENTRY_RE = /^[A-Za-z][\w-]*:\s+\S/u;
 
 const parsesAsFrontmatter = (text: string): boolean => {
   try {

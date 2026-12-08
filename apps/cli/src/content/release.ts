@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
+import type { ContentFile } from "@howardism/article-contract/manifests/content-release";
 import {
-  type ContentFile,
   ContentReleaseSchema,
   contentPathSchema,
   MAX_FILE_BYTES,

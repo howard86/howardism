@@ -5,7 +5,8 @@ import { DiscPageHeader } from "@/components/howardism/disc-page-header";
 import { DomainLabel } from "@/components/howardism/domain-label";
 
 import type { ArticleDomain } from "../articles/service";
-import { PLATE_META, type PlateKey } from "../plate-meta";
+import type { PlateKey } from "../plate-meta";
+import { PLATE_META } from "../plate-meta";
 
 const VOLUME = "Howardism · Vol. 03";
 
@@ -126,7 +127,7 @@ export function PlatePage({
   return (
     <div
       className={cn(
-        "hw-page-enter mx-auto w-full min-w-0 overflow-x-clip px-gutter pb-20",
+        "hw-page-enter px-gutter mx-auto w-full min-w-0 overflow-x-clip pb-20",
         widthClass
       )}
       style={style}

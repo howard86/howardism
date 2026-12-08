@@ -4,10 +4,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildFacets } from "../src/components/search/scope-bar";
+import type { SearchEntry } from "../src/components/search/search-data";
 import {
   buildSnippet,
   matchesQuery,
-  type SearchEntry,
 } from "../src/components/search/search-data";
 import { bench, checksum, DATA_DIR, log } from "./harness";
 

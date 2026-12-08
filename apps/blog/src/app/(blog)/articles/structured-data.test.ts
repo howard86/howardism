@@ -22,7 +22,7 @@ const base = {
   },
 };
 
-const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
 
 describe("buildBlogPosting", () => {
   it("builds an English post with absolute images and no mailto sameAs", () => {

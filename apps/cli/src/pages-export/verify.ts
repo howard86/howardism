@@ -19,7 +19,7 @@ const REQUIRED_FILES = [
   "articles/index.html",
   "zh-TW/articles/index.html",
 ];
-const ARTICLE_PAGE = /^articles\/[^/]+\/index\.html$/;
+const ARTICLE_PAGE = /^articles\/[^/]+\/index\.html$/u;
 // The Vercel fallback exports without trailing slashes: `x.html`, not `x/index.html`.
 const VERCEL_REQUIRED_FILES = [
   "index.html",
@@ -33,7 +33,7 @@ const VERCEL_REQUIRED_FILES = [
   "articles.html",
   "zh-TW/articles.html",
 ];
-const VERCEL_ARTICLE_PAGE = /^articles\/[^/]+\.html$/;
+const VERCEL_ARTICLE_PAGE = /^articles\/[^/]+\.html$/u;
 // Slashed twins of the required pages: any of these means trailingSlash leaked. (articles/tag/index.html is a real route, the "index" tag, so a blanket */index.html check would misfire.)
 const VERCEL_SLASHED_TWINS = [
   "compare/index.html",
@@ -54,15 +54,15 @@ const MUST_BE_INDEXABLE = [
   "articles/index.html",
   "zh-TW/articles/index.html",
 ];
-const ROBOTS_NOINDEX_ONLY = /<meta[^>]+name="robots"[^>]*content="noindex"/i;
-const NOINDEX_META = /<meta[^>]+name="robots"[^>]*noindex/i;
-const CSP_META = /http-equiv="Content-Security-Policy"/i;
-const SITEMAP_LINE = /^\s*Sitemap:/im;
-const EXTENSION = /\.[a-z0-9]+$/i;
-const EDGE_SLASHES = /^\/|\/$/g;
-const VERIFY_REFRESH = /http-equiv="refresh"/i;
-const VERIFY_SITEMAP = /^\s*Sitemap:/im;
-const VERIFY_CSP_META = /http-equiv="Content-Security-Policy"/i;
+const ROBOTS_NOINDEX_ONLY = /<meta[^>]+name="robots"[^>]*content="noindex"/iu;
+const NOINDEX_META = /<meta[^>]+name="robots"[^>]*noindex/iu;
+const CSP_META = /http-equiv="Content-Security-Policy"/iu;
+const SITEMAP_LINE = /^\s*Sitemap:/imu;
+const EXTENSION = /\.[a-z0-9]+$/iu;
+const EDGE_SLASHES = /^\/|\/$/gu;
+const VERIFY_REFRESH = /http-equiv="refresh"/iu;
+const VERIFY_SITEMAP = /^\s*Sitemap:/imu;
+const VERIFY_CSP_META = /http-equiv="Content-Security-Policy"/iu;
 const VERIFY_ARTICLE_BODY = "data-article-body";
 
 const capped = (paths: readonly string[]) =>

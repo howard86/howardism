@@ -96,9 +96,9 @@ mock.module("server-only", () => ({}));
 // parse YAML frontmatter directly and stub the `heroImage` named export plus
 // any other static-image assets the file references.
 
-const MDX_PATTERN = /\.mdx$/;
-const ASSET_PATTERN = /\.(png|jpg|jpeg|webp|gif|avif|svg)$/;
-const FRONTMATTER_PATTERN = /^---\n([\s\S]*?)\n---/;
+const MDX_PATTERN = /\.mdx$/u;
+const ASSET_PATTERN = /\.(?:png|jpg|jpeg|webp|gif|avif|svg)$/u;
+const FRONTMATTER_PATTERN = /^---\n(?<frontmatter>[\s\S]*?)\n---/u;
 const STUB_IMAGE = '{ src: "stub-image", width: 1, height: 1 }';
 
 plugin({

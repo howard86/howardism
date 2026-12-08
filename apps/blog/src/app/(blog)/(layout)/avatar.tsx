@@ -19,7 +19,7 @@ export function Avatar({
     <InternalLink
       aria-label={label}
       className={cn(
-        "inline-flex flex-shrink-0 select-none items-center justify-center rounded-full bg-brand font-display font-medium text-card",
+        "bg-brand font-display text-card inline-flex flex-shrink-0 items-center justify-center rounded-full font-medium select-none",
         className
       )}
       href={href}

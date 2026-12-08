@@ -52,10 +52,10 @@ export default async function ZhArticlesIndex() {
   return (
     <PlatePage
       headerChildren={
-        <p className="mt-6 max-w-[680px] font-body text-[clamp(16px,2.2vw,18px)] text-muted-foreground leading-[1.55]">
+        <p className="font-body text-muted-foreground mt-6 max-w-[680px] text-[clamp(16px,2.2vw,18px)] leading-[1.55]">
           以下文章由 AI 從英文原文翻譯，內容會隨原文更新而重新翻譯。
           <InternalLink
-            className="ml-1.5 text-foreground underline underline-offset-4 transition-colors hover:text-brand"
+            className="text-foreground hover:text-brand ml-1.5 underline underline-offset-4 transition-colors"
             href="/articles"
           >
             查看英文版 →
@@ -83,7 +83,7 @@ export default async function ZhArticlesIndex() {
             }}
           >
             <span
-              className="font-display font-light text-[24px] leading-[0.9] tracking-[-0.03em] sm:text-[28px]"
+              className="font-display text-[24px] leading-[0.9] font-light tracking-[-0.03em] sm:text-[28px]"
               style={{ color: "var(--brand)" }}
             >
               {String(i + 1).padStart(2, "0")}
@@ -92,19 +92,19 @@ export default async function ZhArticlesIndex() {
             <div className="min-w-0">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <InternalLink
-                  className="font-display font-medium text-[19px] text-foreground leading-[1.2] tracking-[-0.012em] no-underline transition-colors hover:text-brand"
+                  className="font-display text-foreground hover:text-brand text-[19px] leading-[1.2] font-medium tracking-[-0.012em] no-underline transition-colors"
                   href={`/zh-TW/articles/${article.slug}`}
                 >
                   {article.title}
                 </InternalLink>
-                <span className="shrink-0 font-mono text-[10.5px] text-foreground-subtle uppercase tabular-nums tracking-[0.12em]">
+                <span className="text-foreground-subtle shrink-0 font-mono text-[10.5px] tracking-[0.12em] uppercase tabular-nums">
                   <time dateTime={article.date}>
                     {formatDateShort(article.date)}
                   </time>
                 </span>
               </div>
               {article.description ? (
-                <p className="mt-1.5 font-body text-muted-foreground text-sm leading-[1.6]">
+                <p className="font-body text-muted-foreground mt-1.5 text-sm leading-[1.6]">
                   {article.description}
                 </p>
               ) : null}

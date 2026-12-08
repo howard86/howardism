@@ -8,9 +8,9 @@ import {
 } from "../translate/index.ts";
 
 const SMALL_SOURCE = "---\ntitle: Foo\n---\n\nBody.\n";
-const NOT_JSON_RE = /not valid JSON/;
-const NOT_OBJECT_RE = /not an object/;
-const NO_MDX_RE = /non-empty `mdx`/;
+const NOT_JSON_RE = /not valid JSON/u;
+const NOT_OBJECT_RE = /not an object/u;
+const NO_MDX_RE = /non-empty `mdx`/u;
 
 describe("useStructuredMode", () => {
   it("is on for codex with a source under the ceiling", () => {

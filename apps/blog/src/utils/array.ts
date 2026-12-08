@@ -25,7 +25,7 @@ export const sampleSize = <T>(array: T[], n: number = array.length): T[] => {
     return array;
   }
 
-  const count = n > length ? length : n;
+  const count = Math.min(n, length);
   let index = 0;
   const lastIndex = length - 1;
   const result = [...array];

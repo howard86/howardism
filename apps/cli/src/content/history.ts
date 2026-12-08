@@ -2,25 +2,28 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import type {
+  CorpusState,
+  NoteHistory,
+  ReleaseEntry,
+  ReleaseHistoryManifest,
+} from "@howardism/article-contract/manifests/release-history";
 import {
-  type CorpusState,
   EMPTY_RELEASE_HISTORY,
-  type NoteHistory,
-  type ReleaseEntry,
-  type ReleaseHistoryManifest,
   ReleaseHistoryManifestSchema,
 } from "@howardism/article-contract/manifests/release-history";
 import matter from "gray-matter";
 
-const HERO_EXPORT_LINE = /^export \{ default as heroImage \}.*$/gm;
+const HERO_EXPORT_LINE = /^export \{ default as heroImage \}.*$/gmu;
 // The importer renders the block as `## Sources`, a blank line, `- ` bullets.
-const SOURCES_FIRST = /^## Sources[ \t]*\r?\n(?:[ \t]*\r?\n|- [^\n]*(?:\n|$))*/;
+const SOURCES_FIRST =
+  /^## Sources[ \t]*\r?\n(?:[ \t]*\r?\n|- [^\n]*(?:\n|$))*/u;
 /** `[label](target)` → `label`: rewritten URLs are not revisions. */
-const MARKDOWN_LINK = /\[([^\]]*)\]\([^)]*\)/g;
+const MARKDOWN_LINK = /\[(?<text>[^\]]*)\]\([^)]*\)/gu;
 /** `[[slug|label]]` / `[[slug]]`: a wikilink the importer left unresolved. */
-const WIKILINK = /\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g;
-const WHITESPACE = /\s+/g;
-const MDX_SUFFIX = /\.mdx$/;
+const WIKILINK = /\[\[(?:[^\]|]*\|)?(?<text>[^\]]*)\]\]/gu;
+const WHITESPACE = /\s+/gu;
+const MDX_SUFFIX = /\.mdx$/u;
 
 export const EMPTY_STATE: CorpusState = {
   bodies: {},

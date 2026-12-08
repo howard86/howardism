@@ -7,8 +7,8 @@ import { assertCatalogFresh } from "../import-wiki/catalog.ts";
 import type { ParsedWikiFile } from "../import-wiki/parse.ts";
 
 const CATALOG_BUILT = new Date("2026-08-27T05:03:20.586Z");
-const STALE_ERROR = /is stale/;
-const NAMED_PAGE_ERROR = /attention-is-all-you-need/;
+const STALE_ERROR = /is stale/u;
+const NAMED_PAGE_ERROR = /attention-is-all-you-need/u;
 
 function page(
   slug: string,

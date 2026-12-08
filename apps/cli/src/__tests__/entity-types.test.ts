@@ -7,8 +7,8 @@ import {
 } from "../import-wiki/entity-types.ts";
 import type { ParsedWikiFile } from "../import-wiki/parse.ts";
 
-const UNKNOWN_HEADING_ERROR = /Nonsense/;
-const UNKNOWN_KIND_ERROR = /nonsense-kind/;
+const UNKNOWN_HEADING_ERROR = /Nonsense/u;
+const UNKNOWN_KIND_ERROR = /nonsense-kind/u;
 
 function moc(body: string): ParsedWikiFile {
   return {

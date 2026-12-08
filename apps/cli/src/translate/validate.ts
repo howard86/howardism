@@ -3,13 +3,14 @@ import { basename } from "node:path";
 import { ArticleContractSchema } from "@howardism/article-contract/schema";
 import matter from "gray-matter";
 
-const HERO_IMAGE_LINE_RE = /^export \{ default as heroImage \} from "[^"]+";$/m;
-const MDX_SUFFIX_RE = /\.mdx$/;
+const HERO_IMAGE_LINE_RE =
+  /^export \{ default as heroImage \} from "[^"]+";$/mu;
+const MDX_SUFFIX_RE = /\.mdx$/u;
 
 // Fenced code block bodies (the content between the ```lang line and the
 // closing ```), and inline `code` spans.
-const FENCED_CODE_BLOCK_RE = /```[^\n]*\n([\s\S]*?)```/g;
-const INLINE_CODE_RE = /`([^`\n]+)`/g;
+const FENCED_CODE_BLOCK_RE = /```[^\n]*\n(?<code>[\s\S]*?)```/gu;
+const INLINE_CODE_RE = /`(?:[^`\n]+)`/gu;
 
 // LaTeX math. Display ($$...$$) is matched first so its inner `$` pairs are
 // never mistaken for inline math delimiters. Inline ($...$) follows the same
@@ -18,8 +19,8 @@ const INLINE_CODE_RE = /`([^`\n]+)`/g;
 // whitespace, the closing `$` must not be preceded by whitespace, and the
 // closing `$` must not be immediately followed by a digit (which is how
 // "$1–5M | $233K | $316K" and similar table/prose runs stay unmatched).
-const DISPLAY_MATH_RE = /\$\$[\s\S]*?\$\$/g;
-const INLINE_MATH_RE = /\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)/g;
+const DISPLAY_MATH_RE = /\$\$[\s\S]*?\$\$/gu;
+const INLINE_MATH_RE = /\$(?!\s)(?:[^$\n]+?)(?<!\s)\$(?!\d)/gu;
 
 // Markdown link targets and bare URLs. Both allow one level of nested
 // balanced parens inside the URL — real corpus URLs contain literal `(1)`
@@ -28,9 +29,9 @@ const INLINE_MATH_RE = /\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)/g;
 // prose butts a URL directly against `。`/`，` with no space (unlike
 // English), so without this the trailing punctuation gets swallowed into
 // the "URL" and the source/output URLs no longer match byte-for-byte.
-const MARKDOWN_LINK_TARGET_RE = /\]\(((?:[^()\s]|\([^()]*\))+)\)/g;
+const MARKDOWN_LINK_TARGET_RE = /\]\((?<target>(?:[^()\s]|\([^()]*\))+)\)/gu;
 const BARE_URL_RE =
-  /https?:\/\/(?:[^\s()\]。，、；：！？」』】》〉]|\([^\s()]*\))+/g;
+  /https?:\/\/(?:[^\s()\]。，、；：！？」』】》〉]|\([^\s()]*\))+/gu;
 
 const CHAR_TAB = 0x09;
 const CHAR_SPACE = 0x20;

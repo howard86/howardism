@@ -104,7 +104,7 @@ export default async function DomainPage({ params }: DomainPageProps) {
       titleAccent="in order."
       width="wide"
     >
-      <p className="mt-10 mb-12 max-w-[60ch] font-body text-[15px] text-muted-foreground leading-[1.6]">
+      <p className="font-body text-muted-foreground mt-10 mb-12 max-w-[60ch] text-[15px] leading-[1.6]">
         {meta.blurb}
       </p>
 

@@ -11,7 +11,8 @@
  * `WikiDomain` union and `WIKI_DOMAINS` array. This file owns only the
  * derivation logic that maps wiki notes → domains.
  */
-import { WIKI_DOMAINS, type WikiDomain } from "@howardism/article-contract";
+import type { WikiDomain } from "@howardism/article-contract";
+import { WIKI_DOMAINS } from "@howardism/article-contract";
 
 import type { CatalogRow } from "./catalog.ts";
 import type { ParsedWikiFile } from "./parse.ts";

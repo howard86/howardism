@@ -129,19 +129,19 @@ export function ReaderSettings() {
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
         aria-label="Display settings"
-        className="flex size-9 items-center justify-center rounded-full font-display text-[15px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        className="font-display text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 items-center justify-center rounded-full text-[15px] transition-colors"
       >
         <span aria-hidden="true">Aa</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-60">
         <div className="flex flex-col gap-5">
           <section aria-label="Theme">
-            <div className="mb-2.5 font-mono text-[0.6875rem] text-foreground-subtle uppercase tracking-[0.16em]">
+            <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
               Theme
             </div>
             <fieldset
               aria-label="Select theme"
-              className="m-0 inline-flex gap-1.5 rounded-full border-0 bg-background-2 p-1"
+              className="bg-background-2 m-0 inline-flex gap-1.5 rounded-full border-0 p-1"
             >
               {MODES.map(({ value, label }) => (
                 <ModeToggle
@@ -155,12 +155,12 @@ export function ReaderSettings() {
             </fieldset>
           </section>
           <section aria-label="Text size">
-            <div className="mb-2.5 font-mono text-[0.6875rem] text-foreground-subtle uppercase tracking-[0.16em]">
+            <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
               Text size
             </div>
             <fieldset
               aria-label="Select text size"
-              className="m-0 inline-flex gap-1.5 rounded-full border-0 bg-background-2 p-1"
+              className="bg-background-2 m-0 inline-flex gap-1.5 rounded-full border-0 p-1"
             >
               {TEXT_SIZES.map(({ value, label }) => (
                 <TextSizeToggle
@@ -177,7 +177,7 @@ export function ReaderSettings() {
           {articleNav ? (
             <>
               <section aria-label="Focus mode">
-                <div className="mb-2.5 font-mono text-[0.6875rem] text-foreground-subtle uppercase tracking-[0.16em]">
+                <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
                   Focus mode
                 </div>
                 <Toggle
@@ -189,13 +189,13 @@ export function ReaderSettings() {
                   <span className="font-body text-[13px]">
                     Hide the site bar
                   </span>
-                  <span className="font-mono text-[0.6875rem] text-foreground-subtle">
+                  <span className="text-foreground-subtle font-mono text-[0.6875rem]">
                     {state.focusMode ? "ON" : "OFF"}
                   </span>
                 </Toggle>
               </section>
               <section aria-label="Tap to scroll">
-                <div className="mb-2.5 font-mono text-[0.6875rem] text-foreground-subtle uppercase tracking-[0.16em]">
+                <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
                   Tap to scroll
                 </div>
                 <Toggle
@@ -207,11 +207,11 @@ export function ReaderSettings() {
                   <span className="font-body text-[13px]">
                     Tap screen edges
                   </span>
-                  <span className="font-mono text-[0.6875rem] text-foreground-subtle">
+                  <span className="text-foreground-subtle font-mono text-[0.6875rem]">
                     {state.tapToScroll ? "ON" : "OFF"}
                   </span>
                 </Toggle>
-                <p className="mt-2 font-body text-[12px] text-foreground-subtle leading-snug">
+                <p className="font-body text-foreground-subtle mt-2 text-[12px] leading-snug">
                   On touch devices, tap the top or bottom edge to scroll a
                   screen.
                 </p>

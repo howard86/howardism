@@ -82,7 +82,7 @@ describe("surfaceHash", () => {
 
   it("is insensitive to CRLF vs LF line endings", () => {
     const lf = mdx();
-    const crlf = lf.replace(/\n/g, "\r\n");
+    const crlf = lf.replace(/\n/gu, "\r\n");
     expect(surfaceHash(crlf)).toBe(surfaceHash(lf));
   });
 });
@@ -120,7 +120,7 @@ describe("verbatimDiffers", () => {
   });
 });
 
-const DOMAIN_LINE_RE = /^domain:.*\n/m;
+const DOMAIN_LINE_RE = /^domain:.*\n/mu;
 
 describe("resyncVerbatimFields", () => {
   it("copies source verbatim fields into output, leaving translated fields intact", () => {

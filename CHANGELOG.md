@@ -1,485 +1,564 @@
 # [v2.41.1](https://github.com/howard86/howardism/compare/v2.41.0...v2.41.1) (2026-11-24)
 
 ## 🐛 Bug Fixes
-- [`64c5d17f`](https://github.com/howard86/howardism/commit/64c5d17f)  fix(ci): wait for Pages artifact deployment visibility
+
+- [`64c5d17f`](https://github.com/howard86/howardism/commit/64c5d17f) fix(ci): wait for Pages artifact deployment visibility
 
 # [v2.41.0](https://github.com/howard86/howardism/compare/v2.40.1...v2.41.0) (2026-11-24)
 
 ## ✨ New Features
-- [`89dab483`](https://github.com/howard86/howardism/commit/89dab483)  feat(article-contract): add the release-history content manifest 
-- [`0fbeaef5`](https://github.com/howard86/howardism/commit/0fbeaef5)  feat(cli): record release history with content:history 
-- [`919020ff`](https://github.com/howard86/howardism/commit/919020ff)  feat(blog): read release history in the article service 
-- [`f93a964e`](https://github.com/howard86/howardism/commit/f93a964e)  feat(blog): redesign the homepage around the latest release 
+
+- [`89dab483`](https://github.com/howard86/howardism/commit/89dab483) feat(article-contract): add the release-history content manifest
+- [`0fbeaef5`](https://github.com/howard86/howardism/commit/0fbeaef5) feat(cli): record release history with content:history
+- [`919020ff`](https://github.com/howard86/howardism/commit/919020ff) feat(blog): read release history in the article service
+- [`f93a964e`](https://github.com/howard86/howardism/commit/f93a964e) feat(blog): redesign the homepage around the latest release
 
 ## 🔒 Security Issues
+
 - [`e650b549`](https://github.com/howard86/howardism/commit/e650b549) ️ fix(docs): escape the stored tweak choice in the prototype panel
 
 # [v2.40.1](https://github.com/howard86/howardism/compare/v2.40.0...v2.40.1) (2026-11-24)
 
 ## 🐛 Bug Fixes
-- [`08947407`](https://github.com/howard86/howardism/commit/08947407)  fix(deps): set the PR limit on the multi-ecosystem group
+
+- [`08947407`](https://github.com/howard86/howardism/commit/08947407) fix(deps): set the PR limit on the multi-ecosystem group
 
 # [v2.40.0](https://github.com/howard86/howardism/compare/v2.39.2...v2.40.0) (2026-11-24)
 
 ## ✨ New Features
-- [`39280fa0`](https://github.com/howard86/howardism/commit/39280fa0)  feat(cli): verify the Vercel fallback export 
-- [`b6b559af`](https://github.com/howard86/howardism/commit/b6b559af)  feat(cli): drop build noise from the export size report
+
+- [`39280fa0`](https://github.com/howard86/howardism/commit/39280fa0) feat(cli): verify the Vercel fallback export
+- [`b6b559af`](https://github.com/howard86/howardism/commit/b6b559af) feat(cli): drop build noise from the export size report
 
 # [v2.39.2](https://github.com/howard86/howardism/compare/v2.39.1...v2.39.2) (2026-11-23)
 
 ## 🐛 Bug Fixes
-- [`d17a89ed`](https://github.com/howard86/howardism/commit/d17a89ed)  fix(ui): match the state variants to Radix&#x27;s data attributes
+
+- [`d17a89ed`](https://github.com/howard86/howardism/commit/d17a89ed) fix(ui): match the state variants to Radix&#x27;s data attributes
 
 # [v2.39.1](https://github.com/howard86/howardism/compare/v2.39.0...v2.39.1) (2026-11-23)
 
 # [v2.39.0](https://github.com/howard86/howardism/compare/v2.38.0...v2.39.0) (2026-11-23)
 
 ## ✨ New Features
-- [`2577c0ad`](https://github.com/howard86/howardism/commit/2577c0ad)  feat(blog): make GitHub Pages the canonical deployment
+
+- [`2577c0ad`](https://github.com/howard86/howardism/commit/2577c0ad) feat(blog): make GitHub Pages the canonical deployment
 
 # [v2.38.0](https://github.com/howard86/howardism/compare/v2.37.0...v2.38.0) (2026-11-04)
 
 ## ✨ New Features
-- [`18609c3f`](https://github.com/howard86/howardism/commit/18609c3f)  feat(blog): add BlogPosting, BreadcrumbList and WebSite JSON-LD 
-- [`33909731`](https://github.com/howard86/howardism/commit/33909731)  feat(blog): list zh-TW pages, domains and questions in the sitemap with hreflang 
+
+- [`18609c3f`](https://github.com/howard86/howardism/commit/18609c3f) feat(blog): add BlogPosting, BreadcrumbList and WebSite JSON-LD
+- [`33909731`](https://github.com/howard86/howardism/commit/33909731) feat(blog): list zh-TW pages, domains and questions in the sitemap with hreflang
 
 ## 🐛 Bug Fixes
-- [`76670718`](https://github.com/howard86/howardism/commit/76670718)  fix(blog): keep site-wide OpenGraph, Twitter and feed metadata on every page 
-- [`fcd7fcc1`](https://github.com/howard86/howardism/commit/fcd7fcc1)  fix(blog): conform RSS and JSON Feed to their specs 
-- [`bfac29a1`](https://github.com/howard86/howardism/commit/bfac29a1)  fix(blog): credit Howard Tai as author and emit an ISO datePublished 
-- [`c46c49b4`](https://github.com/howard86/howardism/commit/c46c49b4)  fix(blog): omit an empty Optional section from llms.txt
+
+- [`76670718`](https://github.com/howard86/howardism/commit/76670718) fix(blog): keep site-wide OpenGraph, Twitter and feed metadata on every page
+- [`fcd7fcc1`](https://github.com/howard86/howardism/commit/fcd7fcc1) fix(blog): conform RSS and JSON Feed to their specs
+- [`bfac29a1`](https://github.com/howard86/howardism/commit/bfac29a1) fix(blog): credit Howard Tai as author and emit an ISO datePublished
+- [`c46c49b4`](https://github.com/howard86/howardism/commit/c46c49b4) fix(blog): omit an empty Optional section from llms.txt
 
 # [v2.37.0](https://github.com/howard86/howardism/compare/v2.36.0...v2.37.0) (2026-11-04)
 
 ## ✨ New Features
-- [`023a63fb`](https://github.com/howard86/howardism/commit/023a63fb)  feat(cli): write 800px and 1200px hero variants 
+
+- [`023a63fb`](https://github.com/howard86/howardism/commit/023a63fb) feat(cli): write 800px and 1200px hero variants
 
 ## 🐛 Bug Fixes
-- [`fa3b8ecb`](https://github.com/howard86/howardism/commit/fa3b8ecb)  fix(content): keep prepare&#x27;s file list out of the public build marker
+
+- [`fa3b8ecb`](https://github.com/howard86/howardism/commit/fa3b8ecb) fix(content): keep prepare&#x27;s file list out of the public build marker
 
 # [v2.36.0](https://github.com/howard86/howardism/compare/v2.35.4...v2.36.0) (2026-10-29)
 
 ## ✨ New Features
-- [`f30cc857`](https://github.com/howard86/howardism/commit/f30cc857)  feat(blog): separate navigation from tools in the site bar 
-- [`5a7f941e`](https://github.com/howard86/howardism/commit/5a7f941e)  feat(search): find in the current article from the search palette
+
+- [`f30cc857`](https://github.com/howard86/howardism/commit/f30cc857) feat(blog): separate navigation from tools in the site bar
+- [`5a7f941e`](https://github.com/howard86/howardism/commit/5a7f941e) feat(search): find in the current article from the search palette
 
 # [v2.35.4](https://github.com/howard86/howardism/compare/v2.35.3...v2.35.4) (2026-10-27)
 
 ## 🐛 Bug Fixes
-- [`7d851b30`](https://github.com/howard86/howardism/commit/7d851b30)  fix(blog): redirect lowercase zh-tw locale paths
+
+- [`7d851b30`](https://github.com/howard86/howardism/commit/7d851b30) fix(blog): redirect lowercase zh-tw locale paths
 
 # [v2.35.3](https://github.com/howard86/howardism/compare/v2.35.2...v2.35.3) (2026-10-27)
 
 ## 🐛 Bug Fixes
-- [`9363733f`](https://github.com/howard86/howardism/commit/9363733f)  fix(translate): apply --limit after classifying freshness 
-- [`969025fc`](https://github.com/howard86/howardism/commit/969025fc)  fix(translate): flush records as articles finish and kill engine process groups on shutdown 
-- [`6c42eed0`](https://github.com/howard86/howardism/commit/6c42eed0)  fix(import-wiki): time out hung image engine processes 
-- [`9d7c18bd`](https://github.com/howard86/howardism/commit/9d7c18bd)  fix(blog): recognise the current article behind a trailing slash
+
+- [`9363733f`](https://github.com/howard86/howardism/commit/9363733f) fix(translate): apply --limit after classifying freshness
+- [`969025fc`](https://github.com/howard86/howardism/commit/969025fc) fix(translate): flush records as articles finish and kill engine process groups on shutdown
+- [`6c42eed0`](https://github.com/howard86/howardism/commit/6c42eed0) fix(import-wiki): time out hung image engine processes
+- [`9d7c18bd`](https://github.com/howard86/howardism/commit/9d7c18bd) fix(blog): recognise the current article behind a trailing slash
 
 # [v2.35.2](https://github.com/howard86/howardism/compare/v2.35.1...v2.35.2) (2026-10-21)
 
 # [v2.35.1](https://github.com/howard86/howardism/compare/v2.35.0...v2.35.1) (2026-10-21)
 
 ## 🐛 Bug Fixes
-- [`e8574890`](https://github.com/howard86/howardism/commit/e8574890)  fix(cli): flatten wikilinks in summary-sourced descriptions
+
+- [`e8574890`](https://github.com/howard86/howardism/commit/e8574890) fix(cli): flatten wikilinks in summary-sourced descriptions
 
 # [v2.35.0](https://github.com/howard86/howardism/compare/v2.34.2...v2.35.0) (2026-10-21)
 
 ## ✨ New Features
-- [`be30466e`](https://github.com/howard86/howardism/commit/be30466e)  feat(blog): collapse the leading Sources section 
-- [`a705439e`](https://github.com/howard86/howardism/commit/a705439e)  feat(blog): add a running head and hide-on-scroll site bar on phones 
+
+- [`be30466e`](https://github.com/howard86/howardism/commit/be30466e) feat(blog): collapse the leading Sources section
+- [`a705439e`](https://github.com/howard86/howardism/commit/a705439e) feat(blog): add a running head and hide-on-scroll site bar on phones
 
 ## 🐛 Bug Fixes
-- [`d1a4d154`](https://github.com/howard86/howardism/commit/d1a4d154)  fix(blog): keep tables and inline code inside the reading column 
-- [`a792bcef`](https://github.com/howard86/howardism/commit/a792bcef)  fix(blog): close the TOC sheet before jumping to a section 
-- [`d903df0d`](https://github.com/howard86/howardism/commit/d903df0d)  fix(cli): convert wikilinks whose alias holds code or wraps a line
+
+- [`d1a4d154`](https://github.com/howard86/howardism/commit/d1a4d154) fix(blog): keep tables and inline code inside the reading column
+- [`a792bcef`](https://github.com/howard86/howardism/commit/a792bcef) fix(blog): close the TOC sheet before jumping to a section
+- [`d903df0d`](https://github.com/howard86/howardism/commit/d903df0d) fix(cli): convert wikilinks whose alias holds code or wraps a line
 
 # [v2.34.2](https://github.com/howard86/howardism/compare/v2.34.1...v2.34.2) (2026-10-08)
 
 # [v2.34.1](https://github.com/howard86/howardism/compare/v2.34.0...v2.34.1) (2026-10-07)
 
 ## 🐛 Bug Fixes
-- [`0cb8550a`](https://github.com/howard86/howardism/commit/0cb8550a)  fix(cli): warn on not-found renders instead of failing the Pages verify 
-- [`daea3be2`](https://github.com/howard86/howardism/commit/daea3be2)  fix(cli): let Pages redirect stubs replace prerendered pages
+
+- [`0cb8550a`](https://github.com/howard86/howardism/commit/0cb8550a) fix(cli): warn on not-found renders instead of failing the Pages verify
+- [`daea3be2`](https://github.com/howard86/howardism/commit/daea3be2) fix(cli): let Pages redirect stubs replace prerendered pages
 
 # [v2.34.0](https://github.com/howard86/howardism/compare/v2.33.1...v2.34.0) (2026-10-07)
 
 ## ✨ New Features
-- [`e00afa8a`](https://github.com/howard86/howardism/commit/e00afa8a)  feat(blog): add static-export target for GitHub Pages 
-- [`3c024b29`](https://github.com/howard86/howardism/commit/3c024b29)  feat(blog): report Pages export size against a base 
-- [`0e3c2908`](https://github.com/howard86/howardism/commit/0e3c2908)  feat(cli): compare the Pages export per page and route
+
+- [`e00afa8a`](https://github.com/howard86/howardism/commit/e00afa8a) feat(blog): add static-export target for GitHub Pages
+- [`3c024b29`](https://github.com/howard86/howardism/commit/3c024b29) feat(blog): report Pages export size against a base
+- [`0e3c2908`](https://github.com/howard86/howardism/commit/0e3c2908) feat(cli): compare the Pages export per page and route
 
 # [v2.33.1](https://github.com/howard86/howardism/compare/v2.33.0...v2.33.1) (2026-10-02)
 
 ## 🐛 Bug Fixes
-- [`c1c99bdd`](https://github.com/howard86/howardism/commit/c1c99bdd)  fix(content): require parity images only on article pages
+
+- [`c1c99bdd`](https://github.com/howard86/howardism/commit/c1c99bdd) fix(content): require parity images only on article pages
 
 # [v2.33.0](https://github.com/howard86/howardism/compare/v2.32.0...v2.33.0) (2026-10-02)
 
 ## ✨ New Features
-- [`7afd58eb`](https://github.com/howard86/howardism/commit/7afd58eb)  feat(article-contract): add content and sample release manifest schemas 
-- [`316d1b1c`](https://github.com/howard86/howardism/commit/316d1b1c)  feat(content): package deterministic releases and back up local state 
-- [`9eab3113`](https://github.com/howard86/howardism/commit/9eab3113)  feat(content): publish immutable releases to R2 with guarded GC 
-- [`93f17258`](https://github.com/howard86/howardism/commit/93f17258)  feat(content): prepare verified snapshots from pinned releases 
-- [`0c8f1733`](https://github.com/howard86/howardism/commit/0c8f1733)  feat(content): add the content CLI and pin the public sample release 
-- [`91246507`](https://github.com/howard86/howardism/commit/91246507)  feat(build): prepare content before builds, tests and CI
+
+- [`7afd58eb`](https://github.com/howard86/howardism/commit/7afd58eb) feat(article-contract): add content and sample release manifest schemas
+- [`316d1b1c`](https://github.com/howard86/howardism/commit/316d1b1c) feat(content): package deterministic releases and back up local state
+- [`9eab3113`](https://github.com/howard86/howardism/commit/9eab3113) feat(content): publish immutable releases to R2 with guarded GC
+- [`93f17258`](https://github.com/howard86/howardism/commit/93f17258) feat(content): prepare verified snapshots from pinned releases
+- [`0c8f1733`](https://github.com/howard86/howardism/commit/0c8f1733) feat(content): add the content CLI and pin the public sample release
+- [`91246507`](https://github.com/howard86/howardism/commit/91246507) feat(build): prepare content before builds, tests and CI
 
 # [v2.32.0](https://github.com/howard86/howardism/compare/v2.31.0...v2.32.0) (2026-10-01)
 
 ## ✨ New Features
-- [`98c06b16`](https://github.com/howard86/howardism/commit/98c06b16)  feat(cli): translate over-ceiling articles in structured chunks 
+
+- [`98c06b16`](https://github.com/howard86/howardism/commit/98c06b16) feat(cli): translate over-ceiling articles in structured chunks
 
 ## 🐛 Bug Fixes
-- [`8bbcc089`](https://github.com/howard86/howardism/commit/8bbcc089)  fix(cli): validate vault frontmatter upfront and resolve index/raw wikilinks 
-- [`0d7aef4b`](https://github.com/howard86/howardism/commit/0d7aef4b)  fix(skills): stop image loop on repeated failures; document vault snapshots 
-- [`82b7ba4f`](https://github.com/howard86/howardism/commit/82b7ba4f)  fix(cli): repair translated frontmatter and guard retry prompts 
-- [`56646eb2`](https://github.com/howard86/howardism/commit/56646eb2)  fix(cli): collapse doubled backslashes before MDX braces 
-- [`4c906f1b`](https://github.com/howard86/howardism/commit/4c906f1b)  fix(content): repair doubled brace escapes in zh-TW translations
+
+- [`8bbcc089`](https://github.com/howard86/howardism/commit/8bbcc089) fix(cli): validate vault frontmatter upfront and resolve index/raw wikilinks
+- [`0d7aef4b`](https://github.com/howard86/howardism/commit/0d7aef4b) fix(skills): stop image loop on repeated failures; document vault snapshots
+- [`82b7ba4f`](https://github.com/howard86/howardism/commit/82b7ba4f) fix(cli): repair translated frontmatter and guard retry prompts
+- [`56646eb2`](https://github.com/howard86/howardism/commit/56646eb2) fix(cli): collapse doubled backslashes before MDX braces
+- [`4c906f1b`](https://github.com/howard86/howardism/commit/4c906f1b) fix(content): repair doubled brace escapes in zh-TW translations
 
 # [v2.31.0](https://github.com/howard86/howardism/compare/v2.30.1...v2.31.0) (2026-09-19)
 
 ## ✨ New Features
-- [`27edeba0`](https://github.com/howard86/howardism/commit/27edeba0)  feat(glossary): batch glossary_add over MCP 
+
+- [`27edeba0`](https://github.com/howard86/howardism/commit/27edeba0) feat(glossary): batch glossary_add over MCP
 
 ## 🐛 Bug Fixes
-- [`46f2bd12`](https://github.com/howard86/howardism/commit/46f2bd12)  fix(blog): retag two zh-TW articles onto live domains 
-- [`830f35a3`](https://github.com/howard86/howardism/commit/830f35a3)  fix(articles): keep the preview truncation limit out of the client module
+
+- [`46f2bd12`](https://github.com/howard86/howardism/commit/46f2bd12) fix(blog): retag two zh-TW articles onto live domains
+- [`830f35a3`](https://github.com/howard86/howardism/commit/830f35a3) fix(articles): keep the preview truncation limit out of the client module
 
 # [v2.30.1](https://github.com/howard86/howardism/compare/v2.30.0...v2.30.1) (2026-09-17)
 
 ## 🐛 Bug Fixes
-- [`64ce3f2c`](https://github.com/howard86/howardism/commit/64ce3f2c)  fix(test-config): register DOM globals before jest-dom loads
+
+- [`64ce3f2c`](https://github.com/howard86/howardism/commit/64ce3f2c) fix(test-config): register DOM globals before jest-dom loads
 
 # [v2.30.0](https://github.com/howard86/howardism/compare/v2.29.0...v2.30.0) (2026-09-16)
 
 ## ✨ New Features
-- [`5af89e6e`](https://github.com/howard86/howardism/commit/5af89e6e)  feat(blog): import 20 wiki articles and refresh content manifests 
+
+- [`5af89e6e`](https://github.com/howard86/howardism/commit/5af89e6e) feat(blog): import 20 wiki articles and refresh content manifests
 
 ## 🐛 Bug Fixes
-- [`efb4fe8e`](https://github.com/howard86/howardism/commit/efb4fe8e)  fix(cli): name the offending file when raw frontmatter fails to parse
+
+- [`efb4fe8e`](https://github.com/howard86/howardism/commit/efb4fe8e) fix(cli): name the offending file when raw frontmatter fails to parse
 
 # [v2.29.0](https://github.com/howard86/howardism/compare/v2.28.0...v2.29.0) (2026-09-09)
 
 ## ✨ New Features
-- [`3599f9fa`](https://github.com/howard86/howardism/commit/3599f9fa)  feat: add reader spike features behind ?readerSpike&#x3D;1 query 
-- [`9ebf6b15`](https://github.com/howard86/howardism/commit/9ebf6b15)  feat: remove FocusPlate delayed mount for instant EXIT availability 
+
+- [`3599f9fa`](https://github.com/howard86/howardism/commit/3599f9fa) feat: add reader spike features behind ?readerSpike&#x3D;1 query
+- [`9ebf6b15`](https://github.com/howard86/howardism/commit/9ebf6b15) feat: remove FocusPlate delayed mount for instant EXIT availability
 
 ## 🐛 Bug Fixes
-- [`97db2038`](https://github.com/howard86/howardism/commit/97db2038)  fix: make EXIT button accessible in focus mode 
-- [`6a93876a`](https://github.com/howard86/howardism/commit/6a93876a)  fix: wrap SiteBar in Suspense to fix static generation
+
+- [`97db2038`](https://github.com/howard86/howardism/commit/97db2038) fix: make EXIT button accessible in focus mode
+- [`6a93876a`](https://github.com/howard86/howardism/commit/6a93876a) fix: wrap SiteBar in Suspense to fix static generation
 
 # [v2.28.0](https://github.com/howard86/howardism/compare/v2.27.0...v2.28.0) (2026-09-08)
 
 ## ✨ New Features
-- [`86f1664e`](https://github.com/howard86/howardism/commit/86f1664e)  feat(blog): refine article reading rhythm, mobile safe areas &amp; compare view 
-- [`d6392575`](https://github.com/howard86/howardism/commit/d6392575)  feat(blog): expand mobile nav, optimize tablet plates &amp; standardize zh-TW index
+
+- [`86f1664e`](https://github.com/howard86/howardism/commit/86f1664e) feat(blog): refine article reading rhythm, mobile safe areas &amp; compare view
+- [`d6392575`](https://github.com/howard86/howardism/commit/d6392575) feat(blog): expand mobile nav, optimize tablet plates &amp; standardize zh-TW index
 
 # [v2.27.0](https://github.com/howard86/howardism/compare/v2.26.3...v2.27.0) (2026-09-03)
 
 ## ✨ New Features
-- [`21c917b8`](https://github.com/howard86/howardism/commit/21c917b8)  feat(cli): emit an articles-meta manifest from the committed MDX
+
+- [`21c917b8`](https://github.com/howard86/howardism/commit/21c917b8) feat(cli): emit an articles-meta manifest from the committed MDX
 
 # [v2.26.3](https://github.com/howard86/howardism/compare/v2.26.2...v2.26.3) (2026-09-03)
 
 ## 🐛 Bug Fixes
-- [`6d23d98e`](https://github.com/howard86/howardism/commit/6d23d98e)  fix(cli): revert stringify-original sub-items (zod reorders manifest keys) 
-- [`6bc793e9`](https://github.com/howard86/howardism/commit/6bc793e9)  fix(blog): resolve shelf manifest from getArticles, archived included
+
+- [`6d23d98e`](https://github.com/howard86/howardism/commit/6d23d98e) fix(cli): revert stringify-original sub-items (zod reorders manifest keys)
+- [`6bc793e9`](https://github.com/howard86/howardism/commit/6bc793e9) fix(blog): resolve shelf manifest from getArticles, archived included
 
 # [v2.26.2](https://github.com/howard86/howardism/compare/v2.26.1...v2.26.2) (2026-09-03)
 
 ## 🐛 Bug Fixes
-- [`2fb1c626`](https://github.com/howard86/howardism/commit/2fb1c626)  fix(translate): walk the glossary trie by code unit on both sides
+
+- [`2fb1c626`](https://github.com/howard86/howardism/commit/2fb1c626) fix(translate): walk the glossary trie by code unit on both sides
 
 # [v2.26.1](https://github.com/howard86/howardism/compare/v2.26.0...v2.26.1) (2026-09-03)
 
 ## 🐛 Bug Fixes
-- [`31ad1ee2`](https://github.com/howard86/howardism/commit/31ad1ee2)  fix(questions): sort a copy so the memoised scope keeps its order 
-- [`64f65e6e`](https://github.com/howard86/howardism/commit/64f65e6e)  fix(find): re-index the body when the panel outlives the article
+
+- [`31ad1ee2`](https://github.com/howard86/howardism/commit/31ad1ee2) fix(questions): sort a copy so the memoised scope keeps its order
+- [`64f65e6e`](https://github.com/howard86/howardism/commit/64f65e6e) fix(find): re-index the body when the panel outlives the article
 
 # [v2.26.0](https://github.com/howard86/howardism/compare/v2.25.0...v2.26.0) (2026-08-27)
 
 ## ✨ New Features
-- [`fe8cfed6`](https://github.com/howard86/howardism/commit/fe8cfed6)  feat(content): import 4 new wiki articles with hero images 
+
+- [`fe8cfed6`](https://github.com/howard86/howardism/commit/fe8cfed6) feat(content): import 4 new wiki articles with hero images
 
 ## 🐛 Bug Fixes
-- [`b54db5b8`](https://github.com/howard86/howardism/commit/b54db5b8)  fix(import-wiki): leave wikilinks inside code regions unresolved 
-- [`7380605d`](https://github.com/howard86/howardism/commit/7380605d)  fix(import-wiki): exempt uncataloged pages from the catalog staleness gate
+
+- [`b54db5b8`](https://github.com/howard86/howardism/commit/b54db5b8) fix(import-wiki): leave wikilinks inside code regions unresolved
+- [`7380605d`](https://github.com/howard86/howardism/commit/7380605d) fix(import-wiki): exempt uncataloged pages from the catalog staleness gate
 
 # [v2.25.0](https://github.com/howard86/howardism/compare/v2.24.0...v2.25.0) (2026-08-20)
 
 ## ✨ New Features
-- [`eee86278`](https://github.com/howard86/howardism/commit/eee86278)  feat(import-wiki): drive domains from catalog.tsv, classify generated pages as Index 
-- [`6c83f35b`](https://github.com/howard86/howardism/commit/6c83f35b)  feat(cli): add SEARCH_INDEX_OUTPUT_PATH override 
-- [`91402516`](https://github.com/howard86/howardism/commit/91402516)  feat(content): import 50 new wiki articles with hero images 
+
+- [`eee86278`](https://github.com/howard86/howardism/commit/eee86278) feat(import-wiki): drive domains from catalog.tsv, classify generated pages as Index
+- [`6c83f35b`](https://github.com/howard86/howardism/commit/6c83f35b) feat(cli): add SEARCH_INDEX_OUTPUT_PATH override
+- [`91402516`](https://github.com/howard86/howardism/commit/91402516) feat(content): import 50 new wiki articles with hero images
 
 ## 🐛 Bug Fixes
-- [`64a395cb`](https://github.com/howard86/howardism/commit/64a395cb)  fix(cli): exempt the syntheses fallback from the domains-without-moc warning
+
+- [`64a395cb`](https://github.com/howard86/howardism/commit/64a395cb) fix(cli): exempt the syntheses fallback from the domains-without-moc warning
 
 # [v2.24.0](https://github.com/howard86/howardism/compare/v2.23.3...v2.24.0) (2026-08-12)
 
 ## ✨ New Features
-- [`3616ec0e`](https://github.com/howard86/howardism/commit/3616ec0e)  feat(wiki-import): read description from summary frontmatter 
-- [`4728d208`](https://github.com/howard86/howardism/commit/4728d208)  feat(wiki-import): tag Entities from type: entity frontmatter 
-- [`a871abdc`](https://github.com/howard86/howardism/commit/a871abdc)  feat(wiki-import): domain/entityType from frontmatter, MOC as fallback 
-- [`7c942529`](https://github.com/howard86/howardism/commit/7c942529)  feat(wiki-import): derive publish date from date/created frontmatter 
-- [`c4d3063a`](https://github.com/howard86/howardism/commit/c4d3063a)  feat(wiki-import): description-coverage tripwire on the import summary
+
+- [`3616ec0e`](https://github.com/howard86/howardism/commit/3616ec0e) feat(wiki-import): read description from summary frontmatter
+- [`4728d208`](https://github.com/howard86/howardism/commit/4728d208) feat(wiki-import): tag Entities from type: entity frontmatter
+- [`a871abdc`](https://github.com/howard86/howardism/commit/a871abdc) feat(wiki-import): domain/entityType from frontmatter, MOC as fallback
+- [`7c942529`](https://github.com/howard86/howardism/commit/7c942529) feat(wiki-import): derive publish date from date/created frontmatter
+- [`c4d3063a`](https://github.com/howard86/howardism/commit/c4d3063a) feat(wiki-import): description-coverage tripwire on the import summary
 
 # [v2.23.3](https://github.com/howard86/howardism/compare/v2.23.2...v2.23.3) (2026-08-05)
 
 # [v2.23.2](https://github.com/howard86/howardism/compare/v2.23.1...v2.23.2) (2026-08-04)
 
 ## 🐛 Bug Fixes
-- [`549c2f8b`](https://github.com/howard86/howardism/commit/549c2f8b)  fix(wiki-import): read open questions from the concept pages 
-- [`36d6a074`](https://github.com/howard86/howardism/commit/36d6a074)  fix(wiki-import): stop an unclosed [[ from swallowing later lines 
-- [`8f3ba968`](https://github.com/howard86/howardism/commit/8f3ba968)  fix(blog): read graph backlinks as edge objects in the service test
+
+- [`549c2f8b`](https://github.com/howard86/howardism/commit/549c2f8b) fix(wiki-import): read open questions from the concept pages
+- [`36d6a074`](https://github.com/howard86/howardism/commit/36d6a074) fix(wiki-import): stop an unclosed [[ from swallowing later lines
+- [`8f3ba968`](https://github.com/howard86/howardism/commit/8f3ba968) fix(blog): read graph backlinks as edge objects in the service test
 
 # [v2.23.1](https://github.com/howard86/howardism/compare/v2.23.0...v2.23.1) (2026-08-04)
 
 ## 🐛 Bug Fixes
-- [`61a830b7`](https://github.com/howard86/howardism/commit/61a830b7)  fix(blog): keep the shelf domain filter inside the page
+
+- [`61a830b7`](https://github.com/howard86/howardism/commit/61a830b7) fix(blog): keep the shelf domain filter inside the page
 
 # [v2.23.0](https://github.com/howard86/howardism/compare/v2.22.0...v2.23.0) (2026-08-04)
 
 ## ✨ New Features
-- [`2b0b45e3`](https://github.com/howard86/howardism/commit/2b0b45e3)  feat(search): add scope chips, domain grouping and a result count 
+
+- [`2b0b45e3`](https://github.com/howard86/howardism/commit/2b0b45e3) feat(search): add scope chips, domain grouping and a result count
 
 ## 🐛 Bug Fixes
-- [`d7aacd09`](https://github.com/howard86/howardism/commit/d7aacd09)  fix(search): defer ranking, fix snippet highlight, clamp agent limit
+
+- [`d7aacd09`](https://github.com/howard86/howardism/commit/d7aacd09) fix(search): defer ranking, fix snippet highlight, clamp agent limit
 
 # [v2.22.0](https://github.com/howard86/howardism/compare/v2.21.0...v2.22.0) (2026-08-03)
 
 ## ✨ New Features
-- [`1ac556f0`](https://github.com/howard86/howardism/commit/1ac556f0)  feat(wiki-import): carry question triage and resolved answers to the blog 
-- [`6c1552e7`](https://github.com/howard86/howardism/commit/6c1552e7)  feat(questions): make the open-questions backlog a searchable worklist 
-- [`cddc1e48`](https://github.com/howard86/howardism/commit/cddc1e48)  feat(wiki-import): resolve question wikilinks and render vault markup 
-- [`f2ef1211`](https://github.com/howard86/howardism/commit/f2ef1211)  feat(wiki-import): weight and quote backlinks instead of listing slugs
+
+- [`1ac556f0`](https://github.com/howard86/howardism/commit/1ac556f0) feat(wiki-import): carry question triage and resolved answers to the blog
+- [`6c1552e7`](https://github.com/howard86/howardism/commit/6c1552e7) feat(questions): make the open-questions backlog a searchable worklist
+- [`cddc1e48`](https://github.com/howard86/howardism/commit/cddc1e48) feat(wiki-import): resolve question wikilinks and render vault markup
+- [`f2ef1211`](https://github.com/howard86/howardism/commit/f2ef1211) feat(wiki-import): weight and quote backlinks instead of listing slugs
 
 # [v2.21.0](https://github.com/howard86/howardism/compare/v2.20.0...v2.21.0) (2026-07-29)
 
 ## ✨ New Features
-- [`9093ae23`](https://github.com/howard86/howardism/commit/9093ae23)  feat(cli): add PNG→WebP hero transcoder and images:webp migration
+
+- [`9093ae23`](https://github.com/howard86/howardism/commit/9093ae23) feat(cli): add PNG→WebP hero transcoder and images:webp migration
 
 # [v2.20.0](https://github.com/howard86/howardism/compare/v2.19.0...v2.20.0) (2026-07-22)
 
 ## ✨ New Features
-- [`0b322858`](https://github.com/howard86/howardism/commit/0b322858)  feat(blog): carry domain, kind, reading time and tags on the shelf manifest 
-- [`7065d942`](https://github.com/howard86/howardism/commit/7065d942)  feat(blog): add shelf view logic for buckets, sorts and stats 
-- [`a59dfd4a`](https://github.com/howard86/howardism/commit/a59dfd4a)  feat(blog): shelf masthead stats strip at index width 
-- [`8c980b6b`](https://github.com/howard86/howardism/commit/8c980b6b)  feat(blog): continue-reading rail on the shelf 
-- [`ae21f92c`](https://github.com/howard86/howardism/commit/ae21f92c)  feat(blog): sticky shelf controls with sort, domain filter and bucketed history 
-- [`4c4ebbbe`](https://github.com/howard86/howardism/commit/4c4ebbbe)  feat(blog): stable shelf accession numbers from first read 
-- [`e1c0a7a0`](https://github.com/howard86/howardism/commit/e1c0a7a0)  feat(blog): shelf controls that stay put, and an empty shelf that invites 
+
+- [`0b322858`](https://github.com/howard86/howardism/commit/0b322858) feat(blog): carry domain, kind, reading time and tags on the shelf manifest
+- [`7065d942`](https://github.com/howard86/howardism/commit/7065d942) feat(blog): add shelf view logic for buckets, sorts and stats
+- [`a59dfd4a`](https://github.com/howard86/howardism/commit/a59dfd4a) feat(blog): shelf masthead stats strip at index width
+- [`8c980b6b`](https://github.com/howard86/howardism/commit/8c980b6b) feat(blog): continue-reading rail on the shelf
+- [`ae21f92c`](https://github.com/howard86/howardism/commit/ae21f92c) feat(blog): sticky shelf controls with sort, domain filter and bucketed history
+- [`4c4ebbbe`](https://github.com/howard86/howardism/commit/4c4ebbbe) feat(blog): stable shelf accession numbers from first read
+- [`e1c0a7a0`](https://github.com/howard86/howardism/commit/e1c0a7a0) feat(blog): shelf controls that stay put, and an empty shelf that invites
 
 ## 🐛 Bug Fixes
-- [`02eafa73`](https://github.com/howard86/howardism/commit/02eafa73)  fix(ui): give Tabs the orientation attribute its own variants select on
+
+- [`02eafa73`](https://github.com/howard86/howardism/commit/02eafa73) fix(ui): give Tabs the orientation attribute its own variants select on
 
 # [v2.19.0](https://github.com/howard86/howardism/compare/v2.18.0...v2.19.0) (2026-07-22)
 
 ## ✨ New Features
-- [`60da6e3a`](https://github.com/howard86/howardism/commit/60da6e3a)  feat(cli): make codex a first-class reproducible translate engine 
-- [`cc650461`](https://github.com/howard86/howardism/commit/cc650461)  feat(cli): record token and cost detail in translate history 
-- [`c56789f3`](https://github.com/howard86/howardism/commit/c56789f3)  feat(cli): enforce translation invariants and glossary terms 
-- [`673b757e`](https://github.com/howard86/howardism/commit/673b757e)  feat(cli): translate via single-turn structured output 
-- [`58dd97ec`](https://github.com/howard86/howardism/commit/58dd97ec)  feat(cli): add translate:report cost command 
+
+- [`60da6e3a`](https://github.com/howard86/howardism/commit/60da6e3a) feat(cli): make codex a first-class reproducible translate engine
+- [`cc650461`](https://github.com/howard86/howardism/commit/cc650461) feat(cli): record token and cost detail in translate history
+- [`c56789f3`](https://github.com/howard86/howardism/commit/c56789f3) feat(cli): enforce translation invariants and glossary terms
+- [`673b757e`](https://github.com/howard86/howardism/commit/673b757e) feat(cli): translate via single-turn structured output
+- [`58dd97ec`](https://github.com/howard86/howardism/commit/58dd97ec) feat(cli): add translate:report cost command
 
 ## 🐛 Bug Fixes
-- [`0cb9ee52`](https://github.com/howard86/howardism/commit/0cb9ee52)  fix(cli): insert a verbatim frontmatter key the translation lacks
+
+- [`0cb9ee52`](https://github.com/howard86/howardism/commit/0cb9ee52) fix(cli): insert a verbatim frontmatter key the translation lacks
 
 # [v2.18.0](https://github.com/howard86/howardism/compare/v2.17.0...v2.18.0) (2026-07-22)
 
 ## ✨ New Features
-- [`23afdf78`](https://github.com/howard86/howardism/commit/23afdf78)  feat(blog): serve llms.txt for agentic browsers 
-- [`3315b71b`](https://github.com/howard86/howardism/commit/3315b71b)  feat(blog): expose the article index as WebMCP tools 
-- [`38073302`](https://github.com/howard86/howardism/commit/38073302)  feat(cli): add a local knowledge MCP server 
-- [`ec94f24c`](https://github.com/howard86/howardism/commit/ec94f24c)  feat(blog): link the machine-readable maps from the footer 
+
+- [`23afdf78`](https://github.com/howard86/howardism/commit/23afdf78) feat(blog): serve llms.txt for agentic browsers
+- [`3315b71b`](https://github.com/howard86/howardism/commit/3315b71b) feat(blog): expose the article index as WebMCP tools
+- [`38073302`](https://github.com/howard86/howardism/commit/38073302) feat(cli): add a local knowledge MCP server
+- [`ec94f24c`](https://github.com/howard86/howardism/commit/ec94f24c) feat(blog): link the machine-readable maps from the footer
 
 ## 🐛 Bug Fixes
-- [`0917e024`](https://github.com/howard86/howardism/commit/0917e024)  fix(cli): regenerate the search index from the wiki importer 
-- [`94a251b8`](https://github.com/howard86/howardism/commit/94a251b8)  fix(blog): set fetchPriority on the hero image 
-- [`3e70a1b4`](https://github.com/howard86/howardism/commit/3e70a1b4)  fix(blog): stop WebMCP registration from crashing the page
+
+- [`0917e024`](https://github.com/howard86/howardism/commit/0917e024) fix(cli): regenerate the search index from the wiki importer
+- [`94a251b8`](https://github.com/howard86/howardism/commit/94a251b8) fix(blog): set fetchPriority on the hero image
+- [`3e70a1b4`](https://github.com/howard86/howardism/commit/3e70a1b4) fix(blog): stop WebMCP registration from crashing the page
 
 # [v2.17.0](https://github.com/howard86/howardism/compare/v2.16.0...v2.17.0) (2026-07-22)
 
 ## ✨ New Features
-- [`2dc3cd52`](https://github.com/howard86/howardism/commit/2dc3cd52)  feat(blog): import wiki updates and generate 26 hero images 
-- [`0253c119`](https://github.com/howard86/howardism/commit/0253c119)  feat(blog): register the vault&#x27;s 14-domain taxonomy 
-- [`a8a356e9`](https://github.com/howard86/howardism/commit/a8a356e9)  feat(cli): prune articles whose vault note was deleted 
-- [`a3f428df`](https://github.com/howard86/howardism/commit/a3f428df)  feat(cli): gate on domain collapse, write manifests pretty-printed 
-- [`401c8a0c`](https://github.com/howard86/howardism/commit/401c8a0c)  feat(blog): re-import wiki onto the new taxonomy, 9 MOC hero images 
-- [`d562bcb5`](https://github.com/howard86/howardism/commit/d562bcb5)  feat(blog): group the entity index by the vault&#x27;s entity types 
-- [`513f83cc`](https://github.com/howard86/howardism/commit/513f83cc)  feat(blog): group the concept plate by knowledge domain 
-- [`e6633b7e`](https://github.com/howard86/howardism/commit/e6633b7e)  feat(blog): fold one-off subjects behind a disclosure 
+
+- [`2dc3cd52`](https://github.com/howard86/howardism/commit/2dc3cd52) feat(blog): import wiki updates and generate 26 hero images
+- [`0253c119`](https://github.com/howard86/howardism/commit/0253c119) feat(blog): register the vault&#x27;s 14-domain taxonomy
+- [`a8a356e9`](https://github.com/howard86/howardism/commit/a8a356e9) feat(cli): prune articles whose vault note was deleted
+- [`a3f428df`](https://github.com/howard86/howardism/commit/a3f428df) feat(cli): gate on domain collapse, write manifests pretty-printed
+- [`401c8a0c`](https://github.com/howard86/howardism/commit/401c8a0c) feat(blog): re-import wiki onto the new taxonomy, 9 MOC hero images
+- [`d562bcb5`](https://github.com/howard86/howardism/commit/d562bcb5) feat(blog): group the entity index by the vault&#x27;s entity types
+- [`513f83cc`](https://github.com/howard86/howardism/commit/513f83cc) feat(blog): group the concept plate by knowledge domain
+- [`e6633b7e`](https://github.com/howard86/howardism/commit/e6633b7e) feat(blog): fold one-off subjects behind a disclosure
 
 ## 🐛 Bug Fixes
-- [`865cfd86`](https://github.com/howard86/howardism/commit/865cfd86)  fix(cli): parse nested open-questions backlog and strip oq triage tags 
-- [`0ef826a5`](https://github.com/howard86/howardism/commit/0ef826a5)  fix(cli): fail the import when a vault MOC has no matching domain
+
+- [`865cfd86`](https://github.com/howard86/howardism/commit/865cfd86) fix(cli): parse nested open-questions backlog and strip oq triage tags
+- [`0ef826a5`](https://github.com/howard86/howardism/commit/0ef826a5) fix(cli): fail the import when a vault MOC has no matching domain
 
 # [v2.16.0](https://github.com/howard86/howardism/compare/v2.15.1...v2.16.0) (2026-07-21)
 
 ## ✨ New Features
-- [`0eb49452`](https://github.com/howard86/howardism/commit/0eb49452)  feat(cli): add quota-paced translate:drip driver and --json check output 
-- [`d14ba228`](https://github.com/howard86/howardism/commit/d14ba228)  feat(cli): add content:check integrity gate and wire into CI 
-- [`0a04a482`](https://github.com/howard86/howardism/commit/0a04a482)  feat(cli): add glossary harvest subcommand for batch DNT term discovery 
+
+- [`0eb49452`](https://github.com/howard86/howardism/commit/0eb49452) feat(cli): add quota-paced translate:drip driver and --json check output
+- [`d14ba228`](https://github.com/howard86/howardism/commit/d14ba228) feat(cli): add content:check integrity gate and wire into CI
+- [`0a04a482`](https://github.com/howard86/howardism/commit/0a04a482) feat(cli): add glossary harvest subcommand for batch DNT term discovery
 
 ## 🐛 Bug Fixes
-- [`9e451c50`](https://github.com/howard86/howardism/commit/9e451c50)  fix(blog): make article-nav-context mock re-export real module
+
+- [`9e451c50`](https://github.com/howard86/howardism/commit/9e451c50) fix(blog): make article-nav-context mock re-export real module
 
 # [v2.15.1](https://github.com/howard86/howardism/compare/v2.15.0...v2.15.1) (2026-07-15)
 
 # [v2.15.0](https://github.com/howard86/howardism/compare/v2.14.0...v2.15.0) (2026-07-15)
 
 ## ✨ New Features
-- [`b0b6277e`](https://github.com/howard86/howardism/commit/b0b6277e)  feat(skills): add generate-wiki-images project skill 
-- [`98273bd1`](https://github.com/howard86/howardism/commit/98273bd1)  feat(blog): update wiki articles and generate hero images 
+
+- [`b0b6277e`](https://github.com/howard86/howardism/commit/b0b6277e) feat(skills): add generate-wiki-images project skill
+- [`98273bd1`](https://github.com/howard86/howardism/commit/98273bd1) feat(blog): update wiki articles and generate hero images
 
 ## 🐛 Bug Fixes
-- [`9aae9520`](https://github.com/howard86/howardism/commit/9aae9520)  fix(skills): correct image gate + add bun install preflight &amp; MAX_IMAGES
+
+- [`9aae9520`](https://github.com/howard86/howardism/commit/9aae9520) fix(skills): correct image gate + add bun install preflight &amp; MAX_IMAGES
 
 # [v2.14.0](https://github.com/howard86/howardism/compare/v2.13.0...v2.14.0) (2026-07-15)
 
 ## ✨ New Features
-- [`346a6891`](https://github.com/howard86/howardism/commit/346a6891)  feat(cli): support agy CLI image generation in agy folder
+
+- [`346a6891`](https://github.com/howard86/howardism/commit/346a6891) feat(cli): support agy CLI image generation in agy folder
 
 # [v2.13.0](https://github.com/howard86/howardism/compare/v2.12.1...v2.13.0) (2026-07-04)
 
 ## ✨ New Features
-- [`294ff694`](https://github.com/howard86/howardism/commit/294ff694)  feat(blog): import wiki articles and generate hero images
+
+- [`294ff694`](https://github.com/howard86/howardism/commit/294ff694) feat(blog): import wiki articles and generate hero images
 
 # [v2.12.1](https://github.com/howard86/howardism/compare/v2.12.0...v2.12.1) (2026-06-16)
 
 ## 🐛 Bug Fixes
-- [`5947c1e3`](https://github.com/howard86/howardism/commit/5947c1e3)  fix(blog): strip leaked tool-call tags from 4 zh-TW articles
+
+- [`5947c1e3`](https://github.com/howard86/howardism/commit/5947c1e3) fix(blog): strip leaked tool-call tags from 4 zh-TW articles
 
 # [v2.12.0](https://github.com/howard86/howardism/compare/v2.11.0...v2.12.0) (2026-06-15)
 
 ## ✨ New Features
-- [`1ae28f7`](https://github.com/howard86/howardism/commit/1ae28f7)  feat(blog): unify width/gutter tokens and add plate taxonomy 
-- [`d79e1d3`](https://github.com/howard86/howardism/commit/d79e1d3)  feat(blog): route every page through the PlatePage shell 
-- [`ab005b4`](https://github.com/howard86/howardism/commit/ab005b4)  feat(blog): fold every article list onto one IndexRow 
-- [`80513f7`](https://github.com/howard86/howardism/commit/80513f7)  feat(blog): specify the reading column once 
-- [`2d6d5a0`](https://github.com/howard86/howardism/commit/2d6d5a0)  test(blog): guard the page frame against raw widths and gutters
+
+- [`1ae28f7`](https://github.com/howard86/howardism/commit/1ae28f7) feat(blog): unify width/gutter tokens and add plate taxonomy
+- [`d79e1d3`](https://github.com/howard86/howardism/commit/d79e1d3) feat(blog): route every page through the PlatePage shell
+- [`ab005b4`](https://github.com/howard86/howardism/commit/ab005b4) feat(blog): fold every article list onto one IndexRow
+- [`80513f7`](https://github.com/howard86/howardism/commit/80513f7) feat(blog): specify the reading column once
+- [`2d6d5a0`](https://github.com/howard86/howardism/commit/2d6d5a0) test(blog): guard the page frame against raw widths and gutters
 
 # [v2.11.0](https://github.com/howard86/howardism/compare/v2.10.0...v2.11.0) (2026-06-14)
 
 ## ✨ New Features
-- [`beb3682`](https://github.com/howard86/howardism/commit/beb3682)  feat(blog): add reading-store for browser-local reading history 
-- [`abc46af`](https://github.com/howard86/howardism/commit/abc46af)  feat(blog): add shelf-rows builder resolving history to rows 
-- [`0afeca6`](https://github.com/howard86/howardism/commit/0afeca6)  feat(blog): capture reads into Shelf history at the 25% threshold 
-- [`2dac395`](https://github.com/howard86/howardism/commit/2dac395)  feat(blog): add /shelf reading-history page and nav entry 
-- [`ebe95ec`](https://github.com/howard86/howardism/commit/ebe95ec)  feat(blog): add removeFromHistory to reading-store 
-- [`4fb0cf0`](https://github.com/howard86/howardism/commit/4fb0cf0)  feat(blog): curate Shelf history with remove and tombstone rows 
-- [`c160283`](https://github.com/howard86/howardism/commit/c160283)  feat(blog): add save-for-later API to reading-store 
-- [`58f5110`](https://github.com/howard86/howardism/commit/58f5110)  feat(blog): add SaveButton and a Saved tab to the Shelf 
-- [`fae379d`](https://github.com/howard86/howardism/commit/fae379d)  feat(blog): surface SaveButton on article and listing pages 
-- [`748407b`](https://github.com/howard86/howardism/commit/748407b)  feat(blog): add clearReadingData to reading-store 
-- [`35f6ca9`](https://github.com/howard86/howardism/commit/35f6ca9)  feat(blog): add Clear reading data control to the Tweaks panel 
-- [`fed4fe5`](https://github.com/howard86/howardism/commit/fed4fe5)  feat(blog): add compare-ids resolver for the compare view 
-- [`bc18737`](https://github.com/howard86/howardism/commit/bc18737)  feat(blog): add /compare route with bare-body columns and tabs 
-- [`8b046df`](https://github.com/howard86/howardism/commit/8b046df)  feat(blog): add buildCompareHref for launching comparisons 
-- [`6bc6700`](https://github.com/howard86/howardism/commit/6bc6700)  feat(blog): add cross-tab compare selection and launch bar to the Shelf
+
+- [`beb3682`](https://github.com/howard86/howardism/commit/beb3682) feat(blog): add reading-store for browser-local reading history
+- [`abc46af`](https://github.com/howard86/howardism/commit/abc46af) feat(blog): add shelf-rows builder resolving history to rows
+- [`0afeca6`](https://github.com/howard86/howardism/commit/0afeca6) feat(blog): capture reads into Shelf history at the 25% threshold
+- [`2dac395`](https://github.com/howard86/howardism/commit/2dac395) feat(blog): add /shelf reading-history page and nav entry
+- [`ebe95ec`](https://github.com/howard86/howardism/commit/ebe95ec) feat(blog): add removeFromHistory to reading-store
+- [`4fb0cf0`](https://github.com/howard86/howardism/commit/4fb0cf0) feat(blog): curate Shelf history with remove and tombstone rows
+- [`c160283`](https://github.com/howard86/howardism/commit/c160283) feat(blog): add save-for-later API to reading-store
+- [`58f5110`](https://github.com/howard86/howardism/commit/58f5110) feat(blog): add SaveButton and a Saved tab to the Shelf
+- [`fae379d`](https://github.com/howard86/howardism/commit/fae379d) feat(blog): surface SaveButton on article and listing pages
+- [`748407b`](https://github.com/howard86/howardism/commit/748407b) feat(blog): add clearReadingData to reading-store
+- [`35f6ca9`](https://github.com/howard86/howardism/commit/35f6ca9) feat(blog): add Clear reading data control to the Tweaks panel
+- [`fed4fe5`](https://github.com/howard86/howardism/commit/fed4fe5) feat(blog): add compare-ids resolver for the compare view
+- [`bc18737`](https://github.com/howard86/howardism/commit/bc18737) feat(blog): add /compare route with bare-body columns and tabs
+- [`8b046df`](https://github.com/howard86/howardism/commit/8b046df) feat(blog): add buildCompareHref for launching comparisons
+- [`6bc6700`](https://github.com/howard86/howardism/commit/6bc6700) feat(blog): add cross-tab compare selection and launch bar to the Shelf
 
 # [v2.10.0](https://github.com/howard86/howardism/compare/v2.9.1...v2.10.0) (2026-06-10)
 
 ## ✨ New Features
-- [`3163a33`](https://github.com/howard86/howardism/commit/3163a33)  feat(blog): show reading progress in the resume chip
+
+- [`3163a33`](https://github.com/howard86/howardism/commit/3163a33) feat(blog): show reading progress in the resume chip
 
 # [v2.9.1](https://github.com/howard86/howardism/compare/v2.9.0...v2.9.1) (2026-06-08)
 
 ## 🐛 Bug Fixes
-- [`9920c73`](https://github.com/howard86/howardism/commit/9920c73)  fix(cli): resolve [[home]] links, stop flagging same-page anchors as unresolved
+
+- [`9920c73`](https://github.com/howard86/howardism/commit/9920c73) fix(cli): resolve [[home]] links, stop flagging same-page anchors as unresolved
 
 # [v2.9.0](https://github.com/howard86/howardism/compare/v2.8.0...v2.9.0) (2026-06-04)
 
 ## ✨ New Features
-- [`14e84a3`](https://github.com/howard86/howardism/commit/14e84a3)  feat(article-contract): add manifest schemas for all five build-time JSON files
+
+- [`14e84a3`](https://github.com/howard86/howardism/commit/14e84a3) feat(article-contract): add manifest schemas for all five build-time JSON files
 
 # [v2.8.0](https://github.com/howard86/howardism/compare/v2.7.0...v2.8.0) (2026-06-03)
 
 ## ✨ New Features
-- [`ccb5ad6`](https://github.com/howard86/howardism/commit/ccb5ad6)  feat(ui): add Command and Dialog primitives for search palette 
-- [`fe336da`](https://github.com/howard86/howardism/commit/fe336da)  feat(cli): add search-index builder and plain-text MDX extractor 
-- [`5a76385`](https://github.com/howard86/howardism/commit/5a76385)  feat(blog): add site-wide search palette and find-in-article feature
+
+- [`ccb5ad6`](https://github.com/howard86/howardism/commit/ccb5ad6) feat(ui): add Command and Dialog primitives for search palette
+- [`fe336da`](https://github.com/howard86/howardism/commit/fe336da) feat(cli): add search-index builder and plain-text MDX extractor
+- [`5a76385`](https://github.com/howard86/howardism/commit/5a76385) feat(blog): add site-wide search palette and find-in-article feature
 
 # [v2.7.0](https://github.com/howard86/howardism/compare/v2.6.0...v2.7.0) (2026-05-30)
 
 ## ✨ New Features
-- [`ab24543`](https://github.com/howard86/howardism/commit/ab24543)  feat(cli): migrate wiki importer from topics to domain MOC taxonomy 
-- [`292c143`](https://github.com/howard86/howardism/commit/292c143)  feat(blog): migrate topic taxonomy to wiki domain MOCs + open-questions 
-- [`0662c89`](https://github.com/howard86/howardism/commit/0662c89)  feat(cli): clean MOC titles and strip HTML comments on import 
-- [`c7633a8`](https://github.com/howard86/howardism/commit/c7633a8)  feat(blog): render MOC inline on domain page + redirect old moc URLs 
-- [`3fb7701`](https://github.com/howard86/howardism/commit/3fb7701)  feat(cli): add cursor translation engine with composer model
+
+- [`ab24543`](https://github.com/howard86/howardism/commit/ab24543) feat(cli): migrate wiki importer from topics to domain MOC taxonomy
+- [`292c143`](https://github.com/howard86/howardism/commit/292c143) feat(blog): migrate topic taxonomy to wiki domain MOCs + open-questions
+- [`0662c89`](https://github.com/howard86/howardism/commit/0662c89) feat(cli): clean MOC titles and strip HTML comments on import
+- [`c7633a8`](https://github.com/howard86/howardism/commit/c7633a8) feat(blog): render MOC inline on domain page + redirect old moc URLs
+- [`3fb7701`](https://github.com/howard86/howardism/commit/3fb7701) feat(cli): add cursor translation engine with composer model
 
 # [v2.6.0](https://github.com/howard86/howardism/compare/v2.5.1...v2.6.0) (2026-05-29)
 
 ## ✨ New Features
-- [`2a2657b`](https://github.com/howard86/howardism/commit/2a2657b)  feat(blog): extend tweaks with text-size and tap-to-scroll settings 
-- [`9e5c9a6`](https://github.com/howard86/howardism/commit/9e5c9a6)  feat(blog): add e-reader controls and article-nav context 
-- [`ae59ccd`](https://github.com/howard86/howardism/commit/ae59ccd)  feat(ui): add ScrollArea primitive
+
+- [`2a2657b`](https://github.com/howard86/howardism/commit/2a2657b) feat(blog): extend tweaks with text-size and tap-to-scroll settings
+- [`9e5c9a6`](https://github.com/howard86/howardism/commit/9e5c9a6) feat(blog): add e-reader controls and article-nav context
+- [`ae59ccd`](https://github.com/howard86/howardism/commit/ae59ccd) feat(ui): add ScrollArea primitive
 
 # [v2.5.1](https://github.com/howard86/howardism/compare/v2.5.0...v2.5.1) (2026-05-29)
 
 # [v2.5.0](https://github.com/howard86/howardism/compare/v2.4.0...v2.5.0) (2026-05-29)
 
 ## ✨ New Features
-- [`52ab7ab`](https://github.com/howard86/howardism/commit/52ab7ab)  feat(cli): add --warn flag to translate --check for annotation-only mode 
+
+- [`52ab7ab`](https://github.com/howard86/howardism/commit/52ab7ab) feat(cli): add --warn flag to translate --check for annotation-only mode
 
 ## 🐛 Bug Fixes
-- [`e42bb7e`](https://github.com/howard86/howardism/commit/e42bb7e)  fix(cli): drop non-string date fields in normaliseFrontmatter
+
+- [`e42bb7e`](https://github.com/howard86/howardism/commit/e42bb7e) fix(cli): drop non-string date fields in normaliseFrontmatter
 
 # [v2.4.0](https://github.com/howard86/howardism/compare/v2.3.8...v2.4.0) (2026-05-25)
 
 ## ✨ New Features
-- [`3daaedd`](https://github.com/howard86/howardism/commit/3daaedd)  feat(cli): add do-not-translate glossary for translations 
-- [`8a36983`](https://github.com/howard86/howardism/commit/8a36983)  feat(cli): add pluggable translation engines 
-- [`35ca9bd`](https://github.com/howard86/howardism/commit/35ca9bd)  feat(cli): add translation prompt builder and output validation 
-- [`7f1382c`](https://github.com/howard86/howardism/commit/7f1382c)  feat(cli): add translate orchestrator and npm scripts 
-- [`c7024da`](https://github.com/howard86/howardism/commit/c7024da)  feat(cli): add SQLite-backed glossary store with CLI and MCP server 
-- [`a94af0b`](https://github.com/howard86/howardism/commit/a94af0b)  feat(cli): normalize translated section headings to canonical zh-TW 
-- [`73e2ac4`](https://github.com/howard86/howardism/commit/73e2ac4)  feat(cli): capture engine cost/usage telemetry 
-- [`07b291d`](https://github.com/howard86/howardism/commit/07b291d)  feat(cli): track translation freshness and project run history 
-- [`13f63a7`](https://github.com/howard86/howardism/commit/13f63a7)  feat(blog): add zh-TW article translations and tracking projection 
-- [`56fd22b`](https://github.com/howard86/howardism/commit/56fd22b)  feat(blog): on-demand locale-aware article rendering (zh-TW) 
-- [`0b1197a`](https://github.com/howard86/howardism/commit/0b1197a)  feat(cli): stream engine stderr live with slug prefix 
-- [`77d3909`](https://github.com/howard86/howardism/commit/77d3909)  feat(cli): add --limit flag and per-attempt heartbeat logging to translate CLI 
-- [`59c81fb`](https://github.com/howard86/howardism/commit/59c81fb)  feat(cli): pass --model auto to kiro engine for faster processing 
-- [`07b9de4`](https://github.com/howard86/howardism/commit/07b9de4)  feat(translate): stale-skip guard and staleness badge 
-- [`2d5e37f`](https://github.com/howard86/howardism/commit/2d5e37f)  feat(blog): add zh-TW translations for all 89 articles 
-- [`c358276`](https://github.com/howard86/howardism/commit/c358276)  feat(translate): add deterministic MDX escaping post-processor 
+
+- [`3daaedd`](https://github.com/howard86/howardism/commit/3daaedd) feat(cli): add do-not-translate glossary for translations
+- [`8a36983`](https://github.com/howard86/howardism/commit/8a36983) feat(cli): add pluggable translation engines
+- [`35ca9bd`](https://github.com/howard86/howardism/commit/35ca9bd) feat(cli): add translation prompt builder and output validation
+- [`7f1382c`](https://github.com/howard86/howardism/commit/7f1382c) feat(cli): add translate orchestrator and npm scripts
+- [`c7024da`](https://github.com/howard86/howardism/commit/c7024da) feat(cli): add SQLite-backed glossary store with CLI and MCP server
+- [`a94af0b`](https://github.com/howard86/howardism/commit/a94af0b) feat(cli): normalize translated section headings to canonical zh-TW
+- [`73e2ac4`](https://github.com/howard86/howardism/commit/73e2ac4) feat(cli): capture engine cost/usage telemetry
+- [`07b291d`](https://github.com/howard86/howardism/commit/07b291d) feat(cli): track translation freshness and project run history
+- [`13f63a7`](https://github.com/howard86/howardism/commit/13f63a7) feat(blog): add zh-TW article translations and tracking projection
+- [`56fd22b`](https://github.com/howard86/howardism/commit/56fd22b) feat(blog): on-demand locale-aware article rendering (zh-TW)
+- [`0b1197a`](https://github.com/howard86/howardism/commit/0b1197a) feat(cli): stream engine stderr live with slug prefix
+- [`77d3909`](https://github.com/howard86/howardism/commit/77d3909) feat(cli): add --limit flag and per-attempt heartbeat logging to translate CLI
+- [`59c81fb`](https://github.com/howard86/howardism/commit/59c81fb) feat(cli): pass --model auto to kiro engine for faster processing
+- [`07b9de4`](https://github.com/howard86/howardism/commit/07b9de4) feat(translate): stale-skip guard and staleness badge
+- [`2d5e37f`](https://github.com/howard86/howardism/commit/2d5e37f) feat(blog): add zh-TW translations for all 89 articles
+- [`c358276`](https://github.com/howard86/howardism/commit/c358276) feat(translate): add deterministic MDX escaping post-processor
 
 ## 🐛 Bug Fixes
-- [`98f44fd`](https://github.com/howard86/howardism/commit/98f44fd)  fix(cli): harden glossary concurrency and batch term registration 
-- [`7a10a43`](https://github.com/howard86/howardism/commit/7a10a43)  fix(cli): restore existing translation when all engine attempts fail 
-- [`1af585c`](https://github.com/howard86/howardism/commit/1af585c)  fix(blog): convert missing zh-TW MDX import errors to 404 
-- [`1a10fb5`](https://github.com/howard86/howardism/commit/1a10fb5)  fix(cli): guard backup restore writeFile with try-catch 
-- [`00dd75e`](https://github.com/howard86/howardism/commit/00dd75e)  fix(blog): escape MDX-breaking characters in zh-TW translated articles
+
+- [`98f44fd`](https://github.com/howard86/howardism/commit/98f44fd) fix(cli): harden glossary concurrency and batch term registration
+- [`7a10a43`](https://github.com/howard86/howardism/commit/7a10a43) fix(cli): restore existing translation when all engine attempts fail
+- [`1af585c`](https://github.com/howard86/howardism/commit/1af585c) fix(blog): convert missing zh-TW MDX import errors to 404
+- [`1a10fb5`](https://github.com/howard86/howardism/commit/1a10fb5) fix(cli): guard backup restore writeFile with try-catch
+- [`00dd75e`](https://github.com/howard86/howardism/commit/00dd75e) fix(blog): escape MDX-breaking characters in zh-TW translated articles
 
 # [v2.3.8](https://github.com/howard86/howardism/compare/v2.3.7...v2.3.8) (2026-05-23)
 
 ## 🐛 Bug Fixes
-- [`365ea17`](https://github.com/howard86/howardism/commit/365ea17)  fix(cli): stop double-escaping LaTeX braces in MDX import
+
+- [`365ea17`](https://github.com/howard86/howardism/commit/365ea17) fix(cli): stop double-escaping LaTeX braces in MDX import
 
 # [v2.3.7](https://github.com/howard86/howardism/compare/v2.3.6...v2.3.7) (2026-05-23)
 
 ## 🐛 Bug Fixes
-- [`a89fc62`](https://github.com/howard86/howardism/commit/a89fc62)  fix(blog): hide ArticleToc for single-heading articles (#775) (Issues: [`#775`](https://github.com/howard86/howardism/issues/775))
+
+- [`a89fc62`](https://github.com/howard86/howardism/commit/a89fc62) fix(blog): hide ArticleToc for single-heading articles (#775) (Issues: [`#775`](https://github.com/howard86/howardism/issues/775))
 
 # [v2.3.6](https://github.com/howard86/howardism/compare/v2.3.5...v2.3.6) (2026-05-23)
 
 ## 🐛 Bug Fixes
-- [`d619f7d`](https://github.com/howard86/howardism/commit/d619f7d)  fix(blog): strip backtick code spans from getHeadings text (#776) (Issues: [`#776`](https://github.com/howard86/howardism/issues/776))
+
+- [`d619f7d`](https://github.com/howard86/howardism/commit/d619f7d) fix(blog): strip backtick code spans from getHeadings text (#776) (Issues: [`#776`](https://github.com/howard86/howardism/issues/776))
 
 # [v2.3.5](https://github.com/howard86/howardism/compare/v2.3.4...v2.3.5) (2026-05-23)
 
 ## 🐛 Bug Fixes
-- [`29763ff`](https://github.com/howard86/howardism/commit/29763ff)  fix(blog): close useScrollSpy TOC dead zone at tall viewports (#772) (Issues: [`#772`](https://github.com/howard86/howardism/issues/772))
-- [`06a9084`](https://github.com/howard86/howardism/commit/06a9084)  fix(blog): strip markdown link syntax from getHeadings slugs (#773) (Issues: [`#773`](https://github.com/howard86/howardism/issues/773))
+
+- [`29763ff`](https://github.com/howard86/howardism/commit/29763ff) fix(blog): close useScrollSpy TOC dead zone at tall viewports (#772) (Issues: [`#772`](https://github.com/howard86/howardism/issues/772))
+- [`06a9084`](https://github.com/howard86/howardism/commit/06a9084) fix(blog): strip markdown link syntax from getHeadings slugs (#773) (Issues: [`#773`](https://github.com/howard86/howardism/issues/773))
 
 # [v2.3.4](https://github.com/howard86/howardism/compare/v2.3.3...v2.3.4) (2026-05-23)
 
 ## 🐛 Bug Fixes
-- [`24b0ce1`](https://github.com/howard86/howardism/commit/24b0ce1)  fix(cli): escape &lt; unconditionally in wiki prose (#762) (Issues: [`#762`](https://github.com/howard86/howardism/issues/762))
+
+- [`24b0ce1`](https://github.com/howard86/howardism/commit/24b0ce1) fix(cli): escape &lt; unconditionally in wiki prose (#762) (Issues: [`#762`](https://github.com/howard86/howardism/issues/762))
 
 # [v2.3.3](https://github.com/howard86/howardism/compare/v2.3.2...v2.3.3) (2026-05-22)
 
 ## 🐛 Bug Fixes
-- [`4fa00f0`](https://github.com/howard86/howardism/commit/4fa00f0)  fix(cli): emit date-only generatedOn for deterministic manifests
+
+- [`4fa00f0`](https://github.com/howard86/howardism/commit/4fa00f0) fix(cli): emit date-only generatedOn for deterministic manifests

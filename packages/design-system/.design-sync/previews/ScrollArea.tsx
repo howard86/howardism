@@ -18,7 +18,7 @@ const notes = [
 export const NoteList = () => (
   <ScrollArea className="h-64 w-72 rounded-lg border">
     <div className="p-4">
-      <h4 className="mb-3 font-medium text-sm">Recent notes</h4>
+      <h4 className="mb-3 text-sm font-medium">Recent notes</h4>
       {notes.map((n) => (
         <div className="border-b py-2 text-sm last:border-b-0" key={n}>
           {n}

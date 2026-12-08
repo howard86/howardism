@@ -7,7 +7,7 @@ const envSchema = z.object({
   NEXT_PUBLIC_DOMAIN_NAME: z.url().default("https://www.howard86.com"),
   NEXT_PUBLIC_GA_MEASUREMENT_ID: z
     .string()
-    .regex(/^G-[A-Z0-9]+$/)
+    .regex(/^G-[A-Z0-9]+$/u)
     .optional(),
 });
 

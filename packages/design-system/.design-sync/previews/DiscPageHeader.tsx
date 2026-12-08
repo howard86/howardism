@@ -12,7 +12,7 @@ export const Masthead = () => (
     title="A wiki, set"
     titleAccent="in plates."
   >
-    <p className="mt-6 max-w-[680px] font-body text-[17px] text-muted-foreground leading-[1.55]">
+    <p className="font-body text-muted-foreground mt-6 max-w-[680px] text-[17px] leading-[1.55]">
       Working notes on interaction-era AI, kept publicly. Updated whenever a
       batch finishes — not on a schedule.
     </p>

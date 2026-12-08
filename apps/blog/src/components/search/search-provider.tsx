@@ -1,9 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { ReactNode } from "react";
 import {
   createContext,
-  type ReactNode,
   useCallback,
   useContext,
   useEffect,

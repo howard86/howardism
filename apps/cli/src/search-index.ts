@@ -20,16 +20,16 @@
  */
 import { readdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import type { ArticleGraph } from "@howardism/article-contract/manifests/graph";
 import {
-  type ArticleGraph,
   parseArticleGraph,
   transpose,
 } from "@howardism/article-contract/manifests/graph";
-import {
-  type SearchIndex,
-  type SearchIndexEntry,
-  SearchIndexSchema,
+import type {
+  SearchIndex,
+  SearchIndexEntry,
 } from "@howardism/article-contract/manifests/search-index";
+import { SearchIndexSchema } from "@howardism/article-contract/manifests/search-index";
 import matter from "gray-matter";
 import { runWithConcurrency } from "./concurrency.ts";
 import { contentPaths } from "./content/paths";
@@ -39,7 +39,7 @@ export type {
   SearchIndexEntry,
 } from "@howardism/article-contract/manifests/search-index";
 
-const MDX_SUFFIX = /\.mdx$/;
+const MDX_SUFFIX = /\.mdx$/u;
 
 /**
  * How many related keywords each entry keeps. Ranked by how many neighbours

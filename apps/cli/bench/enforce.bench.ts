@@ -4,7 +4,7 @@
 import { enforceGlossary } from "../src/translate/enforce";
 import { bench, checksum, log, readCorpus, ZH_ARTICLES_DIR } from "./harness";
 
-const WORD_RE = /[A-Za-z][A-Za-z-]{2,}/g;
+const WORD_RE = /[A-Za-z][A-Za-z-]{2,}/gu;
 const PHRASE_FRACTION = 0.1;
 const GLOSSARY_SIZES = [500, 2000, 8000];
 const BENCH_RUNS = 5;

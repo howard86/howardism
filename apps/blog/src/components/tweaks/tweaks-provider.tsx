@@ -9,14 +9,8 @@ import {
   useMemo,
   useState,
 } from "react";
-
-import {
-  DEFAULT_TWEAKS,
-  type Mode,
-  type TextSize,
-  TWEAKS_STORAGE_KEY,
-  type Tweaks,
-} from "./types";
+import type { Mode, TextSize, Tweaks } from "./types";
+import { DEFAULT_TWEAKS, TWEAKS_STORAGE_KEY } from "./types";
 
 interface TweaksContextValue {
   setFocusMode: (focusMode: boolean) => void;

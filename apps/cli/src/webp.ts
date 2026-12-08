@@ -28,7 +28,7 @@ const WEBP_OUTLIER_QUALITY = 72;
 // emitted MDX carries. Captures everything up to the extension, plus the closing
 // quote, so only the extension is swapped.
 const HERO_PNG_IMPORT_RE =
-  /(export\s*\{\s*default as heroImage\s*\}\s*from\s*["']\.\.\/assets\/[^"']+)\.png(["'])/;
+  /(?<head>export\s*\{\s*default as heroImage\s*\}\s*from\s*["']\.\.\/assets\/[^"']+)\.png(?<quote>["'])/u;
 
 export interface TranscodeResult {
   pngBytes: number;

@@ -1,5 +1,3 @@
-const MDX_SUFFIX = /\.mdx$/;
-
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { LocalizedArticlesMetaManifestSchema } from "@howardism/article-contract/manifests/articles-meta";
@@ -16,6 +14,8 @@ import {
   validateContent,
 } from "../content-check";
 import { contentPaths } from "./paths";
+
+const MDX_SUFFIX = /\.mdx$/u;
 
 export async function validateSnapshot(
   root: string,

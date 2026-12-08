@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { titleFromSlug } from "@howardism/article-contract/markup";
-
+import type { WikiToken } from "../import-wiki/wikilink.ts";
 import {
   extractInternalSlugs,
   extractLinkOccurrences,
@@ -9,7 +9,6 @@ import {
   rewriteToMarkdown,
   stripToText,
   tokenizeWikilinks,
-  type WikiToken,
 } from "../import-wiki/wikilink.ts";
 
 describe("tokenizeWikilinks", () => {

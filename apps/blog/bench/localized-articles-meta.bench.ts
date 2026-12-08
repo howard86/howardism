@@ -27,7 +27,7 @@ const zhFiles = readdirSync(ZH_ARTICLES_DIR)
   .filter((name) => name.endsWith(".mdx"))
   .sort();
 
-const FIELD_RE = /^(title|description|date):[ \t]*(.*)$/gm;
+const FIELD_RE = /^(?<field>title|description|date):[ \t]*(?<value>.*)$/gmu;
 
 bench("floor: read + scrape 274 zh-TW MDX frontmatters", () =>
   zhFiles.map((name) => {

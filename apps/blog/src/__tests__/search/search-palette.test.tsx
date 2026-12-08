@@ -16,9 +16,9 @@ import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
 const pushed: string[] = [];
 
 // Chip labels also appear as group headings, so match the button role by name.
-const AGENT_SYSTEMS = /Agent Systems/;
-const CONCEPT = /Concept/;
-const THIS_ARTICLE = /This article/;
+const AGENT_SYSTEMS = /Agent Systems/u;
+const CONCEPT = /Concept/u;
+const THIS_ARTICLE = /This article/u;
 
 mock.module("next/navigation", () =>
   createNextNavigationMock({

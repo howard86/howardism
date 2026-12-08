@@ -26,13 +26,13 @@ export function ClearReadingData() {
   return (
     <div className="mt-5">
       <button
-        className="rounded-full border border-border bg-background-2 px-3 py-1.5 font-body text-[13px] text-foreground-subtle transition-colors hover:bg-accent hover:text-foreground"
+        className="border-border bg-background-2 font-body text-foreground-subtle hover:bg-accent hover:text-foreground rounded-full border px-3 py-1.5 text-[13px] transition-colors"
         onClick={handleClick}
         type="button"
       >
         {confirming ? "Confirm clear" : "Clear reading data"}
       </button>
-      <p className="mt-2 font-body text-[12px] text-foreground-subtle leading-snug">
+      <p className="font-body text-foreground-subtle mt-2 text-[12px] leading-snug">
         Erases your reading history, saved list, and in-article resume positions
         from this browser.
       </p>

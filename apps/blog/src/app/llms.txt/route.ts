@@ -11,11 +11,11 @@ export const dynamic = "force-static";
 const OPTIONAL_KINDS: ReadonlySet<string> = new Set(["Entity", "Index"]);
 
 const NOTE_MAX = 120;
-const FIRST_SENTENCE = /^.*?[.!?](?=\s|$)/s;
+const FIRST_SENTENCE = /^.*?[.!?](?=\s|$)/su;
 
 /** First sentence of `description`, cut to ~120 chars; "" when empty. */
 function note(description: string | undefined): string {
-  const text = (description ?? "").replace(/\s+/g, " ").trim();
+  const text = (description ?? "").replace(/\s+/gu, " ").trim();
   if (!text) {
     return "";
   }

@@ -5,9 +5,9 @@ import { join } from "node:path";
 
 import { buildPrompt, generateHeroImage } from "../import-wiki/agy/index.ts";
 
-const NOT_A_PNG_RE = /not a PNG/;
-const DID_NOT_PRODUCE_RE = /did not produce/;
-const TIMEOUT_RE = /timed out after 20ms/;
+const NOT_A_PNG_RE = /not a PNG/u;
+const DID_NOT_PRODUCE_RE = /did not produce/u;
+const TIMEOUT_RE = /timed out after 20ms/u;
 const PNG_HEADER = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00,
 ]);

@@ -40,7 +40,7 @@ export function KindPlate({
 
   return (
     <section
-      className="border-border border-b px-gutter py-10"
+      className="border-border px-gutter border-b py-10"
       id={slug}
       style={banded ? { background: "var(--card)" } : undefined}
     >
@@ -48,29 +48,29 @@ export function KindPlate({
         {/* marker */}
         <div>
           <div
-            className="font-medium font-mono text-[10.5px] uppercase tracking-[0.22em]"
+            className="font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase"
             style={{ color: meta.color }}
           >
             Plate · {String(position).padStart(2, "0")} of{" "}
             {String(total).padStart(2, "0")}
           </div>
           <div
-            className="mt-2 font-display font-light text-[56px] leading-[0.86] tracking-[-0.045em] lg:text-[96px]"
+            className="font-display mt-2 text-[56px] leading-[0.86] font-light tracking-[-0.045em] lg:text-[96px]"
             style={{ color: meta.color }}
           >
             {articles.length}
           </div>
-          <div className="mt-1 font-mono text-[10.5px] text-foreground-subtle uppercase tracking-[0.14em]">
+          <div className="text-foreground-subtle mt-1 font-mono text-[10.5px] tracking-[0.14em] uppercase">
             {title.toLowerCase()} {noun}
           </div>
-          <p className="mt-4 hidden max-w-[200px] font-body text-[14px] text-muted-foreground leading-[1.5] lg:block">
+          <p className="font-body text-muted-foreground mt-4 hidden max-w-[200px] text-[14px] leading-[1.5] lg:block">
             {blurb}
           </p>
         </div>
 
         {/* indexed rows */}
         <div>
-          <h2 className="m-0 font-display font-normal text-[clamp(30px,4vw,40px)] text-foreground leading-[1.04] tracking-[-0.022em]">
+          <h2 className="font-display text-foreground m-0 text-[clamp(30px,4vw,40px)] leading-[1.04] font-normal tracking-[-0.022em]">
             {title},{" "}
             <em className="font-light italic" style={{ color: meta.color }}>
               in order.
@@ -106,7 +106,7 @@ export function KindPlate({
 
               {articles.length > visible.length && (
                 <a
-                  className="mt-3.5 inline-block border-current border-b pb-0.5 font-mono text-[11px] uppercase tracking-[0.18em]"
+                  className="mt-3.5 inline-block border-b border-current pb-0.5 font-mono text-[11px] tracking-[0.18em] uppercase"
                   href={`/articles/tag/${slug}`}
                   style={{ color: meta.color }}
                 >

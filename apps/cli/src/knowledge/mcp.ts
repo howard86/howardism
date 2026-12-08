@@ -1,8 +1,6 @@
 import { resolve } from "node:path";
-import {
-  parseSearchIndex,
-  type SearchIndexEntry,
-} from "@howardism/article-contract/manifests/search-index";
+import type { SearchIndexEntry } from "@howardism/article-contract/manifests/search-index";
+import { parseSearchIndex } from "@howardism/article-contract/manifests/search-index";
 import { createFuse, searchEntries } from "@howardism/article-contract/search";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";

@@ -6,7 +6,7 @@ import { samplePublicBaseUrlSchema } from "@howardism/article-contract/manifests
 import type { ReadObjectStore } from "./store";
 
 const SAMPLE_KEY =
-  /^fixtures\/v1\/(?:objects\/sha256\/([a-f0-9]{2})\/([a-f0-9]{64})|releases\/([a-f0-9]{64})\.json)$/;
+  /^fixtures\/v1\/(?:objects\/sha256\/(?<prefix>[a-f0-9]{2})\/(?<digest>[a-f0-9]{64})|releases\/(?<release>[a-f0-9]{64})\.json)$/u;
 const DEFAULT_TIMEOUT_MS = 30_000;
 const blockedV4 = new BlockList();
 const blockedV6 = new BlockList();

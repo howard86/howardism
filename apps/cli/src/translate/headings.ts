@@ -46,9 +46,9 @@ export const HEADING_MAP: Record<string, string> = Object.fromEntries(
 );
 
 /** Matches an H2 or H3 heading line, capturing the hashes and the text. */
-const HEADING_RE = /^(#{2,3})\s+(.+?)\s*$/;
+const HEADING_RE = /^(?<hashes>#{2,3})\s+(?<text>.+?)\s*$/u;
 /** A fence line: up to 3 leading spaces then 3+ backticks or 3+ tildes. */
-const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
+const FENCE_RE = /^ {0,3}(?<marker>`{3,}|~{3,})/u;
 
 /** The fence marker char (`` ` `` or `~`) if `line` is a fence, else null. */
 const fenceMarkerOf = (line: string): string | null => {

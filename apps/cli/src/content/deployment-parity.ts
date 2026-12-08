@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { file } from "bun";
 import { z } from "zod";
 
-const ESCAPED_SLASH = /%5c|%2f/i;
+const ESCAPED_SLASH = /%5c|%2f/iu;
 
 function safeProbePath(path: string): boolean {
   return !(
@@ -46,9 +46,9 @@ export const ParitySpecSchema = z.strictObject({
 export type ParitySpec = z.infer<typeof ParitySpecSchema>;
 const REQUIRED_KINDS = ProbeKind.options;
 const MAX_BYTES = 8 * 1024 * 1024;
-const TITLE = /<title[^>]*>([\s\S]*?)<\/title>/i;
-const HEADINGS = /<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
-const SEARCH_TEXT = /search|搜尋/i;
+const TITLE = /<title[^>]*>(?<text>[\s\S]*?)<\/title>/iu;
+const HEADINGS = /<h(?<level>[1-3])\b[^>]*>(?<text>[\s\S]*?)<\/h\k<level>>/giu;
+const SEARCH_TEXT = /search|搜尋/iu;
 
 export function validateParitySpec(input: unknown): ParitySpec {
   const spec = ParitySpecSchema.parse(input);
@@ -74,22 +74,24 @@ export function validateParitySpec(input: unknown): ParitySpec {
 
 function decode(value: string): string {
   return value
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&#x27;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">");
+    .replace(/&amp;/gu, "&")
+    .replace(/&quot;/gu, '"')
+    .replace(/&#39;|&#x27;/gu, "'")
+    .replace(/&lt;/gu, "<")
+    .replace(/&gt;/gu, ">");
 }
 function textContent(value: string): string {
   return decode(
     value
-      .replace(/<[^>]+>/g, " ")
-      .replace(/\s+/g, " ")
+      .replace(/<[^>]+>/gu, " ")
+      .replace(/\s+/gu, " ")
       .trim()
   );
 }
 function attr(tag: string, name: string): string | undefined {
-  const match = tag.match(new RegExp(`(?:^|\\s)${name}=["']([^"']*)["']`, "i"));
+  const match = tag.match(
+    new RegExp(`(?:^|\\s)${name}=["'](?<value>[^"']*)["']`, "iu")
+  );
   return match ? decode(match[1]) : undefined;
 }
 function normalizeLink(
@@ -114,7 +116,7 @@ function normalizeLink(
   }
 }
 function tags(html: string, name: string): string[] {
-  return [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map(
+  return [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, "giu"))].map(
     (match) => match[0]
   );
 }
@@ -180,7 +182,7 @@ function htmlSemantics(html: string, kind: string, deploymentOrigin?: URL) {
 function xmlValues(xml: string, tag: string): string[] {
   return [
     ...xml.matchAll(
-      new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "gi")
+      new RegExp(`<${tag}(?:\\s[^>]*)?>(?<text>[\\s\\S]*?)<\\/${tag}>`, "giu")
     ),
   ].map((match) => textContent(match[1]));
 }

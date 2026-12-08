@@ -2,8 +2,8 @@
 
 import { createFuse, searchEntries } from "@howardism/article-contract/search";
 import { useEffect } from "react";
-
-import { loadSearchIndex, type SearchEntry } from "./search-data";
+import type { SearchEntry } from "./search-data";
+import { loadSearchIndex } from "./search-data";
 
 /**
  * Minimal ambient shape for the experimental WebMCP imperative API (Chrome

@@ -4,13 +4,14 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { CompareEmpty } from "./compare-empty";
-import { type ComparePanel, CompareView } from "./compare-view";
+import type { ComparePanel } from "./compare-view";
+import { CompareView } from "./compare-view";
 
 /** Marker the article reader puts on its prose wrapper (`article-layout.tsx`). */
 const ARTICLE_BODY_SELECTOR = "[data-article-body]";
 
-const COMPARE_PATH_RE = /\/compare\/?$/;
-const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const COMPARE_PATH_RE = /\/compare\/?$/u;
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 /**
  * Pull the rendered prose node out of a prerendered article page. Returns its
@@ -75,14 +76,14 @@ type FetchState = BodyState | "missing";
 function PanelBody({ page }: { page: BodyState }) {
   if (page === undefined) {
     return (
-      <p className="font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.16em]">
+      <p className="text-foreground-subtle font-mono text-[11px] tracking-[0.16em] uppercase">
         Loading…
       </p>
     );
   }
   if (page === null) {
     return (
-      <p className="font-body text-[15px] text-muted-foreground">
+      <p className="font-body text-muted-foreground text-[15px]">
         This article could not be loaded.
       </p>
     );

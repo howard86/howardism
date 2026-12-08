@@ -35,7 +35,7 @@ export default function QuestionsPage() {
   return (
     <PlatePage
       headerChildren={
-        <p className="mt-6 max-w-[680px] font-body text-[clamp(16px,2.2vw,18px)] text-muted-foreground leading-[1.55]">
+        <p className="font-body text-muted-foreground mt-6 max-w-[680px] text-[clamp(16px,2.2vw,18px)] leading-[1.55]">
           The live worklist, harvested from the wiki&apos;s concept notes.
           Search it, narrow it to one domain, or pull out only the questions the
           vault thinks are answerable today — the tally moves with whatever you

@@ -7,22 +7,22 @@ import { stripToText } from "./wikilink.ts";
 
 // The `export { default as heroImage } …` line every emitted MDX carries right
 // after its frontmatter — module syntax, not prose.
-const HERO_EXPORT_RE = /^export \{ default as heroImage \}[^\n]*\n?/m;
+const HERO_EXPORT_RE = /^export \{ default as heroImage \}[^\n]*\n?/mu;
 
-const FENCE_RE = /^(\s*)(`{3,}|~{3,})/;
+const FENCE_RE = /^(?<indent>\s*)(?<marker>`{3,}|~{3,})/u;
 // A table delimiter row like `|---|:--:|` — pipes plus only dashes/colons.
-const TABLE_DIVIDER_RE = /^\s*\|?[\s:|-]+\|?\s*$/;
-const HEADING_RE = /^\s{0,3}#{1,6}\s+/;
-const BLOCKQUOTE_RE = /^\s*>+\s?/;
-const LIST_MARKER_RE = /^\s*(?:[-*+]|\d{1,9}[.)])\s+/;
-const IMAGE_RE = /!\[([^\]]*)\]\([^)]*\)/g;
-const LINK_RE = /\[([^\]]*)\]\([^)]*\)/g;
-const INLINE_CODE_RE = /`+([^`]*)`+/g;
+const TABLE_DIVIDER_RE = /^\s*\|?[\s:|-]+\|?\s*$/u;
+const HEADING_RE = /^\s{0,3}#{1,6}\s+/u;
+const BLOCKQUOTE_RE = /^\s*>+\s?/u;
+const LIST_MARKER_RE = /^\s*(?:[-*+]|\d{1,9}[.)])\s+/u;
+const IMAGE_RE = /!\[(?<alt>[^\]]*)\]\([^)]*\)/gu;
+const LINK_RE = /\[(?<text>[^\]]*)\]\([^)]*\)/gu;
+const INLINE_CODE_RE = /`+(?<code>[^`]*)`+/gu;
 // Emphasis markers we can drop without mangling identifiers — underscores are
 // left alone so `snake_case` words survive as single search tokens.
-const EMPHASIS_RE = /(\*+|~+)/g;
-const PIPE_RE = /\|/g;
-const WHITESPACE_RE = /\s+/g;
+const EMPHASIS_RE = /(?:\*+|~+)/gu;
+const PIPE_RE = /\|/gu;
+const WHITESPACE_RE = /\s+/gu;
 
 /** Markdown (post-frontmatter) → single normalized line of plain prose. */
 export function toPlainText(markdown: string): string {

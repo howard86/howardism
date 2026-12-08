@@ -17,9 +17,9 @@ export const CONTENT_MANIFESTS = [
 export const OPTIONAL_CONTENT_MANIFESTS: ReadonlySet<string> = new Set([
   "release-history.json",
 ]);
-const SHA256 = /^[a-f0-9]{64}$/;
-const ARTICLE_PATH = /^content\/articles(?:-zh-TW)?\/[a-z0-9][a-z0-9-]*\.mdx$/;
-const ASSET_PATH = /^content\/assets\/[a-z0-9][a-z0-9-]*\.(?:webp|png)$/;
+const SHA256 = /^[a-f0-9]{64}$/u;
+const ARTICLE_PATH = /^content\/articles(?:-zh-TW)?\/[a-z0-9][a-z0-9-]*\.mdx$/u;
+const ASSET_PATH = /^content\/assets\/[a-z0-9][a-z0-9-]*\.(?:webp|png)$/u;
 export const MAX_FILE_BYTES = 64 * 1024 * 1024;
 export const MAX_RELEASE_BYTES = 4 * 1024 * 1024 * 1024;
 export const digestSchema = z.string().regex(SHA256);
@@ -113,7 +113,7 @@ export type ContentFile = z.infer<typeof ContentFileSchema>;
 export const ContentBuildMarkerSchema = z.strictObject({
   schemaVersion: z.literal(1),
   profile: z.literal("full"),
-  applicationCommit: z.string().regex(/^[a-f0-9]{40}$/),
+  applicationCommit: z.string().regex(/^[a-f0-9]{40}$/u),
   releaseSha256: digestSchema,
   materializedTreeSha256: digestSchema,
 });

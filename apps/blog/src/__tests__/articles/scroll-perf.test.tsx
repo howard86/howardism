@@ -146,10 +146,6 @@ function installFakeIntersectionObserver(): () => void {
       this.targets.clear();
       window.removeEventListener("scroll", this.onScroll);
     }
-
-    takeRecords(): IntersectionObserverEntry[] {
-      return [];
-    }
   }
 
   globalThis.IntersectionObserver =

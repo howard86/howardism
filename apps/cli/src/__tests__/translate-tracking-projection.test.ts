@@ -2,11 +2,10 @@ import { describe, expect, it } from "bun:test";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
+import type { TranslationRecord } from "../translate/tracking/projection.ts";
 import {
   readProjection,
   recordedHashOf,
-  type TranslationRecord,
   writeProjection,
 } from "../translate/tracking/projection.ts";
 

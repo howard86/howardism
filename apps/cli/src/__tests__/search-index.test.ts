@@ -2,12 +2,11 @@ import { describe, expect, it } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parseArticleGraph } from "@howardism/article-contract/manifests/graph";
-
+import type { PartialSearchEntry } from "../search-index.ts";
 import {
   buildIndex,
   buildSearchEntry,
   deriveKeywords,
-  type PartialSearchEntry,
 } from "../search-index.ts";
 
 const HERE = dirname(new URL(import.meta.url).pathname);

@@ -56,7 +56,7 @@ function TickRow({ ticks }: { ticks: readonly TickPosition[] }) {
           className={
             tick.isPast
               ? "absolute top-0 h-full w-px bg-[var(--article-accent,var(--brand))]/30"
-              : "absolute top-0 h-full w-px bg-background/50"
+              : "bg-background/50 absolute top-0 h-full w-px"
           }
           key={tick.id}
           style={{ left: `${tick.offset * 100}%` }}

@@ -1,12 +1,13 @@
 import type { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { computeCostUsd, type ModelPrice, resolvePrices } from "./pricing.ts";
+import type { ModelPrice } from "./pricing.ts";
+import { computeCostUsd, resolvePrices } from "./pricing.ts";
+import type { SpendByModel } from "./tracking/store.ts";
 import {
   DEFAULT_TRACKING_DB_PATH,
   latestBySlug,
   openTrackingDb,
-  type SpendByModel,
   spendByModel,
 } from "./tracking/store.ts";
 

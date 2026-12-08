@@ -95,7 +95,7 @@ function FacetChip({
   return (
     <button
       aria-pressed={active}
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] tracking-[0.1em] uppercase transition-colors ${
         active
           ? "bg-brand text-background"
           : "bg-muted text-foreground-subtle hover:text-foreground"
@@ -145,11 +145,11 @@ export function ScopeBar({
   }
 
   return (
-    <div className="flex flex-wrap gap-1.5 border-border border-b px-3 py-2.5">
+    <div className="border-border flex flex-wrap gap-1.5 border-b px-3 py-2.5">
       {hasArticle ? (
         <button
           aria-pressed={articleActive}
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${articleActive ? "bg-brand text-background" : "bg-muted text-foreground-subtle hover:text-foreground"}`}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] tracking-[0.1em] uppercase transition-colors ${articleActive ? "bg-brand text-background" : "bg-muted text-foreground-subtle hover:text-foreground"}`}
           onClick={onArticleSelect}
           type="button"
         >

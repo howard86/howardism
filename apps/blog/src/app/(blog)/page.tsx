@@ -12,9 +12,15 @@ import {
   recentSources,
   sortByActivity,
 } from "./articles/release-view";
+import type {
+  ArticleDomain,
+  ArticleEntity,
+  LatestRelease,
+  Normalise,
+  NoteActivity,
+  WikiSource,
+} from "./articles/service";
 import {
-  type ArticleDomain,
-  type ArticleEntity,
   getArticlesGroupedByDomain,
   getDomainCounts,
   getDomainLeadSource,
@@ -25,14 +31,11 @@ import {
   getRecentReleases,
   getVisibleArticles,
   getWikiSources,
-  type LatestRelease,
-  type Normalise,
-  type NoteActivity,
-  type WikiSource,
 } from "./articles/service";
 import { buildWebSite } from "./articles/structured-data";
 import { Desk } from "./desk";
-import { DomainPlate, type IssueSource } from "./domain-plate";
+import type { IssueSource } from "./domain-plate";
+import { DomainPlate } from "./domain-plate";
 import { ThisIssue } from "./this-issue";
 
 /** Domains below this note count are listed in the compact tail, not plated. */
@@ -176,13 +179,13 @@ export default async function Home() {
     : undefined;
 
   const intro = latest ? (
-    <p className="mt-6 max-w-[760px] font-body text-[clamp(16px,2.2vw,18.5px)] text-muted-foreground leading-[1.55]">
+    <p className="font-body text-muted-foreground mt-6 max-w-[760px] text-[clamp(16px,2.2vw,18.5px)] leading-[1.55]">
       Working notes on interaction-era AI, kept publicly. A release lands when a
       batch of sources is finished. Most of the work is revision: each source
       adds about one note and rewrites a dozen that it touches.
     </p>
   ) : (
-    <p className="mt-6 max-w-[760px] font-body text-[clamp(16px,2.2vw,18.5px)] text-muted-foreground leading-[1.55]">
+    <p className="font-body text-muted-foreground mt-6 max-w-[760px] text-[clamp(16px,2.2vw,18.5px)] leading-[1.55]">
       Working notes on interaction-era AI, kept publicly. Each plate is a
       domain; each domain carries its brightest notes and the source I&apos;m
       currently digesting. {total} notes across {sourceCount} sources
@@ -200,16 +203,16 @@ export default async function Home() {
         ] as const
       ).map(([n, label]) => (
         <span
-          className="font-display font-light text-[clamp(44px,7vw,64px)] text-brand leading-none tracking-[-0.03em]"
+          className="font-display text-brand text-[clamp(44px,7vw,64px)] leading-none font-light tracking-[-0.03em]"
           key={label}
         >
           {n}
-          <small className="ml-2 font-medium font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.18em]">
+          <small className="text-foreground-subtle ml-2 font-mono text-[11px] font-medium tracking-[0.18em] uppercase">
             {label}
           </small>
         </span>
       ))}
-      <span className="font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.14em]">
+      <span className="text-foreground-subtle font-mono text-[11px] tracking-[0.14em] uppercase">
         Released {formatDateShort(latest.entry.date)}
         {latest.prevDate ? ` · since ${formatDateShort(latest.prevDate)}` : ""}
       </span>
@@ -299,20 +302,20 @@ function DomainTail({
   heading: string;
 }) {
   return (
-    <section className="border-border border-b px-gutter py-9">
-      <div className="font-medium font-mono text-[10.5px] text-foreground-subtle uppercase tracking-[0.22em]">
+    <section className="border-border px-gutter border-b py-9">
+      <div className="text-foreground-subtle font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase">
         {heading}
       </div>
       <ul className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
         {domains.map((domain) => (
           <li key={domain}>
             <a
-              className="inline-flex items-baseline font-display text-[20px] text-foreground no-underline transition-colors hover:text-brand"
+              className="font-display text-foreground hover:text-brand inline-flex items-baseline text-[20px] no-underline transition-colors"
               href={`/articles/domain/${domain}`}
             >
               <DomainDot domain={domain} size={7} />
               {DOMAIN_META[domain].label}
-              <span className="ml-2 font-mono text-[11px] text-foreground-subtle tracking-[0.12em]">
+              <span className="text-foreground-subtle ml-2 font-mono text-[11px] tracking-[0.12em]">
                 {counts[domain]}
               </span>
             </a>

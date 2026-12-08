@@ -22,7 +22,7 @@ export const MACHINE_LINKS: { label: string; href: string }[] = [
   { label: "sitemap.xml", href: "/sitemap.xml" },
 ];
 
-const FILE_EXTENSION = /\.[a-z]+$/;
+const FILE_EXTENSION = /\.[a-z]+$/u;
 
 /**
  * A file route (`/llms.txt`, `/rss/feed.xml`) rather than a page. Link it with

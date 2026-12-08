@@ -155,11 +155,11 @@ components:
 
 **Creative North Star: "The Plate Book"**
 
-This is a bound volume, not a website. The masthead is plate 00; the four sections are Plates I through IV; every article is a leaf of Plate II, stamped with its domain. The running head reads *Howardism · Vol. 03*. That numbering is not decoration applied after the fact — it is the information architecture, defined once as data in `plate-meta.ts` and read by the single page shell. When you add a surface, you are adding a plate to the book, and it needs a number.
+This is a bound volume, not a website. The masthead is plate 00; the four sections are Plates I through IV; every article is a leaf of Plate II, stamped with its domain. The running head reads _Howardism · Vol. 03_. That numbering is not decoration applied after the fact — it is the information architecture, defined once as data in `plate-meta.ts` and read by the single page shell. When you add a surface, you are adding a plate to the book, and it needs a number.
 
 The material is warm paper. A fractal-noise grain sits under every page and a faint radial wash of the accent bleeds from the top edge, so the background is never a flat fill. Structure is drawn the way a press draws it: hairline rules, a triple-rule under the masthead, an ordinal in the margin of every row. Type does nearly all the work — Fraunces for the engraved display, Newsreader for the reading column, JetBrains Mono for the small tracked marginalia that labels everything. One red runs through the whole book, and fifteen domain hues mark specimens without ever becoming surfaces.
 
-The restraint is deliberate and load-bearing. This is a corpus of 275 connected notes; the design's job is to make structure legible and stay out of the reading. Four looks are explicitly rejected: **SaaS/dev-tool dark** (neon on near-black, gradient-mesh heroes, glassmorphism, Inter), the **Medium-style blog** (giant centered hero, stock photo, floating clap bar, structureless whitespace), the **card-grid content feed** (uniform thumbnail cards, which turn a knowledge base into a scroll), and **Notion/wiki-tool chrome** (sidebar tree, breadcrumbs, emoji, toggles — the look of the tool the notes came *from*, not of the published edition).
+The restraint is deliberate and load-bearing. This is a corpus of 275 connected notes; the design's job is to make structure legible and stay out of the reading. Four looks are explicitly rejected: **SaaS/dev-tool dark** (neon on near-black, gradient-mesh heroes, glassmorphism, Inter), the **Medium-style blog** (giant centered hero, stock photo, floating clap bar, structureless whitespace), the **card-grid content feed** (uniform thumbnail cards, which turn a knowledge base into a scroll), and **Notion/wiki-tool chrome** (sidebar tree, breadcrumbs, emoji, toggles — the look of the tool the notes came _from_, not of the published edition).
 
 **Key Characteristics:**
 
@@ -193,13 +193,13 @@ Warm paper and ink in the low-chroma 45–85° hue band, cut by one saturated re
 
 - **Paper** (`oklch(0.965 0.012 82)`): The page. Carries the grain and the accent bleed.
 - **Paper Recessed** (`oklch(0.945 0.016 80)`): Inset controls and segmented tracks — the `secondary`/`muted` slot.
-- **Plate** (`oklch(0.985 0.008 85)`): The sheet laid on the page — cards, popovers, the nav pill, and the banding on even plate *sections* (never on individual rows; see Banding).
+- **Plate** (`oklch(0.985 0.008 85)`): The sheet laid on the page — cards, popovers, the nav pill, and the banding on even plate _sections_ (never on individual rows; see Banding).
 - **Ink** (`oklch(0.24 0.02 45)`): Body and heading text; also the fill of a primary button.
 - **Ink Muted** (`oklch(0.42 0.02 50)`): Secondary prose, values in a data grid, resting nav.
 - **Ink Subtle** (`oklch(0.53 0.015 55)`): Mono marginalia — eyebrows, labels, row metadata.
 - **Rule** (`oklch(0.85 0.018 70)`): Every hairline. The most-used non-text token in the system.
 - **Rule Strong** (`oklch(0.78 0.02 65)`): Input strokes and chip borders.
-- **Hover Wash** (`oklch(0.93 0.018 75)`): The `accent` slot — a hover surface, deliberately *not* the brand hue.
+- **Hover Wash** (`oklch(0.93 0.018 75)`): The `accent` slot — a hover surface, deliberately _not_ the brand hue.
 - **Correction Red** (`oklch(0.58 0.21 27)`): Destructive only. Distinct in hue from Plate Red so the two never read as the same ink.
 
 ### Named Rules
@@ -227,7 +227,7 @@ Warm paper and ink in the low-chroma 45–85° hue band, cut by one saturated re
 - **Body** (400, 1.125rem, 1.6): Site-wide default set on `body`.
 - **Prose** (400, 1.1875rem, 1.75): Article bodies only, in a 720px column. Scales to 0.9× / 1.12× via the reader's text-size control.
 - **Label** (400, 10.5–11px, 0.12–0.22em, uppercase): Every eyebrow, data-grid key, row metadata — and the site's bespoke controls. Tracking widens with importance: 0.12em for row metadata, 0.16em for controls, 0.18em for data-grid keys, 0.22em for plate eyebrows. Chips are the one mono element outside this range: 12px at 0.08em, because a chip is a tappable object rather than marginalia, and tight tracking keeps a three-chip row from sprawling.
-- **Control** (500, 14px): the shadcn `Button` and `Input` — Newsreader at body weight+1, sentence case. This is the role for a *shadcn* control; the site's own bespoke controls are set in **Label** instead (see below).
+- **Control** (500, 14px): the shadcn `Button` and `Input` — Newsreader at body weight+1, sentence case. This is the role for a _shadcn_ control; the site's own bespoke controls are set in **Label** instead (see below).
 
 Controls therefore split by provenance, and both halves are intentional. A shadcn `Button`/`Input` takes **Control**. A hand-rolled control that lives among marginalia takes **Label** — mono, uppercase, tracked: the shelf's Clear / Compare / Select, the fixed resume-reading pill, the labeled `SaveButton`, and the filter bar. The test is where it sits, not what it does: a control surrounded by mono metadata is set in mono so it reads as part of that layer.
 
@@ -245,19 +245,19 @@ Every plate renders through one shell, `PlatePage`, which owns three things no p
 
 Two routes do not, and are known exceptions rather than precedent: `/compare` is a `noindex` URL-driven tool, not a plate, so it has no `plate-meta.ts` entry and renders `CompareView` (or its empty state) directly; `/zh-TW/articles` is a stopgap translation index with its own hand-rolled header. Both still set a width stop and `px-gutter` by hand; only the translation index also carries `hw-page-enter`, so `/compare` enters without the page fade. Closing the second exception means giving it a plate number and the shell; the first is deliberate.
 
-**Three width stops, no raw pixels.** `--container-read: 720px` is the reading column and every single-column view. `--container-index: 1120px` seats the reading column plus its 320px navigation rail — the article reader and `/shelf`. `--container-wide: 1320px` frames everything that lays plates out across the page: the home masthead, `/articles`, the domain / tag / tagged indexes, `/questions`, and `/compare`'s three columns. The article reader is not a fourth width — it is *read* widening to *index* at the `rail` breakpoint (80rem), where the sticky TOC and backlinks rail appears beside the column.
+**Three width stops, no raw pixels.** `--container-read: 720px` is the reading column and every single-column view. `--container-index: 1120px` seats the reading column plus its 320px navigation rail — the article reader and `/shelf`. `--container-wide: 1320px` frames everything that lays plates out across the page: the home masthead, `/articles`, the domain / tag / tagged indexes, `/questions`, and `/compare`'s three columns. The article reader is not a fourth width — it is _read_ widening to _index_ at the `rail` breakpoint (80rem), where the sticky TOC and backlinks rail appears beside the column.
 
 **One gutter.** `--spacing-gutter: clamp(20px, 5vw, 72px)`, applied once on the shell as `px-gutter`. Pages that need full-bleed banded sections pass `bleed` and the shell gutters only the header, letting the body run edge to edge.
 
 **Vertical rhythm.** Index rows are 14px vertical padding at comfortable density, 10px at compact, separated by 1px rules — the first row in a list gets a 2px rule in the list's accent instead. Full plate headers sit on a 3px double rule with 12px below it and 32px of air before the title. Compact headers use a 3px accent-colored `double` top rule with 10px below it, a 1px `double` bottom rule, and 40px of air under that. Pages end with 80px of bottom padding.
 
-**Banding.** Alternating *sections* take the `plate` background (`position % 2 === 0` on `KindPlate`) to keep a long stack of plates scannable across the full width. Index rows themselves are always transparent — the banding is one fill behind a whole plate, never a zebra stripe per row.
+**Banding.** Alternating _sections_ take the `plate` background (`position % 2 === 0` on `KindPlate`) to keep a long stack of plates scannable across the full width. Index rows themselves are always transparent — the banding is one fill behind a whole plate, never a zebra stripe per row.
 
 **Responsive.** Domain labels drop out of index rows below `sm`. The data grid stacks label-over-value below 480px when asked. Desktop nav is a pill above `md`; below it, a top sheet. The rail appears only at 80rem.
 
 ### Named Rules
 
-**The Three Stops Rule.** `max-w-read`, `max-w-index`, `max-w-wide` are the only *page-frame* widths in the app. A `max-w-[1120px]` or a per-page `px-8` is a bug, not a variation. A raw max-width capping a paragraph's measure inside the frame is a different thing and is allowed.
+**The Three Stops Rule.** `max-w-read`, `max-w-index`, `max-w-wide` are the only _page-frame_ widths in the app. A `max-w-[1120px]` or a per-page `px-8` is a bug, not a variation. A raw max-width capping a paragraph's measure inside the frame is a different thing and is allowed.
 
 ## Elevation & Depth
 
@@ -274,7 +274,7 @@ Both shadow tokens lead with a 1px warm bottom edge rather than a blur, so the e
 
 **The Hairline Rule.** If two regions need separating, the answer is a 1px `--border` rule — not a shadow, not a gap, not a filled panel. Weight escalates only for meaning: 1px separates, 2px opens a list in its accent, 3px double-rules a masthead.
 
-**The Flat Content Rule.** Nothing inside the content column casts a shadow *except* a `Card`, which always carries `shadow-paper` — that one resting shadow is what makes it read as a sheet laid on the page, and the article reader's "About this piece" card uses it mid-column. Anything else that appears to float must be `position: fixed` or `sticky` and genuinely above the page.
+**The Flat Content Rule.** Nothing inside the content column casts a shadow _except_ a `Card`, which always carries `shadow-paper` — that one resting shadow is what makes it read as a sheet laid on the page, and the article reader's "About this piece" card uses it mid-column. Anything else that appears to float must be `position: fixed` or `sticky` and genuinely above the page.
 
 ## Shapes
 
@@ -292,7 +292,7 @@ Two form languages, split by role and never mixed.
 
 - **Shape:** Softly rounded (10px), or fully round for icon-only. Square corners are for content, never for controls.
 - **Primary:** Ink fill on paper text (`bg-primary text-primary-foreground`), 32px tall, 10px horizontal padding. Hover drops the fill to 80% opacity. This is the only filled button in the general vocabulary.
-- **The one red fill:** the shelf's compare affordance — `bg-brand text-white` on the Compare action and on Select once compare mode is armed (`shelf-tabs.tsx`). It is a mode toggle whose *on* state has to be unmissable, and it is the single sanctioned exception to the no-red-fill rule. Do not extend it to a second surface.
+- **The one red fill:** the shelf's compare affordance — `bg-brand text-white` on the Compare action and on Select once compare mode is armed (`shelf-tabs.tsx`). It is a mode toggle whose _on_ state has to be unmissable, and it is the single sanctioned exception to the no-red-fill rule. Do not extend it to a second surface.
 - **Ghost / Outline:** The default in this system. Ghost is transparent until hover, when it takes the muted wash and ink text. Outline adds a `--border` stroke over the page.
 - **Hover / Focus:** All transitions are `transition-all` at the browser default duration. Focus is a 3px `--ring` ring at 50% opacity plus a ring-colored border; the ring is the brand hue, which is the one place the red touches a control. Active state translates 1px down.
 - **Icon buttons:** 36px round (`size-9`), muted until hover, then the hover wash. Header controls (theme, menu, search, reader settings) are all this. The one smaller case is `SaveButton`'s icon-only variant at 28px (`size-7`), sized to sit inside an index row without stretching it — still a full round hit area, never a bare glyph.
@@ -325,12 +325,12 @@ Two form languages, split by role and never mixed.
 
 ### Index Row (signature)
 
-One row pattern renders an article in every *list* on the site — home plates, the articles index, domain pages, tag pages, and the shelf. It has two implementations: `IndexRow` for the site indexes, and `ShelfArticleRow` for the shelf, which keeps the same five facts and adds reading progress and a compare checkbox. The shelf's resume strip is deliberately not a list: `ContinueReading` renders its own `ResumeCard` as a horizontally snapping card carousel, because resuming is a glanceable jump-back-in, not something you scan in order. Five facts in a `[auto_1fr_auto]` grid, left to right:
+One row pattern renders an article in every _list_ on the site — home plates, the articles index, domain pages, tag pages, and the shelf. It has two implementations: `IndexRow` for the site indexes, and `ShelfArticleRow` for the shelf, which keeps the same five facts and adds reading progress and a compare checkbox. The shelf's resume strip is deliberately not a list: `ContinueReading` renders its own `ResumeCard` as a horizontally snapping card carousel, because resuming is a glanceable jump-back-in, not something you scan in order. Five facts in a `[auto_1fr_auto]` grid, left to right:
 
 1. **Numeral marker** — Fraunces 300 at 28px, kind prefix plus zero-padded ordinal (`C01`), tinted with the row's accent (domain or kind color).
 2. **Title** — Fraunces 500 at 19px, hovering to Plate Red, with a hover preview card; up to three subject chips beneath.
 3. **Domain label** — dot plus name in mono, hidden below `sm` and on single-domain pages.
-4. **Date · reading** — `formatDateShort · {readingTime}′`, mono, tabular figures, right-aligned. One format across every index. The shelf is the exception and has to be: `ShelfArticleRow` is never handed a publication date, because what matters there is *when you touched it* — it renders a relative `lastReadAt` on History and `saved {relative}` on Saved, still followed by reading time.
+4. **Date · reading** — `formatDateShort · {readingTime}′`, mono, tabular figures, right-aligned. One format across every index. The shelf is the exception and has to be: `ShelfArticleRow` is never handed a publication date, because what matters there is _when you touched it_ — it renders a relative `lastReadAt` on History and `saved {relative}` on Saved, still followed by reading time.
 5. **Save button** — the one save affordance in the system, icon-only at 28px round.
 
 Rows separate on 1px `--border`; the first row in a list takes a 2px rule in the list accent instead. Comfortable (14px) and compact (10px) densities only.
@@ -366,7 +366,7 @@ A `size`-configurable round dot in the domain's hue, followed by the domain's di
 - **Don't** fill anything with Plate Red. It is text, a mark, or a rule — plus washes at ≤10% (`brand/10`, `brand/5`). Never a button, badge, or panel background — the shelf's compare toggle is the one standing exception, not a precedent.
 - **Don't** let a domain hue become a surface. Dot, numeral, rule of ≤3px (3px only on the compact header), or text only — and one hue per view outside the masthead and cross-domain indexes.
 - **Don't** add a shadow to anything inside the content column. Shadows belong to `fixed`/`sticky` chrome, cards, and popovers.
-- **Don't** introduce a fourth content width: no raw page-container width (`max-w-[720px]`, `max-w-[1120px]`, `max-w-[1280px]`, `max-w-[1320px]`) anywhere, and no raw `px-4` / `px-8` gutter on a route entry. `src/__tests__/howardism/page-frame.test.ts` fails CI on both. A `max-w-[680px]` or `max-w-[60ch]` capping a *paragraph's* measure is not a page frame and is fine.
+- **Don't** introduce a fourth content width: no raw page-container width (`max-w-[720px]`, `max-w-[1120px]`, `max-w-[1280px]`, `max-w-[1320px]`) anywhere, and no raw `px-4` / `px-8` gutter on a route entry. `src/__tests__/howardism/page-frame.test.ts` fails CI on both. A `max-w-[680px]` or `max-w-[60ch]` capping a _paragraph's_ measure is not a page frame and is fine.
 - **Don't** set Fraunces at default tracking, or use Newsreader for labels, or JetBrains Mono for anything read in sequence.
 - **Don't** author drop-caps per article. They are an Essay-only rule derived from article kind.
 - **Don't** add a third way to render an article in a list. Extend `IndexRow`'s props, or `ShelfArticleRow`'s if the surface is the shelf. (`ResumeCard` is not a third row — it is the shelf's card carousel, and it stays that way.)

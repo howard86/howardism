@@ -6,7 +6,7 @@ describe("normalizeHeadings — known headings → canonical zh-TW", () => {
   it("maps each English structural heading to its canonical form (case-insensitive)", () => {
     for (const [english, canonical] of Object.entries(HEADING_MAP)) {
       // Title-case
-      const title = english.replace(/\b\w/g, (c) => c.toUpperCase());
+      const title = english.replace(/\b\w/gu, (c) => c.toUpperCase());
       expect(normalizeHeadings(`## ${title}`)).toBe(`## ${canonical}`);
       // lowercase
       expect(normalizeHeadings(`## ${english}`)).toBe(`## ${canonical}`);

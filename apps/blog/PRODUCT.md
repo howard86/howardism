@@ -47,7 +47,7 @@ every concept. It publishes a knowledge base, not a stream of posts.
   regenerates that index on its own when articles change without a re-import;
   `translate` maintains the fifth, `translations.json`. The blog reads four of
   them at build time. `search-index.json` is the exception: it is bundled at
-  build but *fetched in the browser* — a ~488KB chunk dynamically imported the
+  build but _fetched in the browser_ — a ~488KB chunk dynamically imported the
   first time the search palette opens, then cached for the session. So search
   carries a real lazy payload cost, and changing the index still needs a
   redeploy.
@@ -67,7 +67,7 @@ every concept. It publishes a knowledge base, not a stream of posts.
 - Next.js 16 App Router, React 19, Tailwind v4, static-first. **No auth, no
   database, no API routes.** Any feature that needs per-user server state is out
   of scope by construction.
-- Rendering is three-tier, by design, and the article bodies are *not* in the
+- Rendering is three-tier, by design, and the article bodies are _not_ in the
   prerendered tier:
   - **Prerendered at build:** home, `/articles`, the domain/tag/tagged indexes,
     `/questions`, `/shelf`. The enumerable-param ones pin it with
@@ -78,7 +78,7 @@ every concept. It publishes a knowledge base, not a stream of posts.
     `[]` — plus `/zh-TW/articles`, which inherits on-demand rendering from its
     dynamic `[locale]` parent. This deliberately skips the build-time prerender
     of all 275 articles to keep builds fast; the first request per article pays
-    the render, later ones hit cache. It buys build time, *not* content
+    the render, later ones hit cache. It buys build time, _not_ content
     freshness — see below.
   - **Per request:** `/compare` only, because it reads `searchParams`. It is
     `noindex` — a tool view, not content.
@@ -86,14 +86,14 @@ every concept. It publishes a knowledge base, not a stream of posts.
   through a build-time webpack require-context and `translations.json` is a
   static import, so a translation or article added after the current build is
   not in the deployed bundle and 404s until the next one. `dynamicParams` defers
-  *rendering* to first request; it does not defer bundling.
+  _rendering_ to first request; it does not defer bundling.
 - `/shelf` reading history and the tweaks panel are browser-local
   (`localStorage`) — they do not survive a device change and there is no account
   to sync them to.
 - Three orthogonal content axes, all set by the importer and not editable at the
   blog layer: `tag` (article kind — Concept/Entity/Essay/Index) and `domain`
   (one of 15 curated knowledge domains, 14 from vault MOCs plus a `syntheses`
-  catch-all) are both *derived* — the kind from the note's folder and shape (with
+  catch-all) are both _derived_ — the kind from the note's folder and shape (with
   a curated per-slug override list in the CLI), the domain from its MOC
   membership. Free-form `tags` (subject labels) are not: they are authored
   in the vault note's own frontmatter and only normalized on the way through, so
@@ -107,7 +107,7 @@ every concept. It publishes a knowledge base, not a stream of posts.
 
 - Name: **Howardism**. Domain `howardism.dev`. Author Howard Tai
   (`howard@howardism.dev`, `@howard86_`).
-- Identity is *both* the person and the notes: a Taiwan-based software engineer
+- Identity is _both_ the person and the notes: a Taiwan-based software engineer
   and mathematician, whose site now holds a working AI knowledge base. Neither
   half replaces the other — the shipped `SITE_DESCRIPTION` ("sharing personal
   thoughts and journeys") under-describes the corpus and the home-page framing

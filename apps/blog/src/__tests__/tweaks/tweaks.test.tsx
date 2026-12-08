@@ -32,8 +32,8 @@ afterEach(() => {
   resetReadingStoreCache();
 });
 
-const READER_SETTINGS_LABEL = /display settings/i;
-const FOCUS_LABEL = /hide the site bar/i;
+const READER_SETTINGS_LABEL = /display settings/iu;
+const FOCUS_LABEL = /hide the site bar/iu;
 
 // ── InitTweaksScript ────────────────────────────────────────────────────────
 

@@ -33,11 +33,11 @@ export function ArticlesTable({
   return (
     <section>
       {title ? (
-        <header className="mb-4 flex items-baseline justify-between border-foreground border-b-[1.5px] pb-2.5">
-          <h2 className="m-0 font-display font-medium text-[26px] text-foreground tracking-[-0.02em]">
+        <header className="border-foreground mb-4 flex items-baseline justify-between border-b-[1.5px] pb-2.5">
+          <h2 className="font-display text-foreground m-0 text-[26px] font-medium tracking-[-0.02em]">
             {title}
           </h2>
-          <span className="font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.14em]">
+          <span className="text-foreground-subtle font-mono text-[11px] tracking-[0.14em] uppercase">
             {articles.length} {articles.length === 1 ? "piece" : "pieces"}
           </span>
         </header>

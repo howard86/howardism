@@ -61,7 +61,7 @@ function ProgressFacts({ pct }: { pct: number }) {
       <span
         className={cn(
           META_CLASS,
-          "flex items-center justify-end gap-1.5 text-foreground"
+          "text-foreground flex items-center justify-end gap-1.5"
         )}
       >
         <span aria-hidden="true">✓</span> read
@@ -72,7 +72,7 @@ function ProgressFacts({ pct }: { pct: number }) {
     <span className="flex items-center justify-end gap-2">
       <span
         aria-hidden="true"
-        className="h-[3px] w-[52px] overflow-hidden rounded-full bg-border"
+        className="bg-border h-[3px] w-[52px] overflow-hidden rounded-full"
       >
         <span
           className="block h-full rounded-full bg-[var(--dc)]"
@@ -82,7 +82,7 @@ function ProgressFacts({ pct }: { pct: number }) {
       <span
         className={cn(
           META_CLASS,
-          "w-9 text-right text-muted-foreground tabular-nums"
+          "text-muted-foreground w-9 text-right tabular-nums"
         )}
       >
         {pct}%
@@ -142,7 +142,7 @@ export function ShelfArticleRow({
   return (
     <li
       className={cn(
-        "group -mx-3 grid items-start gap-x-3 rounded-md border-border border-t px-3 py-4 transition-colors md:items-center md:gap-x-4",
+        "group border-border -mx-3 grid items-start gap-x-3 rounded-md border-t px-3 py-4 transition-colors md:items-center md:gap-x-4",
         selection ? GRID_SELECT : GRID_PLAIN,
         selection?.selected
           ? "bg-brand/5 hover:bg-brand/10"
@@ -154,19 +154,19 @@ export function ShelfArticleRow({
         <input
           aria-label={selection.label}
           checked={selection.selected}
-          className="mt-2 size-[18px] shrink-0 accent-brand disabled:opacity-40 md:mt-0"
+          className="accent-brand mt-2 size-[18px] shrink-0 disabled:opacity-40 md:mt-0"
           disabled={selection.disabled}
           onChange={selection.onToggle}
           type="checkbox"
         />
       ) : null}
-      <span className="whitespace-nowrap font-display font-light text-[22px] text-foreground-subtle leading-[0.9] tracking-[-0.03em] md:text-[28px]">
+      <span className="font-display text-foreground-subtle text-[22px] leading-[0.9] font-light tracking-[-0.03em] whitespace-nowrap md:text-[28px]">
         {marker}
       </span>
       <div className="min-w-0">
         <span className="flex flex-wrap items-baseline gap-2">
           <InternalLink
-            className="font-display font-medium text-[17px] text-foreground leading-[1.25] tracking-[-0.012em] no-underline transition-colors group-hover:text-[var(--dc)] md:text-[19px]"
+            className="font-display text-foreground text-[17px] leading-[1.25] font-medium tracking-[-0.012em] no-underline transition-colors group-hover:text-[var(--dc)] md:text-[19px]"
             href={href}
           >
             {title}
@@ -179,7 +179,7 @@ export function ShelfArticleRow({
               <span
                 className={cn(
                   MICRO_CLASS,
-                  "rounded-sm border border-border px-1.5 py-0.5"
+                  "border-border rounded-sm border px-1.5 py-0.5"
                 )}
                 key={tag}
               >
@@ -239,7 +239,7 @@ export function ArchivedBadge() {
     <span
       className={cn(
         MICRO_CLASS,
-        "shrink-0 rounded-sm border border-border px-1.5 py-0.5"
+        "border-border shrink-0 rounded-sm border px-1.5 py-0.5"
       )}
     >
       archived

@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 
 import { harvestGlossaryCandidates } from "./harvest.ts";
 import type { SeedSources } from "./seed.ts";
+import type { GlossaryEntry } from "./store.ts";
 import {
   addTerm,
   addTerms,
@@ -13,7 +14,6 @@ import {
   DEFAULT_WIKI_SOURCES_PATH,
   ensureSeeded,
   GLOSSARY_CATEGORIES,
-  type GlossaryEntry,
   listTerms,
   openDb,
 } from "./store.ts";

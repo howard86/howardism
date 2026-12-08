@@ -1,5 +1,6 @@
 import { cn } from "@howardism/ui/lib/utils";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { Fragment } from "react";
 
 interface DataGridProps {
   className?: string;
@@ -18,7 +19,7 @@ export function DataGrid({
   return (
     <div
       className={cn(
-        "grid gap-x-4 gap-y-1.5 font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.18em]",
+        "text-foreground-subtle grid gap-x-4 gap-y-1.5 font-mono text-[11px] tracking-[0.18em] uppercase",
         stack
           ? "grid-cols-1 min-[480px]:grid-cols-[auto_1fr]"
           : "grid-cols-[auto_1fr]",
@@ -30,7 +31,7 @@ export function DataGrid({
       {rows.map(([label, value]) => (
         <Fragment key={label}>
           <span>{label}</span>
-          <span className="font-body text-muted-foreground normal-case tracking-[0.02em]">
+          <span className="font-body text-muted-foreground tracking-[0.02em] normal-case">
             {value}
           </span>
         </Fragment>

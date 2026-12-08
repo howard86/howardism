@@ -1,21 +1,12 @@
 import type { WikiDomain } from "@howardism/article-contract";
 
 import type { ParsedWikiFile } from "../parse.ts";
-import {
-  type ArticleGraph,
-  buildArticleGraph,
-  emitArticleGraph,
-} from "./graph.ts";
-import {
-  buildOpenQuestions,
-  emitOpenQuestions,
-  type OpenQuestionsManifest,
-} from "./open-questions.ts";
-import {
-  buildWikiSources,
-  emitWikiSources,
-  type WikiSourcesManifest,
-} from "./wiki-sources.ts";
+import type { ArticleGraph } from "./graph.ts";
+import { buildArticleGraph, emitArticleGraph } from "./graph.ts";
+import type { OpenQuestionsManifest } from "./open-questions.ts";
+import { buildOpenQuestions, emitOpenQuestions } from "./open-questions.ts";
+import type { WikiSourcesManifest } from "./wiki-sources.ts";
+import { buildWikiSources, emitWikiSources } from "./wiki-sources.ts";
 
 export interface ManifestSet {
   graph: ArticleGraph;

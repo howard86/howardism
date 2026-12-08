@@ -19,7 +19,7 @@ export function ArticleLinkRow({ link, preview = true }: ArticleLinkRowProps) {
       <span className="leading-[1.25]">
         {meta.domain ? <DomainDot domain={meta.domain} size={6} /> : null}
         <InternalLink
-          className="font-display font-medium text-[0.95rem] text-foreground no-underline hover:text-[var(--article-accent)]"
+          className="font-display text-foreground text-[0.95rem] font-medium no-underline hover:text-[var(--article-accent)]"
           href={`/articles/${slug}`}
           previewMeta={
             preview
@@ -38,7 +38,7 @@ export function ArticleLinkRow({ link, preview = true }: ArticleLinkRowProps) {
         </InternalLink>
         {citedCount !== undefined && citedCount > 1 && (
           <span
-            className="ml-1.5 font-mono text-[0.7rem] text-muted-foreground"
+            className="text-muted-foreground ml-1.5 font-mono text-[0.7rem]"
             title={`Links here ${citedCount} times`}
           >
             ×{citedCount}
@@ -46,11 +46,11 @@ export function ArticleLinkRow({ link, preview = true }: ArticleLinkRowProps) {
         )}
       </span>
       {citedIn ? (
-        <p className="m-0 border-border border-l-2 pl-2 font-body text-muted-foreground text-xs italic leading-[1.45]">
+        <p className="border-border font-body text-muted-foreground m-0 border-l-2 pl-2 text-xs leading-[1.45] italic">
           {citedIn}
         </p>
       ) : (
-        <p className="m-0 font-body text-muted-foreground text-xs leading-[1.45]">
+        <p className="font-body text-muted-foreground m-0 text-xs leading-[1.45]">
           {truncate(meta.description, ARTICLE_LINK_DESCRIPTION_MAX)}
         </p>
       )}

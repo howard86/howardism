@@ -1,6 +1,6 @@
 import type { WikiDomain } from "@howardism/article-contract";
-
-import { linesOf, type QuestionLine } from "../articles/open-questions-section";
+import type { QuestionLine } from "../articles/open-questions-section";
+import { linesOf } from "../articles/open-questions-section";
 import type { OpenQuestionConcept } from "../articles/service";
 import type { TriageBucket } from "../articles/triage-meta";
 

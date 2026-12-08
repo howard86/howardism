@@ -27,7 +27,7 @@ export function Ph({
   return (
     <div
       className={cn(
-        "flex w-full flex-col items-center justify-center gap-1 rounded-lg border border-border font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.12em]",
+        "border-border text-foreground-subtle flex w-full flex-col items-center justify-center gap-1 rounded-lg border font-mono text-[11px] tracking-[0.12em] uppercase",
         className
       )}
       data-aspect={aspect}

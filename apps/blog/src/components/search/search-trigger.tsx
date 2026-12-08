@@ -11,7 +11,7 @@ export function SearchTrigger() {
   return (
     <button
       aria-label="Search articles"
-      className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 items-center justify-center rounded-full transition-colors"
       onClick={openSearch}
       onFocus={warmSearch}
       onPointerEnter={warmSearch}

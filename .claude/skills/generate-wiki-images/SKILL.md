@@ -11,37 +11,45 @@ Runs this monorepo's wiki importer (`apps/cli`) end to end: import + validate th
 
 ## Steps
 
-1. **Preflight.** On a fresh checkout, run `bun install` at the repo root first — the importer imports workspace packages (e.g. `@howardism/article-contract`) and dies with "Cannot find module" without it (bites remote runners especially). Then confirm all four: `codex --version` succeeds (Codex CLI installed *and* logged in — `codex exec` needs auth), `bun` is on PATH, and `WIKI_PATH` and `CONTENT_ROOT` resolve to existing directories. → *ready when `bun install` completes and all four check out.*
+1. **Preflight.** On a fresh checkout, run `bun install` at the repo root first — the importer imports workspace packages (e.g. `@howardism/article-contract`) and dies with "Cannot find module" without it (bites remote runners especially). Then confirm all four: `codex --version` succeeds (Codex CLI installed _and_ logged in — `codex exec` needs auth), `bun` is on PATH, and `WIKI_PATH` and `CONTENT_ROOT` resolve to existing directories. → _ready when `bun install` completes and all four check out._
 
 2. **Import & validate.** Import articles and manifests with images off (fast, no Codex), then validate the summary:
+
    ```bash
    cd apps/cli && SKIP_IMAGES=1 WIKI_PATH="$WIKI_PATH" CONTENT_ROOT="$CONTENT_ROOT" bun run import:wiki
    CONTENT_ROOT="$CONTENT_ROOT" bun run build:articles-meta
    ```
-   Confirm the printed summary reports articles written and manifests generated with no thrown error. Unresolved wikilinks and missing-raw warnings are expected (MOC internal links resolve to `home`). `build:articles-meta` rebuilds the frontmatter manifest from the articles the import just wrote; `content:check` fails on a stale one. → *done when the import exits 0 and `$CONTENT_ROOT/data/{article-graph,wiki-sources,open-questions,articles-meta}.json` are updated.* (The summary's "leaving missing asset" lines name the articles needing images — step 3 fills them.)
+
+   Confirm the printed summary reports articles written and manifests generated with no thrown error. Unresolved wikilinks and missing-raw warnings are expected (MOC internal links resolve to `home`). `build:articles-meta` rebuilds the frontmatter manifest from the articles the import just wrote; `content:check` fails on a stale one. → _done when the import exits 0 and `$CONTENT_ROOT/data/{article-graph,wiki-sources,open-questions,articles-meta}.json` are updated._ (The summary's "leaving missing asset" lines name the articles needing images — step 3 fills them.)
 
 3. **Generate images sequentially.** From the repo root, run the bundled script — background it for a large batch and log to a file — then monitor and relay progress:
+
    ```bash
    WIKI_PATH="$WIKI_PATH" CONTENT_ROOT="$CONTENT_ROOT" bash .claude/skills/generate-wiki-images/scripts/sequential-images.sh
    # smoke-test or quota-cap this run: prefix MAX_IMAGES=2
    ```
-   It dry-runs first (no Codex calls) to list the slugs missing a hero, then generates them one at a time, printing `[i/N] slug ✓ 98s | elapsed 3m | ETA ~38m` after each. The ETA is measured from real per-image time and announced after the first completes — relay it. → *done when the script prints `Done: N/N generated, 0 failed`.*
+
+   It dry-runs first (no Codex calls) to list the slugs missing a hero, then generates them one at a time, printing `[i/N] slug ✓ 98s | elapsed 3m | ETA ~38m` after each. The ETA is measured from real per-image time and announced after the first completes — relay it. → _done when the script prints `Done: N/N generated, 0 failed`._
 
 4. **Validate.** The image-presence gate is a filesystem check — every article has its hero (the importer generates `<slug>.png`, transcodes it to WebP and deletes the PNG, so `assets/` holds only `<slug>.webp`):
+
    ```bash
    cd "$CONTENT_ROOT/content" && comm -23 \
      <(ls articles/*.mdx | xargs -n1 basename | sed 's/\.mdx$//' | sort) \
      <(ls assets/*.webp  | xargs -n1 basename | sed 's/\.webp$//' | sort)
    ```
-   Empty output = every article has an image. Note `bun run type-check` does **not** catch missing images — TS treats `*.webp` as an opaque module, so it passes with heroes absent; only a full `bun run build` actually fails on a missing hero (at the cost of a slow Next build). → *done when the set difference is empty.*
+
+   Empty output = every article has an image. Note `bun run type-check` does **not** catch missing images — TS treats `*.webp` as an opaque module, so it passes with heroes absent; only a full `bun run build` actually fails on a missing hero (at the cost of a slow Next build). → _done when the set difference is empty._
 
 5. **Check translation staleness.** The import adds or edits English source articles, which any translated copies can now lag behind — surface that debt at review time instead of letting it go unnoticed:
+
    ```bash
    cd apps/cli && bun run translate:check
    ```
-   Run it with `CONTENT_ROOT` set and paste the printed status summary (the Fresh / Stale / Verbatim-drift / Missing / Orphan / Untranslated counts) into the content PR body. This step only reports; actually refreshing translations is `bun run translate:drip`, a separate quota-paced job that takes hours by design — don't run it here. → *done when the status summary is pasted into the PR body.*
 
-6. **Publish and pin.** Follow *Publishing* in `docs/r2-migration/README.md`: `content:validate --profile full`, `content:pack`, `content:publish` (publisher keys via `../bin/with-r2 publisher --`) with `--base` set to the digest currently in `apps/blog/content.lock.json`, then `content:pin --release <digest>`. The content PR is that one-line lockfile change. → *done when the lockfile names the new release.*
+   Run it with `CONTENT_ROOT` set and paste the printed status summary (the Fresh / Stale / Verbatim-drift / Missing / Orphan / Untranslated counts) into the content PR body. This step only reports; actually refreshing translations is `bun run translate:drip`, a separate quota-paced job that takes hours by design — don't run it here. → _done when the status summary is pasted into the PR body._
+
+6. **Publish and pin.** Follow _Publishing_ in `docs/r2-migration/README.md`: `content:validate --profile full`, `content:pack`, `content:publish` (publisher keys via `../bin/with-r2 publisher --`) with `--base` set to the digest currently in `apps/blog/content.lock.json`, then `content:pin --release <digest>`. The content PR is that one-line lockfile change. → _done when the lockfile names the new release._
 
 ## Failures & regen
 
