@@ -693,7 +693,11 @@ export const getTranslatedSlugs = (): string[] => translatedSlugs;
 export interface LocalizedArticleLink {
   date: string;
   description: string;
+  /** From the English source: the manifest carries only translated text. */
+  domain?: ArticleDomain;
+  readingTime?: number;
   slug: string;
+  tag?: string;
   title: string;
 }
 
@@ -722,12 +726,18 @@ export const getTranslatedArticleLinks = once(
     const data = await import("@/data/articles-meta.zh-TW.json");
     const links = parseLocalizedArticlesMeta(data.default)
       .articles.filter((entry) => translatedSet.has(entry.slug))
-      .map(({ slug, meta }) => ({
-        slug,
-        title: meta.title,
-        description: meta.description,
-        date: meta.date,
-      }));
+      .map(({ slug, meta }) => {
+        const source = allArticles.entities[slug]?.meta;
+        return {
+          slug,
+          title: meta.title,
+          description: meta.description,
+          date: meta.date,
+          domain: source?.domain,
+          readingTime: source?.readingTime,
+          tag: source?.tag,
+        };
+      });
     // Date.parse rather than new Date(...).valueOf(): same parser, no object.
     return links.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   }
