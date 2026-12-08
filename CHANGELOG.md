@@ -1,3 +1,9 @@
+# [v2.42.0](https://github.com/howard86/howardism/compare/v2.41.4...v2.42.0) (2026-12-08)
+
+## ✨ New Features
+
+- [`7d9d3d97`](https://github.com/howard86/howardism/commit/7d9d3d97) feat(blog): regroup the zh-TW article index by month
+
 # [v2.41.4](https://github.com/howard86/howardism/compare/v2.41.3...v2.41.4) (2026-12-08)
 
 ## 🐛 Bug Fixes
