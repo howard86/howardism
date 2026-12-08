@@ -1,13 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
 import { EMPTY_RELEASE_HISTORY } from "@howardism/article-contract/manifests/release-history";
-
-import {
-  digestArticle,
-  recordRelease,
-  type Snapshot,
-  shortHash,
-} from "../content/history";
+import type { Snapshot } from "../content/history";
+import { digestArticle, recordRelease, shortHash } from "../content/history";
 
 const article = (
   body: string,

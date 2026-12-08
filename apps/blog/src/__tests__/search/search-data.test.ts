@@ -5,12 +5,8 @@ import {
   resolveLimit,
   searchEntries,
 } from "@howardism/article-contract/search";
-
-import {
-  buildSnippet,
-  matchesQuery,
-  type SearchEntry,
-} from "@/components/search/search-data";
+import type { SearchEntry } from "@/components/search/search-data";
+import { buildSnippet, matchesQuery } from "@/components/search/search-data";
 
 const entries: SearchEntry[] = [
   {

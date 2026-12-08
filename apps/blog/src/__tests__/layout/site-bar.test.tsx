@@ -28,8 +28,8 @@ const HEADINGS: ArticleHeading[] = [
   { depth: 2, id: "intro", text: "Introduction" },
   { depth: 2, id: "details", text: "Details" },
 ];
-const THEME_SWITCH_NAME = /switch to (light|dark) mode/i;
-const RSS_LINK_NAME = /rss/i;
+const THEME_SWITCH_NAME = /switch to (?:light|dark) mode/iu;
+const RSS_LINK_NAME = /rss/iu;
 
 function Providers({ children }: { children: ReactNode }) {
   return (

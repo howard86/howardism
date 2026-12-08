@@ -73,8 +73,8 @@ export interface RawDoc {
   url?: string;
 }
 
-const HTTP_URL_RE = /^https?:\/\//i;
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const HTTP_URL_RE = /^https?:\/\//iu;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/u;
 
 export async function discoverWikiSources(
   wikiRoot: string

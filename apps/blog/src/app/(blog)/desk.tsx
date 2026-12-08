@@ -17,7 +17,7 @@ interface DeskProps {
   sources: WikiSource[];
 }
 
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/u;
 
 /** How many sources the homepage shows. The rest are counted, not listed. */
 const DESK_LIMIT = 24;
@@ -93,31 +93,31 @@ export function Desk({ sources, recent, recentSpan = 3 }: DeskProps) {
       }));
 
   return (
-    <section className="border-border border-b px-gutter py-10">
+    <section className="border-border px-gutter border-b py-10">
       <div className="grid grid-cols-1 gap-x-11 gap-y-8 lg:grid-cols-[180px_1fr]">
         <div>
-          <div className="font-medium font-mono text-[10.5px] text-brand uppercase tracking-[0.22em]">
+          <div className="text-brand font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase">
             Plate · ∞
           </div>
-          <h2 className="mt-2 font-display font-normal text-[clamp(30px,4vw,40px)] text-foreground leading-[1.04] tracking-[-0.022em]">
+          <h2 className="font-display text-foreground mt-2 text-[clamp(30px,4vw,40px)] leading-[1.04] font-normal tracking-[-0.022em]">
             The <em className="text-brand italic">desk.</em>
           </h2>
-          <p className="mt-1.5 max-w-[200px] font-body text-[15px] text-muted-foreground leading-[1.5]">
+          <p className="font-body text-muted-foreground mt-1.5 max-w-[200px] text-[15px] leading-[1.5]">
             {recent
               ? `Sources processed in the last ${recentSpan} releases, newest first.`
               : "The sources behind the wiki, ranked by how often they're cited."}
           </p>
-          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-[10.5px] text-foreground-subtle uppercase tracking-[0.14em]">
+          <dl className="text-foreground-subtle mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-[10.5px] tracking-[0.14em] uppercase">
             {Object.entries(kinds).map(([kind, n]) => (
               <div className="contents" key={kind}>
                 <dt>{kind}</dt>
-                <dd className="m-0 text-muted-foreground">{n}</dd>
+                <dd className="text-muted-foreground m-0">{n}</dd>
               </div>
             ))}
             {!recent && sources.length > shown.length && (
               <div className="contents">
                 <dt>Shown</dt>
-                <dd className="m-0 text-muted-foreground">
+                <dd className="text-muted-foreground m-0">
                   {shown.length} / {sources.length}
                 </dd>
               </div>
@@ -133,15 +133,15 @@ export function Desk({ sources, recent, recentSpan = 3 }: DeskProps) {
                 className="border-border border-b border-dashed py-3"
                 key={source.title}
               >
-                <div className="font-mono text-[9.5px] text-foreground-subtle uppercase tracking-[0.16em]">
+                <div className="text-foreground-subtle font-mono text-[9.5px] tracking-[0.16em] uppercase">
                   {source.kind}
                   {when ? ` · ${when}` : ""}
                   {line}
                 </div>
-                <div className="mt-1 font-display font-medium text-[15px] text-foreground leading-[1.25]">
+                <div className="font-display text-foreground mt-1 text-[15px] leading-[1.25] font-medium">
                   {source.url ? (
                     <a
-                      className="no-underline transition-colors hover:text-brand"
+                      className="hover:text-brand no-underline transition-colors"
                       href={source.url}
                       rel="noopener noreferrer"
                       target="_blank"
@@ -153,7 +153,7 @@ export function Desk({ sources, recent, recentSpan = 3 }: DeskProps) {
                   )}
                 </div>
                 {source.author ? (
-                  <div className="mt-0.5 font-body text-[12.5px] text-foreground-subtle italic">
+                  <div className="font-body text-foreground-subtle mt-0.5 text-[12.5px] italic">
                     {formatAuthors(source.author)}
                   </div>
                 ) : null}

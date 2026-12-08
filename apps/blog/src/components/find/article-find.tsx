@@ -85,11 +85,11 @@ export function ArticleFindBar({
   return (
     <search
       aria-label="Find in article"
-      className="fixed top-[4.5rem] right-4 z-[60] flex items-center gap-1.5 rounded-full border border-border bg-popover py-1.5 pr-1.5 pl-3.5 text-popover-foreground shadow-paper-lg ring-1 ring-foreground/10 sm:right-6"
+      className="border-border bg-popover text-popover-foreground shadow-paper-lg ring-foreground/10 fixed top-[4.5rem] right-4 z-[60] flex items-center gap-1.5 rounded-full border py-1.5 pr-1.5 pl-3.5 ring-1 sm:right-6"
     >
       <input
         aria-label="Find text in article"
-        className="w-40 bg-transparent font-body text-[14px] outline-none placeholder:text-muted-foreground sm:w-52"
+        className="font-body placeholder:text-muted-foreground w-40 bg-transparent text-[14px] outline-none sm:w-52"
         onChange={handleChange}
         onKeyDown={handleKeyDown}
         placeholder="Find in article"
@@ -99,13 +99,13 @@ export function ArticleFindBar({
       />
       <span
         aria-live="polite"
-        className="min-w-10 shrink-0 text-right font-mono text-[11px] text-foreground-subtle tabular-nums"
+        className="text-foreground-subtle min-w-10 shrink-0 text-right font-mono text-[11px] tabular-nums"
       >
         {status}
       </span>
       <button
         aria-label="Previous match"
-        className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
+        className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-7 items-center justify-center rounded-full transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
         disabled={count === 0}
         onClick={goPrev}
         type="button"
@@ -114,7 +114,7 @@ export function ArticleFindBar({
       </button>
       <button
         aria-label="Next match"
-        className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
+        className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-7 items-center justify-center rounded-full transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
         disabled={count === 0}
         onClick={goNext}
         type="button"
@@ -123,7 +123,7 @@ export function ArticleFindBar({
       </button>
       <button
         aria-label="Close find"
-        className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-7 items-center justify-center rounded-full transition-colors"
         onClick={close}
         type="button"
       >

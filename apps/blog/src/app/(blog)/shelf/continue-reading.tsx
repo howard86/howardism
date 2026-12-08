@@ -1,11 +1,14 @@
 "use client";
 
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { InternalLink } from "@/components/internal-link";
-import { getHistory, type ReadingEntry } from "@/lib/reading-store";
+import type { ReadingEntry } from "@/lib/reading-store";
+import { getHistory } from "@/lib/reading-store";
 import { useShelfManifest } from "@/lib/shelf-manifest";
-import { buildShelfRows, type LinkedShelfRow } from "@/lib/shelf-rows";
+import type { LinkedShelfRow } from "@/lib/shelf-rows";
+import { buildShelfRows } from "@/lib/shelf-rows";
 import { isInProgress } from "@/lib/shelf-view";
 
 import { DOMAIN_META } from "../articles/domain-meta";
@@ -21,29 +24,29 @@ function ResumeCard({ row }: { row: LinkedShelfRow }) {
   return (
     <li className="min-w-0 snap-start">
       <InternalLink
-        className="group flex h-full flex-col rounded-[10px] border border-border border-t-2 bg-card p-[18px] pt-4 no-underline transition-colors hover:bg-secondary"
+        className="group border-border bg-card hover:bg-secondary flex h-full flex-col rounded-[10px] border border-t-2 p-[18px] pt-4 no-underline transition-colors"
         href={row.href}
         style={{ "--dc": accent, borderTopColor: accent } as CSSProperties}
       >
         <span
-          className="font-mono text-[9.5px] uppercase tracking-[0.16em]"
+          className="font-mono text-[9.5px] tracking-[0.16em] uppercase"
           style={{ color: accent }}
         >
           {row.label}
         </span>
-        <span className="mt-2.5 line-clamp-2 font-display font-medium text-[19px] text-foreground leading-[1.22] tracking-[-0.012em] transition-colors group-hover:text-[var(--dc)]">
+        <span className="font-display text-foreground mt-2.5 line-clamp-2 text-[19px] leading-[1.22] font-medium tracking-[-0.012em] transition-colors group-hover:text-[var(--dc)]">
           {row.title}
         </span>
         <span
           aria-hidden="true"
-          className="mt-auto block h-[3px] overflow-hidden rounded-full bg-border pt-0"
+          className="bg-border mt-auto block h-[3px] overflow-hidden rounded-full pt-0"
         >
           <span
             className="block h-full rounded-full"
             style={{ background: accent, width: `${pct}%` }}
           />
         </span>
-        <span className="mt-2 flex justify-between font-mono text-[10px] text-foreground-subtle uppercase tracking-[0.08em]">
+        <span className="text-foreground-subtle mt-2 flex justify-between font-mono text-[10px] tracking-[0.08em] uppercase">
           <span>
             resume at{" "}
             <b className="font-semibold" style={{ color: accent }}>
@@ -92,10 +95,10 @@ export function ContinueReading() {
   return (
     <section aria-label="Continue reading" className="mt-6">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-4">
-        <h2 className="font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.18em]">
+        <h2 className="text-foreground-subtle font-mono text-[11px] tracking-[0.18em] uppercase">
           Continue reading
         </h2>
-        <span className="font-mono text-[10.5px] text-foreground-subtle uppercase tracking-[0.14em]">
+        <span className="text-foreground-subtle font-mono text-[10.5px] tracking-[0.14em] uppercase">
           {rows.length} in progress
         </span>
       </div>

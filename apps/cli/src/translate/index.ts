@@ -5,33 +5,32 @@ import { dirname, join, resolve } from "node:path";
 import { surfaceHash } from "@howardism/article-contract/surface";
 import { runWithConcurrency } from "../concurrency.ts";
 import { contentPaths } from "../content/paths";
+import type { GlossaryEntry } from "../glossary/store.ts";
 import {
   addTerms,
   DEFAULT_ARTICLES_DIR,
   DEFAULT_GLOSSARY_DB_PATH,
   DEFAULT_WIKI_SOURCES_PATH,
-  type GlossaryEntry,
   listTerms,
   openDb,
   seedGlossary,
 } from "../glossary/store.ts";
 import { chunkArticle, reassembleChunks } from "./chunk.ts";
 import { enforceGlossary, GlossaryTermMatcher } from "./enforce.ts";
+import type { Engine, EngineRunner, EngineUsage } from "./engines.ts";
 import {
   DEFAULT_CODEX_REASONING_EFFORT,
   DEFAULT_CURSOR_MODEL,
   defaultModelForEngine,
   ENGINES,
-  type Engine,
-  type EngineRunner,
-  type EngineUsage,
   parseEngine,
   runEngine,
   terminateActiveEngineGroups,
 } from "./engines.ts";
 import { normalizeHeadings } from "./headings.ts";
 import { fixMdxEscaping, repairTranslatedFrontmatter } from "./postprocess.ts";
-import { computeCostUsd, type ModelPrice, resolvePrices } from "./pricing.ts";
+import type { ModelPrice } from "./pricing.ts";
+import { computeCostUsd, resolvePrices } from "./pricing.ts";
 import {
   buildStructuredTranslatePrompt,
   buildTranslatePrompt,
@@ -40,23 +39,22 @@ import {
 } from "./prompt.ts";
 import { registerSignalShutdown } from "./shutdown.ts";
 import { resyncVerbatimFields, sourceTitle } from "./surface.ts";
-import {
-  ACTIONABLE_STATUSES,
-  classifyArticle,
-  type TranslationStatus,
-} from "./tracking/classify.ts";
+import type { TranslationStatus } from "./tracking/classify.ts";
+import { ACTIONABLE_STATUSES, classifyArticle } from "./tracking/classify.ts";
+import type {
+  TranslationProjection,
+  TranslationRecord,
+} from "./tracking/projection.ts";
 import {
   readProjection,
   recordedHashOf,
-  type TranslationProjection,
-  type TranslationRecord,
   writeProjection,
 } from "./tracking/projection.ts";
+import type { TranslationRunInput } from "./tracking/store.ts";
 import {
   DEFAULT_TRACKING_DB_PATH,
   openTrackingDb,
   recordRuns,
-  type TranslationRunInput,
 } from "./tracking/store.ts";
 import { validateTranslation } from "./validate.ts";
 
@@ -137,7 +135,7 @@ const REPO_ROOT = resolve(CLI_ROOT, "../../");
 const DEFAULT_OUTPUT_DIR = contentPaths().translated;
 const DEFAULT_PROJECTION_PATH = contentPaths().manifest("translations.json");
 const GLOSSARY_SCRIPT_PATH = resolve(CLI_ROOT, "src/glossary/cli.ts");
-const MDX_SUFFIX_RE = /\.mdx$/;
+const MDX_SUFFIX_RE = /\.mdx$/u;
 const DEFAULT_CONCURRENCY = 3;
 const DEFAULT_ENGINE_TIMEOUT_MS = 1_800_000; // 30 min per article
 const PERSIST_EVERY_ARTICLES = 5;
@@ -1262,8 +1260,8 @@ export function sumUsages(
   return total;
 }
 
-const HERO_LINE_RE = /^export \{ default as heroImage \} from "[^"]+";$/m;
-const FRONTMATTER_BLOCK_RE = /^---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n/;
+const HERO_LINE_RE = /^export \{ default as heroImage \} from "[^"]+";$/mu;
+const FRONTMATTER_BLOCK_RE = /^---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n/u;
 
 export interface RunChunkedArgs {
   /** Source parts from {@link chunkArticle}; they concatenate to the source. */

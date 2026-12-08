@@ -1,8 +1,5 @@
-import {
-  type ArticleHeading,
-  type ArticleLink,
-  getArticleConnections,
-} from "../service";
+import type { ArticleHeading, ArticleLink } from "../service";
+import { getArticleConnections } from "../service";
 import { ArticleLinkRow } from "./article-link-row";
 import { ArticleToc } from "./article-toc";
 import { formatBacklinkLabel } from "./backlinks-disclosure";
@@ -28,7 +25,7 @@ export async function ArticleRail({ headings, slug }: ArticleRailProps) {
       <div className="sticky top-20 flex h-[calc(100vh-6rem)] flex-col gap-6">
         {headings.length >= 2 && (
           <div
-            className={`overflow-y-auto overscroll-contain [scrollbar-width:thin] ${hasConnections ? "max-h-[45vh] shrink-0" : "min-h-0 flex-1"}`}
+            className={`[scrollbar-width:thin] overflow-y-auto overscroll-contain ${hasConnections ? "max-h-[45vh] shrink-0" : "min-h-0 flex-1"}`}
           >
             <div className="pr-3">
               <ArticleToc headings={headings} />
@@ -36,7 +33,7 @@ export async function ArticleRail({ headings, slug }: ArticleRailProps) {
           </div>
         )}
         {hasConnections ? (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
+          <div className="min-h-0 flex-1 [scrollbar-width:thin] overflow-y-auto overscroll-contain">
             <div className="flex flex-col gap-8 pr-3 pb-4">
               <RailSection label="Related articles" links={related} />
               <RailSection
@@ -62,7 +59,7 @@ function RailSection({ label, links }: RailSectionProps) {
   }
   return (
     <section>
-      <div className="mb-3 font-medium font-mono text-[10.5px] text-[var(--article-accent)] uppercase tracking-[0.22em]">
+      <div className="mb-3 font-mono text-[10.5px] font-medium tracking-[0.22em] text-[var(--article-accent)] uppercase">
         {label}
       </div>
       <ul className="m-0 flex list-none flex-col gap-3 pl-0">

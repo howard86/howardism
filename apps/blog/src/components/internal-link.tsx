@@ -7,12 +7,8 @@ import {
 } from "@howardism/ui/components/hover-card";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  type ComponentProps,
-  type MouseEvent,
-  type TouchEvent,
-  useState,
-} from "react";
+import type { ComponentProps, MouseEvent, TouchEvent } from "react";
+import { useState } from "react";
 
 import {
   ARTICLES_PREFIX,
@@ -23,7 +19,7 @@ import { TagChip } from "@/components/tag-chip";
 // Constants and helpers shared with server components live in internal-link-shared.ts: a value exported from a "use client" module reaches a server component as a client-reference proxy, not the value.
 const HOVER_OPEN_DELAY_MS = 200;
 const HOVER_CLOSE_DELAY_MS = 100;
-const TRAILING_SLASH_RE = /\/$/;
+const TRAILING_SLASH_RE = /\/$/u;
 
 type LinkProps = ComponentProps<typeof Link>;
 
@@ -105,7 +101,7 @@ export function InternalLink({
       </HoverCardTrigger>
       <HoverCardContent
         align="start"
-        className="max-w-[320px] bg-background/90 p-3.5"
+        className="bg-background/90 max-w-[320px] p-3.5"
         id={describedById}
         role="dialog"
         side="top"
@@ -132,13 +128,13 @@ export function InternalLinkPreviewBody({
   return (
     <div className="flex flex-col gap-1.5">
       <TagChip tag={meta.tag} />
-      <span className="font-display font-semibold text-[0.95rem] text-foreground leading-snug">
+      <span className="font-display text-foreground text-[0.95rem] leading-snug font-semibold">
         {meta.title}
       </span>
-      <p className="m-0 font-body text-muted-foreground text-xs leading-normal">
+      <p className="font-body text-muted-foreground m-0 text-xs leading-normal">
         {meta.description}
       </p>
-      <span className="mt-0.5 font-medium font-mono text-[0.625rem] text-brand uppercase tracking-[0.14em]">
+      <span className="text-brand mt-0.5 font-mono text-[0.625rem] font-medium tracking-[0.14em] uppercase">
         Read →
       </span>
     </div>

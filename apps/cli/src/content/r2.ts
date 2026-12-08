@@ -1,16 +1,3 @@
-const ACCOUNT_ID = /^[a-f0-9]{32}$/;
-const FIXTURE_KEY =
-  /^fixtures\/v1\/(?:objects\/sha256\/([a-f0-9]{2})\/([a-f0-9]{64})|releases\/([a-f0-9]{64})\.json)$/;
-
-function assertFixtureKey(key: string): void {
-  const match = FIXTURE_KEY.exec(key);
-  if (!match || (match[2] && match[1] !== match[2].slice(0, 2))) {
-    throw new Error(
-      "Fixture store rejects keys outside its hash-derived namespace"
-    );
-  }
-}
-
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -27,6 +14,19 @@ import type {
   PutResult,
   StoredObject,
 } from "./store";
+
+const ACCOUNT_ID = /^[a-f0-9]{32}$/u;
+const FIXTURE_KEY =
+  /^fixtures\/v1\/(?:objects\/sha256\/(?<prefix>[a-f0-9]{2})\/(?<digest>[a-f0-9]{64})|releases\/(?<release>[a-f0-9]{64})\.json)$/u;
+
+function assertFixtureKey(key: string): void {
+  const match = FIXTURE_KEY.exec(key);
+  if (!match || (match[2] && match[1] !== match[2].slice(0, 2))) {
+    throw new Error(
+      "Fixture store rejects keys outside its hash-derived namespace"
+    );
+  }
+}
 
 export const PUBLIC_FIXTURE_BUCKET = "howardism-content-fixtures";
 

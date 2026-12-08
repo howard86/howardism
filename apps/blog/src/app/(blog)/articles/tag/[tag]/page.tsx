@@ -79,7 +79,7 @@ export default async function TagPage({ params }: TagPageProps) {
       titleAccent="filed."
       width="wide"
     >
-      <p className="mt-10 mb-12 max-w-[60ch] font-body text-[15px] text-muted-foreground leading-[1.6]">
+      <p className="font-body text-muted-foreground mt-10 mb-12 max-w-[60ch] text-[15px] leading-[1.6]">
         {section.intro}
       </p>
 

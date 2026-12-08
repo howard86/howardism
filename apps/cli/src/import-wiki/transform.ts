@@ -2,28 +2,29 @@ import type { SourceRef } from "@howardism/article-contract";
 import { titleFromSlug } from "@howardism/article-contract/markup";
 
 import type { RawDoc } from "./parse.ts";
-import { humanize, rewriteToMarkdown, type WikiResolver } from "./wikilink.ts";
+import type { WikiResolver } from "./wikilink.ts";
+import { humanize, rewriteToMarkdown } from "./wikilink.ts";
 
 // Accepts both `[[target|label]]` and `[[target\|label]]` — the latter is the
 // Obsidian convention for embedding pipes inside markdown tables.
-const FENCE_RE = /^(\s*)(```+|~~~+)/;
-const LEADING_H1_RE = /^#\s+.+\n+/;
-const TRAILING_PUNCT_RE = /[.\s]+$/;
-const FIRST_PARAGRAPH_SKIP_RE = /^(#|>|\||-|\*|`{3}|~{3}|<!--)/;
-const BLOCKQUOTE_PREFIX_RE = /^>\s?/;
-const BOLD_MARKER_RE = /\*\*([^*]+)\*\*/g;
-const FENCE_START_RE = /^(```+|~~~+)/;
+const FENCE_RE = /^(?<indent>\s*)(?<marker>```+|~~~+)/u;
+const LEADING_H1_RE = /^#\s+.+\n+/u;
+const TRAILING_PUNCT_RE = /[.\s]+$/u;
+const FIRST_PARAGRAPH_SKIP_RE = /^(?:#|>|\||-|\*|`{3}|~{3}|<!--)/u;
+const BLOCKQUOTE_PREFIX_RE = /^>\s?/u;
+const BOLD_MARKER_RE = /\*\*(?<text>[^*]+)\*\*/gu;
+const FENCE_START_RE = /^(?<marker>```+|~~~+)/u;
 // The only characters `escapeLine` can change. ~93% of prose lines hold
 // none of them and are returned untouched rather than rebuilt per character.
-const NEEDS_ESCAPE = /[`{}<]/;
-const LEADING_BLANKS_RE = /^\s*\n+/;
-const LEADING_HASH_RE = /^#\s+/;
-const WHITESPACE_RE = /\s+/g;
+const NEEDS_ESCAPE = /[`{}<]/u;
+const LEADING_BLANKS_RE = /^\s*\n+/u;
+const LEADING_HASH_RE = /^#\s+/u;
+const WHITESPACE_RE = /\s+/gu;
 // Obsidian convention: a leading `_Entity._` (or `*Entity.*`) marker on the
 // first prose line signals that the article documents a named real-world
 // entity rather than an abstract concept. Both delimiter styles are valid
 // emphasis in commonmark, so authors use whichever they prefer.
-const ENTITY_PREFIX_RE = /^(?:_Entity\._|\*Entity\.\*)\s*/;
+const ENTITY_PREFIX_RE = /^(?:_Entity\._|\*Entity\.\*)\s*/u;
 const WORDS_PER_MINUTE = 200;
 const MAX_DESCRIPTION_CHARS = 200;
 
@@ -32,19 +33,19 @@ const MAX_DESCRIPTION_CHARS = 200;
 // outputs) into the public blog and should be scrubbed before emit.
 const VAULT_PATH_REDACTIONS: Array<readonly [RegExp, string]> = [
   // Obsidian vault root, anywhere it appears (with or without backticks)
-  [/`obsidian-vault\/[^`]+`/g, ""],
-  [/\bobsidian-vault\/[\w./-]+/g, ""],
+  [/`obsidian-vault\/[^`]+`/gu, ""],
+  [/\bobsidian-vault\/[\w./-]+/gu, ""],
   // Vault `raw/` asset references — file-specific, no public meaning
-  [/`raw\/assets\/[^`]+`/g, ""],
-  [/\braw\/assets\/[\w./-]+/g, ""],
+  [/`raw\/assets\/[^`]+`/gu, ""],
+  [/\braw\/assets\/[\w./-]+/gu, ""],
   // Vault-internal directories and well-known files
-  [/`wiki\/derived\/?`/g, "derived"],
-  [/\bwiki\/derived\/?/g, "derived"],
-  [/`wiki\/raw\/?`/g, "raw"],
-  [/`wiki\/index\.md`/g, "the index"],
-  [/`wiki\/log\.md`/g, "the log"],
-  [/\bwiki\/index\.md\b/g, "the index"],
-  [/\bwiki\/log\.md\b/g, "the log"],
+  [/`wiki\/derived\/?`/gu, "derived"],
+  [/\bwiki\/derived\/?/gu, "derived"],
+  [/`wiki\/raw\/?`/gu, "raw"],
+  [/`wiki\/index\.md`/gu, "the index"],
+  [/`wiki\/log\.md`/gu, "the log"],
+  [/\bwiki\/index\.md\b/gu, "the index"],
+  [/\bwiki\/log\.md\b/gu, "the log"],
 ];
 
 // Order matters: the preposition-drop rules ("saved at", "from", "in", "at")
@@ -52,14 +53,14 @@ const VAULT_PATH_REDACTIONS: Array<readonly [RegExp, string]> = [
 // "saved at ." would collapse to "saved at." instead of "saved." — the
 // orphan preposition reads worse than the original.
 const REDACTION_CLEANUP: Array<readonly [RegExp, string]> = [
-  [/\bsaved at\s+for\b/g, "saved for"],
-  [/\bsaved at\s*([.,;])/g, "saved$1"],
-  [/\s+at\s+([.,;])/g, "$1"],
-  [/\s+in\s+([.,;])/g, "$1"],
-  [/\s+from\s+([.,;])/g, "$1"],
+  [/\bsaved at\s+for\b/gu, "saved for"],
+  [/\bsaved at\s*(?<punct>[.,;])/gu, "saved$1"],
+  [/\s+at\s+(?<punct>[.,;])/gu, "$1"],
+  [/\s+in\s+(?<punct>[.,;])/gu, "$1"],
+  [/\s+from\s+(?<punct>[.,;])/gu, "$1"],
   // Anchored to a non-space char so it doesn't disturb code-block indentation.
-  [/(\S)[ \t]+([.,;:!?])/g, "$1$2"],
-  [/[ \t]{2,}/g, " "],
+  [/(?<prev>\S)[ \t]+(?<punct>[.,;:!?])/gu, "$1$2"],
+  [/[ \t]{2,}/gu, " "],
 ];
 
 export interface EntityPrefixResult {
@@ -437,7 +438,7 @@ export function stripHtmlComments(body: string): string {
   return result.join("\n");
 }
 
-const AUTHORING_TAG_RE = /[ \t]+#oq\/[a-z]+[ \t]*$/gm;
+const AUTHORING_TAG_RE = /[ \t]+#oq\/[a-z]+[ \t]*$/gmu;
 
 /**
  * Drop the vault's `#oq/*` triage tags (`#oq/source`, `#oq/now`, …) that mark

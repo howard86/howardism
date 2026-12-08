@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
+import type { PageStat, Report } from "../pages-export/size";
 import {
   budgetWarnings,
   buildReport,
@@ -13,8 +13,6 @@ import {
   isUnchanged,
   MARKER,
   normalise,
-  type PageStat,
-  type Report,
   renderComparison,
   routeGroup,
 } from "../pages-export/size";

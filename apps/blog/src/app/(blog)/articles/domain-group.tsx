@@ -25,10 +25,10 @@ export function DomainGroup({
 
   return (
     <div>
-      <div className="flex items-baseline font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.18em]">
+      <div className="text-foreground-subtle flex items-baseline font-mono text-[11px] tracking-[0.18em] uppercase">
         <DomainDot domain={domain} />
         {meta.label}
-        <span className="ml-2 text-foreground-subtle/60">
+        <span className="text-foreground-subtle/60 ml-2">
           {articles.length}
         </span>
       </div>
@@ -50,7 +50,7 @@ export function DomainGroup({
 
       {articles.length > visible.length && (
         <a
-          className="mt-2 inline-block border-current border-b pb-0.5 font-mono text-[11px] uppercase tracking-[0.18em]"
+          className="mt-2 inline-block border-b border-current pb-0.5 font-mono text-[11px] tracking-[0.18em] uppercase"
           href={`/articles/domain/${domain}`}
           style={{ color: meta.color }}
         >

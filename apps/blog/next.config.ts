@@ -48,7 +48,7 @@ const withBundleAnalyzer = nextBundleAnalyzer({
 });
 
 const withMDX = nextMDX({
-  extension: /\.mdx?$/,
+  extension: /\.mdx?$/u,
   options: {
     remarkPlugins: [
       ["remark-gfm", {}],

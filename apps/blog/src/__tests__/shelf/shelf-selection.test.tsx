@@ -6,6 +6,10 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { ShelfTabs } from "@/app/(blog)/shelf/shelf-tabs";
+import { resetReadingStoreCache } from "@/lib/reading-store";
+import { resetShelfManifestCache } from "@/lib/shelf-manifest";
+import type { ShelfManifestEntry } from "@/lib/shelf-rows";
 
 const pushed: string[] = [];
 
@@ -18,18 +22,13 @@ mock.module("next/navigation", () => ({
   }),
 }));
 
-import { ShelfTabs } from "@/app/(blog)/shelf/shelf-tabs";
-import { resetReadingStoreCache } from "@/lib/reading-store";
-import { resetShelfManifestCache } from "@/lib/shelf-manifest";
-import type { ShelfManifestEntry } from "@/lib/shelf-rows";
-
-const COMPARE_BUTTON = /compare \(\d+\)/i;
-const ALPHA_LINK = /Alpha/i;
-const ONE_SELECTED = /1 selected/;
-const TWO_SELECTED = /2 selected/;
-const THREE_SELECTED = /3 selected/;
-const SAVED_TAB = /^saved/i;
-const HISTORY_TAB = /^history/i;
+const COMPARE_BUTTON = /compare \(\d+\)/iu;
+const ALPHA_LINK = /Alpha/iu;
+const ONE_SELECTED = /1 selected/u;
+const TWO_SELECTED = /2 selected/u;
+const THREE_SELECTED = /3 selected/u;
+const SAVED_TAB = /^saved/iu;
+const HISTORY_TAB = /^history/iu;
 
 const manifest: ShelfManifestEntry[] = ["a", "b", "c", "d", "e"].map(
   (slug, index) => ({

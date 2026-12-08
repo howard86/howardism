@@ -14,7 +14,7 @@ import {
   ZH_ARTICLES_DIR,
 } from "./harness.ts";
 
-const LIST_ITEM_RE = /^[ \t]*[-*+] /gm;
+const LIST_ITEM_RE = /^[ \t]*[-*+] /gmu;
 
 const corpus = readCorpus(ZH_ARTICLES_DIR);
 

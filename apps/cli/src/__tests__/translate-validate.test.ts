@@ -20,9 +20,9 @@ import {
 
 const SLUG = "boris-cherny";
 
-const IMAGE_ALT_LINE_RE = /imageAlt: Boris Cherny 的插圖\n/;
+const IMAGE_ALT_LINE_RE = /imageAlt: Boris Cherny 的插圖\n/u;
 const SECOND_SOURCE_ENTRY_RE =
-  / {2}- title: Example Source Two\n {4}url: https:\/\/example\.com\/two\n/;
+  / {2}- title: Example Source Two\n {4}url: https:\/\/example\.com\/two\n/u;
 
 const SOURCE_MDX = `---
 date: 2026-05-23

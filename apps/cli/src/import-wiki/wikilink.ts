@@ -7,33 +7,33 @@ import { titleFromSlug } from "@howardism/article-contract/markup";
  *  line or another link opener. Truncated digest links must not swallow the
  *  next valid link. */
 const WIKILINK_RE =
-  /\[\[([^[\]|\\\n]+)(?:\\?\|((?:[^[\]\n]|\n(?![ \t]*\n))+))?\]\]/g;
+  /\[\[(?<target>[^[\]|\\\n]+)(?:\\?\|(?<label>(?:[^[\]\n]|\n(?![ \t]*\n))+))?\]\]/gu;
 
 /** Fenced blocks (``` / ~~~) and inline code spans, in one alternation.
  *  Inline spans are line-scoped: an unclosed backtick must not swallow the
- *  rest of the file. `\1` makes a run of N backticks close only on N. */
+ *  rest of the file. `\k<ticks>` makes a run of N backticks close only on N. */
 const CODE_REGION_RE =
-  /^[ \t]*(?:```|~~~)[^\n]*\n[\s\S]*?^[ \t]*(?:```|~~~)[^\n]*$|(`+)(?:(?!\1)[^\n])+?\1/gm;
-const FENCE_LINE_RE = /^[ \t]*(?:```|~~~)/;
+  /^[ \t]*(?:```|~~~)[^\n]*\n[\s\S]*?^[ \t]*(?:```|~~~)[^\n]*$|(?<ticks>`+)(?:(?!\k<ticks>)[^\n])+?\k<ticks>/gmu;
+const FENCE_LINE_RE = /^[ \t]*(?:```|~~~)/u;
 /** Inline code spans alone. The fenced branch of {@link CODE_REGION_RE}
  *  needs a newline to match, so a single line can only ever hit this
  *  alternative — and the line-by-line callers track fences themselves. */
-const INLINE_CODE_SPAN_RE = /(`+)(?:(?!\1)[^\n])+?\1/g;
+const INLINE_CODE_SPAN_RE = /(?<ticks>`+)(?:(?!\k<ticks>)[^\n])+?\k<ticks>/gu;
 
 // The earliest opener wins: a whole code region protects quoted grammar,
 // while a whole wikilink keeps code spans in its label inside the prose scan.
 const CODE_OR_WIKILINK_RE = new RegExp(
   `${CODE_REGION_RE.source}|${WIKILINK_RE.source}`,
-  "gm"
+  "gmu"
 );
 const INLINE_CODE_OR_WIKILINK_RE = new RegExp(
   `${INLINE_CODE_SPAN_RE.source}|${WIKILINK_RE.source}`,
-  "g"
+  "gu"
 );
 
-const HUMANIZE_RE = /[._-]+/g;
-const WHITESPACE_RE = /\s+/g;
-const LINE_BREAK_RE = /\n/g;
+const HUMANIZE_RE = /[._-]+/gu;
+const WHITESPACE_RE = /\s+/gu;
+const LINE_BREAK_RE = /\n/gu;
 
 /**
  * Split `input` at code-region boundaries and yield only the prose between
@@ -168,12 +168,12 @@ function internalSlugsIn(
 const MIN_CONTEXT_CHARS = 60;
 const MAX_CONTEXT_CHARS = 100;
 
-const HEADING_MARKER_RE = /^#{1,6}\s+/;
-const LIST_MARKER_RE = /^[>\s]*(?:[-*+]|\d+\.)\s+/;
-const MD_LINK_RE = /\[([^\]]+)\]\([^)]*\)/g;
-const TABLE_CELL_RE = /\s*\\?\|\s*/g;
-const EMPHASIS_RE = /[*`]+/g;
-const TRIM_SEPARATORS_RE = /^[·\s]+|[·\s]+$/g;
+const HEADING_MARKER_RE = /^#{1,6}\s+/u;
+const LIST_MARKER_RE = /^[>\s]*(?:[-*+]|\d+\.)\s+/u;
+const MD_LINK_RE = /\[(?<text>[^\]]+)\]\([^)]*\)/gu;
+const TABLE_CELL_RE = /\s*\\?\|\s*/gu;
+const EMPHASIS_RE = /[*`]+/gu;
+const TRIM_SEPARATORS_RE = /^[·\s]+|[·\s]+$/gu;
 
 export interface LinkOccurrence {
   /** The citing line as plain text, or null when it carries no real prose. */

@@ -19,20 +19,21 @@ const DOCS_DIR = resolve(
   "../src/app/(blog)/articles/[slug]/(docs)"
 );
 
-const META_BLOCK_RE = /export const meta = (\{[\s\S]*?^\});?/m;
+const META_BLOCK_RE = /export const meta = (?<object>\{[\s\S]*?^\});?/mu;
 const ASSET_IMPORT_RE =
-  /^import\s+(\w+)\s+from\s+["']([^"']+\.(?:png|jpg|jpeg|webp|gif|avif|svg))["'];?\s*$/gm;
+  /^import\s+(?<binding>\w+)\s+from\s+["'](?<path>[^"']+\.(?:png|jpg|jpeg|webp|gif|avif|svg))["'];?\s*$/gmu;
 const MDX_IMAGE_IMPORT_RE =
-  /^import\s+Image\s+from\s+["']@\/components\/mdx-image["'];?\s*$/m;
+  /^import\s+Image\s+from\s+["']@\/components\/mdx-image["'];?\s*$/mu;
 // Inline hero render: `<Image placeholder="blur" {...meta.image} />` (and
 // minor variants with attribute order swapped). Match across the line.
 const HERO_RENDER_RE =
-  /^<Image\s+(?:placeholder=\{?["']blur["']\}?\s+)?\{\.\.\.meta\.image\}(?:\s+placeholder=\{?["']blur["']\}?)?\s*\/>\s*$/m;
-const BODY_IMAGE_TAG_RE = /<Image\b/;
-const LINK_JSX_RE = /<Link\s+href=["']([^"']+)["']\s*>([\s\S]*?)<\/Link>/g;
-const TRAILING_BLANKS_RE = /\n{3,}/g;
-const BINDING_MARKER_RE = /^__BINDING_(\w+)__$/;
-const LEADING_WHITESPACE_RE = /^\s+/;
+  /^<Image\s+(?:placeholder=\{?["']blur["']\}?\s+)?\{\.\.\.meta\.image\}(?:\s+placeholder=\{?["']blur["']\}?)?\s*\/>\s*$/mu;
+const BODY_IMAGE_TAG_RE = /<Image\b/u;
+const LINK_JSX_RE =
+  /<Link\s+href=["'](?<href>[^"']+)["']\s*>(?<inner>[\s\S]*?)<\/Link>/gu;
+const TRAILING_BLANKS_RE = /\n{3,}/gu;
+const BINDING_MARKER_RE = /^__BINDING_(?<binding>\w+)__$/u;
+const LEADING_WHITESPACE_RE = /^\s+/u;
 
 // Legacy posts use ad-hoc tags ("Personal", "Engineering") that predate the
 // wiki taxonomy. The wiki tag union is the source of truth post-migration;
@@ -77,7 +78,7 @@ function parseLegacyMeta(source: string, assets: AssetImport[]): LegacyMeta {
   // Replace every asset-import binding with a quoted placeholder so the
   // function-eval doesn't trip over an unresolved identifier.
   for (const { binding } of assets) {
-    const re = new RegExp(`\\b${binding}\\b`, "g");
+    const re = new RegExp(`\\b${binding}\\b`, "gu");
     sanitized = sanitized.replace(re, `"__BINDING_${binding}__"`);
   }
   // eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func
@@ -156,7 +157,7 @@ function stripImports(body: string, heroBinding: string): string {
   // Drop the hero binding's `import` line entirely (it becomes a re-export).
   const heroImportRe = new RegExp(
     `^import\\s+${heroBinding}\\s+from\\s+["'][^"']+["'];?\\s*$`,
-    "m"
+    "mu"
   );
   const next = body.replace(heroImportRe, "");
   // Drop the `Image` import only if no body `<Image>` tags remain after we

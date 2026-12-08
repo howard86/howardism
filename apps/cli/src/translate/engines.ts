@@ -504,8 +504,8 @@ const parseClaudeUsage = (stdout: string): EngineUsage | undefined => {
   return hasAnyField(usage) ? usage : undefined;
 };
 
-const CREDITS_RE = /([\d.]+)\s+(?:total\s+)?credits/i;
-const TRAILING_CR_RE = /\r$/;
+const CREDITS_RE = /(?<amount>[\d.]+)\s+(?:total\s+)?credits/iu;
+const TRAILING_CR_RE = /\r$/u;
 
 /**
  * Best-effort usage parse for the kiro ACP client: prefer a JSON line carrying

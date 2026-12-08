@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runWithConcurrency } from "../concurrency.ts";
-import { parseWikiFile, type WikiSource } from "../import-wiki/parse.ts";
+import type { WikiSource } from "../import-wiki/parse.ts";
+import { parseWikiFile } from "../import-wiki/parse.ts";
 
 const FILE_COUNT = 24;
 const PARSE_CONCURRENCY = 16;

@@ -4,7 +4,8 @@ import {
   Mail01Icon,
   NewTwitterIcon,
 } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import type { IconSvgElement } from "@hugeicons/react";
+import { HugeiconsIcon } from "@hugeicons/react";
 
 import ExternalLink from "@/app/(common)/external-link";
 
@@ -49,11 +50,11 @@ export default function SocialLinks() {
         <li className="group" key={link.href}>
           <ExternalLink
             aria-label={link["aria-label"]}
-            className="inline-flex size-8 items-center justify-center rounded-full transition-colors hover:bg-muted"
+            className="hover:bg-muted inline-flex size-8 items-center justify-center rounded-full transition-colors"
             href={link.href}
           >
             <HugeiconsIcon
-              className="size-6 text-current transition-colors group-hover:text-secondary"
+              className="group-hover:text-secondary size-6 text-current transition-colors"
               icon={link.icon}
             />
           </ExternalLink>

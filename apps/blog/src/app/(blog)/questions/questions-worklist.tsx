@@ -2,8 +2,8 @@
 
 import type { WikiDomain } from "@howardism/article-contract";
 import { cn } from "@howardism/ui/lib/utils";
+import type { CSSProperties } from "react";
 import {
-  type CSSProperties,
   useCallback,
   useDeferredValue,
   useEffect,
@@ -17,11 +17,8 @@ import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import { DOMAIN_META, DOMAIN_ORDER } from "../articles/domain-meta";
 import { ConceptStanza } from "../articles/open-questions-section";
 import type { OpenQuestionConcept } from "../articles/service";
-import {
-  TRIAGE_META,
-  TRIAGE_ORDER,
-  type TriageBucket,
-} from "../articles/triage-meta";
+import type { TriageBucket } from "../articles/triage-meta";
+import { TRIAGE_META, TRIAGE_ORDER } from "../articles/triage-meta";
 import { applyBucket, buildStanzas, filterStanzas } from "./questions-filter";
 
 type Sort = "concept" | "weight";
@@ -38,8 +35,8 @@ const SORTS: [Sort, string][] = [
   ["weight", "Most open"],
 ];
 
-const WHITESPACE = /\s+/;
-const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/g;
+const WHITESPACE = /\s+/u;
+const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/gu;
 
 /** A line matches only when its concept title or its text holds every token. */
 const tokenize = (query: string): string[] =>
@@ -115,7 +112,7 @@ function TriageTallyButton({
     >
       <span
         className={cn(
-          "flex items-baseline justify-between gap-2 font-mono text-[10.5px] uppercase tabular-nums tracking-[0.14em] transition-colors",
+          "flex items-baseline justify-between gap-2 font-mono text-[10.5px] tracking-[0.14em] uppercase tabular-nums transition-colors",
           selected
             ? "text-foreground"
             : "text-foreground-subtle group-hover:text-foreground"
@@ -126,7 +123,7 @@ function TriageTallyButton({
       </span>
       <span
         aria-hidden="true"
-        className="mt-1.5 block h-[3px] w-full bg-border"
+        className="bg-border mt-1.5 block h-[3px] w-full"
       >
         <span
           className="block h-full bg-[var(--tone)] transition-[width] duration-500 ease-out motion-reduce:transition-none"
@@ -164,7 +161,7 @@ function DomainChip({
       className={cn(
         CHIP_CLASS,
         selected
-          ? "border-[var(--dc)] bg-card text-foreground"
+          ? "bg-card text-foreground border-[var(--dc)]"
           : "border-border text-muted-foreground hover:text-foreground"
       )}
       onClick={handleClick}
@@ -255,7 +252,7 @@ export function QuestionsWorklist({
     () =>
       tokens.length === 0
         ? null
-        : new RegExp(`(${tokens.map(escapeToken).join("|")})`, "gi"),
+        : new RegExp(`(${tokens.map(escapeToken).join("|")})`, "giu"),
     [tokens]
   );
 
@@ -346,15 +343,15 @@ export function QuestionsWorklist({
 
   return (
     <>
-      <div className="sticky top-12 z-30 -mx-3 mt-8 border-border border-b bg-background/85 px-3 backdrop-blur-md">
+      <div className="border-border bg-background/85 sticky top-12 z-30 -mx-3 mt-8 border-b px-3 backdrop-blur-md">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 pb-2.5">
-          <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-lg border border-border px-3 py-1.5 focus-within:border-ring">
+          <div className="border-border focus-within:border-ring flex min-w-[220px] flex-1 items-center gap-2 rounded-lg border px-3 py-1.5">
             <span aria-hidden="true" className={META_CLASS}>
               Find
             </span>
             <input
               aria-label="Search open questions"
-              className="min-w-0 flex-1 bg-transparent font-body text-[15px] text-foreground outline-none placeholder:text-foreground-subtle"
+              className="font-body text-foreground placeholder:text-foreground-subtle min-w-0 flex-1 bg-transparent text-[15px] outline-none"
               onChange={handleQueryChange}
               onKeyDown={handleQueryKeyDown}
               placeholder="a word in the question, or a concept…"
@@ -364,7 +361,7 @@ export function QuestionsWorklist({
             />
             {query.length === 0 && (
               <kbd
-                className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-foreground-subtle sm:block"
+                className="border-border text-foreground-subtle hidden rounded border px-1.5 py-0.5 font-mono text-[10px] sm:block"
                 title="Press / to search"
               >
                 /
@@ -380,7 +377,7 @@ export function QuestionsWorklist({
           </span>
           <fieldset
             aria-label="Sort concepts"
-            className="flex overflow-hidden rounded-lg border border-border bg-card"
+            className="border-border bg-card flex overflow-hidden rounded-lg border"
           >
             {SORTS.map(([key, label]) => (
               <SortButton
@@ -462,27 +459,27 @@ export function QuestionsWorklist({
         </ul>
       ) : (
         <div className="mt-10">
-          <p className="m-0 max-w-[56ch] font-body text-[15px] text-muted-foreground leading-[1.6]">
+          <p className="font-body text-muted-foreground m-0 max-w-[56ch] text-[15px] leading-[1.6]">
             Nothing in the backlog matches{" "}
             {query ? (
-              <b className="font-medium text-foreground">“{query}”</b>
+              <b className="text-foreground font-medium">“{query}”</b>
             ) : null}
             {query && (bucket || domain) ? " under " : null}
             {bucket ? (
-              <b className="font-medium text-foreground">
+              <b className="text-foreground font-medium">
                 {TRIAGE_META[bucket].label}
               </b>
             ) : null}
             {bucket && domain ? " in " : null}
             {domain ? (
-              <b className="font-medium text-foreground">
+              <b className="text-foreground font-medium">
                 {DOMAIN_META[domain].label}
               </b>
             ) : null}
             . Widen it, or clear the filters and read the whole worklist.
           </p>
           <button
-            className="mt-5 inline-block font-mono text-[11px] text-brand uppercase tracking-[0.16em] transition-colors hover:text-foreground"
+            className="text-brand hover:text-foreground mt-5 inline-block font-mono text-[11px] tracking-[0.16em] uppercase transition-colors"
             onClick={clearAll}
             type="button"
           >

@@ -25,7 +25,7 @@ export const MobileNav = () => (
       <nav className="flex flex-col gap-1 px-4">
         {links.map((l) => (
           <a
-            className="rounded-md px-3 py-2 font-medium text-sm hover:bg-muted"
+            className="hover:bg-muted rounded-md px-3 py-2 text-sm font-medium"
             href="/"
             key={l}
           >

@@ -124,7 +124,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: ChildrenProps) {
   return (
     <html
-      className={`scroll-smooth bg-muted bg-texture antialiased ${fraunces.variable} ${frauncesItalic.variable} ${newsreader.variable} ${newsreaderItalic.variable} ${jetbrainsMono.variable}`}
+      className={`bg-muted bg-texture scroll-smooth antialiased ${fraunces.variable} ${frauncesItalic.variable} ${newsreader.variable} ${newsreaderItalic.variable} ${jetbrainsMono.variable}`}
       data-scroll-behavior="smooth"
       lang="en"
       suppressHydrationWarning
@@ -142,7 +142,7 @@ export default function RootLayout({ children }: ChildrenProps) {
         <TweaksProvider>
           <div className="fixed inset-0 flex justify-center sm:px-8">
             <div className="flex w-full max-w-7xl lg:px-8">
-              <div className="w-full bg-background ring-1 ring-border" />
+              <div className="bg-background ring-border w-full ring-1" />
             </div>
           </div>
           <ArticleNavProvider>

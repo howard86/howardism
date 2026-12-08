@@ -19,25 +19,25 @@
  */
 import { readdir } from "node:fs/promises";
 import { resolve } from "node:path";
-import {
-  ArticleMetaSchema,
-  type ArticlesMetaManifest,
-  ArticlesMetaManifestSchema,
-  LocalizedArticleMetaSchema,
-  type LocalizedArticlesMetaManifest,
-  LocalizedArticlesMetaManifestSchema,
+import type {
+  ArticlesMetaManifest,
+  LocalizedArticlesMetaManifest,
 } from "@howardism/article-contract/manifests/articles-meta";
 import {
-  type ParsedFrontmatter,
-  surfaceHashFrom,
-} from "@howardism/article-contract/surface";
+  ArticleMetaSchema,
+  ArticlesMetaManifestSchema,
+  LocalizedArticleMetaSchema,
+  LocalizedArticlesMetaManifestSchema,
+} from "@howardism/article-contract/manifests/articles-meta";
+import type { ParsedFrontmatter } from "@howardism/article-contract/surface";
+import { surfaceHashFrom } from "@howardism/article-contract/surface";
 import matter from "gray-matter";
 import YAML from "yaml";
 import type { z } from "zod";
 import { runWithConcurrency } from "./concurrency";
 import { contentPaths } from "./content/paths";
 
-const MDX_SUFFIX = /\.mdx$/;
+const MDX_SUFFIX = /\.mdx$/u;
 /** Enough to keep the disk busy without exhausting file descriptors. */
 const READ_CONCURRENCY = 16;
 /**

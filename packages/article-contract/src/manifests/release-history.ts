@@ -3,9 +3,9 @@ import { z } from "zod";
 /** File name under `data/` in a content release. */
 export const RELEASE_HISTORY_MANIFEST = "release-history.json";
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 /** Truncated sha256 hex: enough to tell bodies apart, small enough to ship. */
-const SHORT_HASH = /^[a-f0-9]{12}$/;
+const SHORT_HASH = /^[a-f0-9]{12}$/u;
 
 const isoDateSchema = z.string().regex(ISO_DATE);
 const shortHashSchema = z.string().regex(SHORT_HASH);

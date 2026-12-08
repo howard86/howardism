@@ -163,7 +163,7 @@ async function history(options: Options): Promise<void> {
   await writeHistory(path, result.history);
   process.stdout.write(`${JSON.stringify(summarize(result.release))}\n`);
 }
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const handlers: Record<string, (options: Options) => Promise<void>> = {
   export: async (options) => {
     await exportBaseline(

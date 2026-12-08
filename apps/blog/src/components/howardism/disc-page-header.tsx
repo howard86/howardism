@@ -41,7 +41,7 @@ export function DiscPageHeader({
         <div
           className={cn(
             hasAccent
-              ? "border-t-[3px] border-b border-b-border border-double pt-2.5 pb-10"
+              ? "border-b-border border-t-[3px] border-b border-double pt-2.5 pb-10"
               : "border-border border-b border-dashed pt-8 pb-6"
           )}
           style={hasAccent ? { borderTopColor: accent } : undefined}
@@ -49,18 +49,18 @@ export function DiscPageHeader({
           <div className="mb-7 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
             <span
               className={cn(
-                "inline-flex items-center font-mono text-[10.5px] uppercase tracking-[0.22em]",
+                "inline-flex items-center font-mono text-[10.5px] tracking-[0.22em] uppercase",
                 hasAccent ? null : "text-foreground-subtle"
               )}
               style={hasAccent ? { color: accent } : undefined}
             >
               {eyebrowStart}
             </span>
-            <span className="inline-flex flex-wrap items-center gap-2 font-mono text-[10.5px] text-foreground-subtle uppercase tracking-[0.22em]">
+            <span className="text-foreground-subtle inline-flex flex-wrap items-center gap-2 font-mono text-[10.5px] tracking-[0.22em] uppercase">
               {eyebrowEnd}
             </span>
           </div>
-          <h1 className="m-0 font-display font-normal text-[27px] text-foreground leading-[1.2] tracking-[-0.015em]">
+          <h1 className="font-display text-foreground m-0 text-[27px] leading-[1.2] font-normal tracking-[-0.015em]">
             {title}
             {titleAccent ? (
               <>
@@ -87,17 +87,17 @@ export function DiscPageHeader({
 
   return (
     <section className="hw-grain relative">
-      <div className="flex items-baseline justify-between border-foreground border-b-[3px] border-double pb-3">
-        <span className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.18em]">
+      <div className="border-foreground flex items-baseline justify-between border-b-[3px] border-double pb-3">
+        <span className="text-muted-foreground font-mono text-[11px] tracking-[0.18em] uppercase">
           {eyebrowStart}
         </span>
-        <span className="font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.14em]">
+        <span className="text-foreground-subtle font-mono text-[11px] tracking-[0.14em] uppercase">
           {eyebrowEnd}
         </span>
       </div>
 
       <div className="py-8">
-        <h1 className="m-0 font-display font-normal text-[clamp(40px,6vw,72px)] text-foreground leading-[1.05] tracking-[-0.03em]">
+        <h1 className="font-display text-foreground m-0 text-[clamp(40px,6vw,72px)] leading-[1.05] font-normal tracking-[-0.03em]">
           {title}{" "}
           {titleAccent ? (
             <em className="text-brand italic">{titleAccent}</em>

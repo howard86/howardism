@@ -22,24 +22,24 @@ export interface HarvestOptions {
   slugs?: string[];
 }
 
-const MDX_SUFFIX_RE = /\.mdx$/;
+const MDX_SUFFIX_RE = /\.mdx$/u;
 const READ_CONCURRENCY = 8;
-const CODE_FENCE_RE = /```[\s\S]*?```/g;
-const HERO_IMAGE_LINE_RE = /^export\s*\{[^}]*\bheroImage\b[^}]*\}[^\n]*$/gm;
+const CODE_FENCE_RE = /```[\s\S]*?```/gu;
+const HERO_IMAGE_LINE_RE = /^export\s*\{[^}]*\bheroImage\b[^}]*\}[^\n]*$/gmu;
 // Blank out leading list/blockquote markers so they never read as part of a
 // word. Headings are handled separately (see HEADING_FULL_LINE_RE) — their
 // entire line is dropped, not just the marker.
-const MARKDOWN_LINE_PREFIX_RE = /^([-*+]\s+|\d+\.\s+|>\s*)/gm;
-const HEADING_LINE_RE = /^#{1,6}\s+(.*)$/;
+const MARKDOWN_LINE_PREFIX_RE = /^(?:[-*+]\s+|\d+\.\s+|>\s*)/gmu;
+const HEADING_LINE_RE = /^#{1,6}\s+(?<text>.*)$/u;
 // Any markdown heading line, dropped in full. Title Case headings ("##
 // Recommended Error Categories", "## Models Improve") are the main generator
 // of fake multi-word phrases — real proper-noun phrases occur in body prose,
 // not heading text, so this loses no genuine signal.
-const HEADING_FULL_LINE_RE = /^#{1,6}\s+.*$/gm;
+const HEADING_FULL_LINE_RE = /^#{1,6}\s+.*$/gmu;
 // Headings that introduce a bullet list of hyperlinked article/citation
 // titles (external sources, or this article's own backlink/related graph) —
 // not the article's own prose.
-const LINK_LIST_HEADING_RE = /^(sources|connections|related|derived)$/i;
+const LINK_LIST_HEADING_RE = /^(?:sources|connections|related|derived)$/iu;
 
 /**
  * Blank out link-list sections (heading through the next heading, or end of
@@ -71,7 +71,7 @@ function blankLinkListSections(text: string): string {
 // A bare URL (e.g. inside a markdown link's `(...)` target) — its path can
 // contain arbitrary mixed-case IDs (a YouTube video ID, a hash) that read as
 // CamelCase but aren't words at all.
-const URL_RE = /https?:\/\/\S+/g;
+const URL_RE = /https?:\/\/\S+/gu;
 
 /**
  * Clean a raw MDX file's content down to prose: strip YAML frontmatter (via
@@ -119,7 +119,6 @@ function collectNonOverlapping(
 ): string[] {
   const out: string[] = [];
   re.lastIndex = 0;
-  // biome-ignore lint/suspicious/noUnnecessaryConditions: `RegExp.exec` returns null once the scan is exhausted — that null is the loop's exit condition
   for (let m = re.exec(text); m; m = re.exec(text)) {
     const start = m.index;
     const end = start + m[0].length;
@@ -149,7 +148,7 @@ const RFC2119_KEYWORDS = new Set([
 // 3-8 chars, all caps, digits/hyphens allowed (RLHF, GPT-5, INF). A 2-char
 // floor let through too many ambiguous fragments (Roman numerals "II"/"IV",
 // interjections "OK") relative to genuine acronyms — precision over recall.
-const ACRONYM_RE = /\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*\b/g;
+const ACRONYM_RE = /\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*\b/gu;
 const MIN_ACRONYM_LEN = 3;
 const MAX_ACRONYM_LEN = 8;
 const isValidAcronym = (m: string): boolean =>
@@ -159,7 +158,7 @@ const isValidAcronym = (m: string): boolean =>
 
 // CamelCase / mixed-case product tokens (DeepMind, TypeScript, OpenAI): two
 // or more capital-initiated segments glued together.
-const CAMEL_RE = /\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+\b/g;
+const CAMEL_RE = /\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+\b/gu;
 
 // 2+ consecutive Capitalized words (Constitutional AI, Noam Brown, and —
 // via the internal hyphen — Alignment Fine-Tuning). Each word must be 2+
@@ -167,7 +166,7 @@ const CAMEL_RE = /\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+\b/g;
 // follows it ("A Jacobian" -> just "Jacobian"). The separator is same-line
 // whitespace only ([ \t], not \s) so a heading/paragraph break (blank line)
 // never glues its last word onto the next line's first word.
-const PHRASE_RE = /\b[A-Z][A-Za-z0-9-]+(?:[ \t]+[A-Z][A-Za-z0-9-]+)+\b/g;
+const PHRASE_RE = /\b[A-Z][A-Za-z0-9-]+(?:[ \t]+[A-Z][A-Za-z0-9-]+)+\b/gu;
 
 const MONTH_NAMES = new Set([
   "january",
@@ -362,7 +361,7 @@ const LEADING_FUNCTION_WORDS = new Set([
   "should",
 ]);
 
-const PHRASE_WORD_RE = /[ \t]+/;
+const PHRASE_WORD_RE = /[ \t]+/u;
 
 /**
  * True unless `term` (a raw {@link PHRASE_RE} match) opens on a function
@@ -438,7 +437,7 @@ export function extractCandidates(docs: HarvestDoc[]): HarvestCandidate[] {
     .sort((a, b) => a.term.localeCompare(b.term));
 }
 
-const WORD_CHAR_RE = /[a-z0-9]/i;
+const WORD_CHAR_RE = /[a-z0-9]/iu;
 const isWordChar = (c: string | undefined): boolean =>
   !!c && WORD_CHAR_RE.test(c);
 
@@ -471,8 +470,8 @@ const isCoveredBySubstring = (
  * substring of an existing longer entry. Pure — takes `listTerms(db)`'s
  * output rather than a DB handle.
  */
-const WORD_TOKENS_RE = /[a-z0-9]+/g;
-const FIRST_WORD_RE = /[a-z0-9]+/;
+const WORD_TOKENS_RE = /[a-z0-9]+/gu;
+const FIRST_WORD_RE = /[a-z0-9]+/u;
 
 /**
  * Existing terms bucketed by the words they contain. `isCoveredBySubstring`

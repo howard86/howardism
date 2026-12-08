@@ -26,10 +26,10 @@ const concepts: OpenQuestionConcept[] = [
   },
 ];
 
-const FOUR_LINES = /4 lines/;
-const TWO_OF_FOUR = /2 of 4/;
-const NO_MATCH = /Nothing in the backlog matches/;
-const CLEAR = /Clear filters/;
+const FOUR_LINES = /4 lines/u;
+const TWO_OF_FOUR = /2 of 4/u;
+const NO_MATCH = /Nothing in the backlog matches/u;
+const CLEAR = /Clear filters/u;
 
 const searchBox = () => screen.getByLabelText("Search open questions");
 

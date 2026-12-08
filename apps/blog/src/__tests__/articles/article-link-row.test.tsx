@@ -8,7 +8,7 @@ afterEach(() => {
   cleanup();
 });
 
-const TITLE = /Alpha Article/i;
+const TITLE = /Alpha Article/iu;
 
 function renderRow(link: Partial<ArticleLink> = {}) {
   const base: ArticleLink = {

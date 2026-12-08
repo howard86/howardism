@@ -1,9 +1,6 @@
 import { describe, expect, it } from "bun:test";
-
-import {
-  advanceScrollDirection,
-  type ScrollDirectionState,
-} from "@/hooks/use-scroll-direction";
+import type { ScrollDirectionState } from "@/hooks/use-scroll-direction";
+import { advanceScrollDirection } from "@/hooks/use-scroll-direction";
 
 const initial: ScrollDirectionState = { direction: null, lastY: 0, anchorY: 0 };
 

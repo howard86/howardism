@@ -1,18 +1,20 @@
 /** biome-ignore-all lint/performance/noAwaitInLoops: Filesystem operations are deliberately serialized to bound memory and preserve snapshot/replacement order. */
 import { lstat, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import type {
+  ContentFile,
+  ContentRelease,
+} from "@howardism/article-contract/manifests/content-release";
 import {
   CONTENT_MANIFESTS,
-  type ContentFile,
   ContentLockSchema,
-  type ContentRelease,
   OPTIONAL_CONTENT_MANIFESTS,
 } from "@howardism/article-contract/manifests/content-release";
 import { EMPTY_RELEASE_HISTORY } from "@howardism/article-contract/manifests/release-history";
+import type { SampleRelease } from "@howardism/article-contract/manifests/sample-release";
 import {
   SAMPLE_LOCK_FILE,
   SampleLockSchema,
-  type SampleRelease,
 } from "@howardism/article-contract/manifests/sample-release";
 import { runWithConcurrency } from "../concurrency";
 import { BLOG_ROOT, contentPaths } from "./paths";
@@ -24,7 +26,7 @@ import type { ObjectStore, ReadObjectStore } from "./store";
 import { validateSnapshot } from "./validate";
 import { withDirectoryLock } from "./workspace";
 
-const INTEGRITY_FAILURE = /integrity|checksum|size limit/;
+const INTEGRITY_FAILURE = /integrity|checksum|size limit/u;
 
 export function selectProfile(env = process.env): "full" | "sample" {
   if (

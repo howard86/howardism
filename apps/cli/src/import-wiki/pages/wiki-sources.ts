@@ -1,26 +1,23 @@
-import {
-  type WikiSource,
-  type WikiSourcesManifest,
-  WikiSourcesManifestSchema,
+import type {
+  WikiSource,
+  WikiSourcesManifest,
 } from "@howardism/article-contract/manifests/wiki-sources";
+import { WikiSourcesManifestSchema } from "@howardism/article-contract/manifests/wiki-sources";
 
 import { runWithConcurrency } from "../../concurrency.ts";
-import {
-  extractRawSlugsFromSources,
-  loadRawDoc,
-  type ParsedWikiFile,
-} from "../parse.ts";
+import type { ParsedWikiFile } from "../parse.ts";
+import { extractRawSlugsFromSources, loadRawDoc } from "../parse.ts";
 
 export type {
   WikiSource,
   WikiSourcesManifest,
 } from "@howardism/article-contract/manifests/wiki-sources";
 
-const PUNCT_RE = /[._-]+/g;
-const WS_RE = /\s+/g;
-const TALK_URL_RE = /youtube\.com|youtu\.be/i;
-const PAPER_URL_RE = /arxiv\.org/i;
-const REPO_URL_RE = /github\.com/i;
+const PUNCT_RE = /[._-]+/gu;
+const WS_RE = /\s+/gu;
+const TALK_URL_RE = /youtube\.com|youtu\.be/iu;
+const PAPER_URL_RE = /arxiv\.org/iu;
+const REPO_URL_RE = /github\.com/iu;
 
 function deriveKind(url: string | undefined): string {
   if (!url) {

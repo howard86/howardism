@@ -28,12 +28,12 @@ export type InlineSegment =
  * literal by definition and is never re-parsed.
  */
 const INLINE_RE =
-  /\[([^\]\n]+)\]\(([^)\s]+)\)|\[\[([^\]\n]+)\]\]|\*\*([^\n]+?)\*\*|\*([^*\n]+)\*|`([^`\n]+)`/g;
+  /\[(?<linkText>[^\]\n]+)\]\((?<href>[^)\s]+)\)|\[\[(?<wikiTarget>[^\]\n]+)\]\]|\*\*(?<strong>[^\n]+?)\*\*|\*(?<em>[^*\n]+)\*|`(?<code>[^`\n]+)`/gu;
 
-const HUMANIZE_RE = /[._-]+/g;
-const WHITESPACE_RE = /\s+/g;
+const HUMANIZE_RE = /[._-]+/gu;
+const WHITESPACE_RE = /\s+/gu;
 /** Obsidian writes an alias as `target|label`, table-escaped as `target\|label`. */
-const WIKILINK_ALIAS_RE = /\\?\|/;
+const WIKILINK_ALIAS_RE = /\\?\|/u;
 
 /**
  * Emphasis nests, so parsing recurses. Each level strips its own delimiters and
@@ -51,7 +51,7 @@ const MAX_DEPTH = 4;
  */
 const SCANNERS: RegExp[] = Array.from(
   { length: MAX_DEPTH + 1 },
-  () => new RegExp(INLINE_RE.source, "g")
+  () => new RegExp(INLINE_RE.source, "gu")
 );
 
 /** Title-case a hyphenated slug. The one implementation; the CLI imports it. */

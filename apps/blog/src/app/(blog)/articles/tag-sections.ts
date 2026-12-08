@@ -1,10 +1,6 @@
 import "server-only";
-
-import {
-  type ArticleEntity,
-  type ArticleTag,
-  getArticlesByTag,
-} from "./service";
+import type { ArticleEntity, ArticleTag } from "./service";
+import { getArticlesByTag } from "./service";
 
 export interface TagSection {
   /** Short marketing-y sentence shown under the section heading / page intro. */

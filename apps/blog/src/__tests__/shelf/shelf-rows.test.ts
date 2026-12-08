@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
 import type { ReadingEntry } from "@/lib/reading-store";
-import { buildShelfRows, type ShelfManifestEntry } from "@/lib/shelf-rows";
+import type { ShelfManifestEntry } from "@/lib/shelf-rows";
+import { buildShelfRows } from "@/lib/shelf-rows";
 
 const manifestEntries: ShelfManifestEntry[] = [
   {

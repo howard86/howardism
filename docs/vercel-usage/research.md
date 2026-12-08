@@ -4,12 +4,12 @@ Project state read from the repo: `next` `^16.3.5` (installed 16.3.5, `apps/blog
 
 Measured live against production with `curl` (read-only, UA `research-probe`), for `/articles/asynchronous-rl-for-llms`:
 
-| Request | Result |
-|---|---|
-| full HTML | 308,501 bytes, `x-vercel-cache: HIT`, `x-nextjs-prerender: 1`, `x-nextjs-stale-time: 300`, `cache-control: public, max-age=0, must-revalidate` |
-| RSC prefetch (`RSC: 1`, `Next-Router-Prefetch: 1`) | 160,536 bytes |
-| `/rss/feed.xml` | 548,347 bytes, `x-vercel-cache: HIT`, age 88780s |
-| `/llms.txt` | 348,762 bytes, `x-vercel-cache: HIT` |
+| Request                                            | Result                                                                                                                                         |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| full HTML                                          | 308,501 bytes, `x-vercel-cache: HIT`, `x-nextjs-prerender: 1`, `x-nextjs-stale-time: 300`, `cache-control: public, max-age=0, must-revalidate` |
+| RSC prefetch (`RSC: 1`, `Next-Router-Prefetch: 1`) | 160,536 bytes                                                                                                                                  |
+| `/rss/feed.xml`                                    | 548,347 bytes, `x-vercel-cache: HIT`, age 88780s                                                                                               |
+| `/llms.txt`                                        | 348,762 bytes, `x-vercel-cache: HIT`                                                                                                           |
 
 ISR read units are 8 KB each (Q5), so one uncached prefetch is roughly 20 units uncompressed. The feed is roughly 68. Compression of stored ISR data is documented ("automatic compression of ISR writes"), so treat these as upper bounds.
 
@@ -18,6 +18,7 @@ ISR read units are 8 KB each (Q5), so one uncached prefetch is roughly 20 units 
 ## 1. Next 16 `<Link>` prefetch
 
 **Installed source** (`apps/blog/node_modules/next/dist/client/app-dir/link.js`):
+
 - L108-110: `prefetchEnabled = prefetch !== false`; `prefetchIntent = false -> 'none'`, `true -> 'full'`, anything else (`undefined`/`null`/`"auto"`) -> `'auto'`.
 - L403-415 `getFetchStrategyFromPrefetchIntent`: without `__NEXT_CACHE_COMPONENTS`, `'auto'` -> `FetchStrategy.PPR`, and `'full'` -> `FetchStrategy.Full`. That means `undefined`, `null` and `"auto"` behave the same.
 - `client/components/links.js` L134-153 `mountLinkInstance`: viewport observation is set up only when `prefetchEnabled`. L217-230 `onLinkVisibilityChanged`: viewport prefetch is skipped when `NODE_ENV !== 'production'` and otherwise reschedules at default priority.
@@ -25,17 +26,21 @@ ISR read units are 8 KB each (Q5), so one uncached prefetch is roughly 20 units 
 - L354/370 and `links.js` L236-246: `unstable_dynamicOnHover` upgrades the strategy to `Full` on intent, but only acts when `process.env.__NEXT_DYNAMIC_ON_HOVER` is set. `build/define-env.js:125` ties that to `experimental.dynamicOnHover`, and `server/config-shared.js:205` defaults it to `false`. It only upgrades the hover fetch for dynamic routes. It does not suppress viewport prefetch, so it is not the option we need.
 
 **Docs (Next 16.4.0, last updated 2026-10-05/09):**
+
 - https://nextjs.org/docs/app/api-reference/components/link#prefetch: `"auto"` or `null` (default): "For static routes, the full route will be prefetched (including all its data)". `true`: full route for static and dynamic. `false`: "Prefetching will never happen both on entering the viewport and on hover". "Prefetching is only enabled in production".
 - https://nextjs.org/docs/app/guides/prefetching: static page, no `loading.js`: "Prefetched payload: Entire page", client cache TTL 5 min (`staleTimes.static`). Scheduler order: viewport links first, then hover/touch intent.
 - The same guide gives the supported pattern for hover-only prefetch, which "limits prefetching to routes the user is more likely to visit":
+
   ```tsx
   const [active, setActive] = useState(false)
   <Link href={href} prefetch={active ? null : false} onMouseEnter={() => setActive(true)}>
   ```
+
   The `active` state flips `prefetchEnabled` on, so the link mounts its observer and, since it is hovered and visible, prefetches then.
 - `partialPrefetching` (an App Shell per route, shared across links) "requires Cache Components" (https://nextjs.org/docs/app/guides/prefetching#partial-prefetching). This repo does not use Cache Components, so it is not an option.
 
 **Answers:**
+
 - Viewport prefetch of a statically prerendered route fetches the full RSC payload. This is confirmed by the 160 KB response above and the docs. Whether the fetch incurs an ISR read depends on a CDN miss in that region (Q5/Q6).
 - Hover-only is the supported pattern: `prefetch={active ? null : false}` plus `onMouseEnter`. There is no built-in prop for "hover only, no viewport".
 - Not verified: the prefetch/ISR-read relationship is inferred from Vercel docs. Vercel prefetch requests were not traced individually.
@@ -51,6 +56,7 @@ ISR read units are 8 KB each (Q5), so one uncached prefetch is roughly 20 units 
 **CLI (Vercel CLI 59.19.0, `vercel firewall --help`, run from `apps/blog`):** subcommands `overview`, `status`, `diff`, `publish`, `discard`, `ip-blocks`, `rules`, `bot-management`, `system-bypass`, `attack-mode`, `system-mitigations`, `alerts`, `persistent-actions`, `traffic`. `rules` has `list | inspect | add | edit | enable | disable | remove | reorder`. Writes only stage a draft; `vercel firewall publish` makes them live (`vercel firewall diff` previews).
 
 Custom rule, from `vercel firewall rules add --help` (the help examples use the same `user_agent` / `sub` shape):
+
 ```
 vercel firewall rules add "Block Meta AI crawler" \
   --condition '{"type":"user_agent","op":"sub","value":"meta-externalagent"}' \
@@ -93,6 +99,7 @@ vercel firewall publish
 **Exit codes** (https://vercel.com/docs/project-configuration/project-settings#ignored-build-step): runs in the Root Directory; exit `1` -> build continues; exit `0` -> build aborted, deployment `CANCELED`. Canceled builds still count against deployment quotas and concurrent build slots.
 
 **Tools:**
+
 - `turbo-ignore` is deprecated per https://turborepo.dev/docs/reference/turbo-ignore ("will no longer receive updates"; recommends `turbo query affected`). That page does not document workspace detection or exit codes. How it picks `@howardism/blog` from the cwd is **unverified**.
 - Vercel's current Turborepo guidance (https://vercel.com/docs/monorepos/turborepo#custom-ignored-build-step): `turbo query affected --base=$VERCEL_GIT_PREVIOUS_SHA --packages <your-project-name> --exit-code`. Local `turbo query affected --help` (turbo ^2.10.13) confirms `--exit-code` "Exit with code 1 when affected packages or tasks are found, 0 when none are found, or 2 on errors", which maps directly onto Vercel's 1 = build, 0 = skip. Exit 2 is not 0, so an error builds, which is the safe direction. `--packages` is documented for filtering by name.
 - Vercel also has built-in "Skipping unaffected projects" (https://vercel.com/docs/monorepos#skipping-unaffected-projects): GitHub only, Bun workspaces supported, unique package names, explicit inter-package dependencies. A project is changed if its source, its internal dependencies, or lockfile-only changes affecting it changed. It does not use a concurrent build slot. The docs describe it as automatic; whether it is currently enabled for this project is **unverified** (Settings -> Build and Deployment -> Root Directory -> "Skip deployment").
@@ -107,19 +114,19 @@ vercel firewall publish
 
 The Pro plan is credit-based: **$20/month platform fee with $20 of monthly usage credit** applied to all managed infrastructure resources "from the first unit"; the credit expires monthly and usage beyond it is on demand (https://vercel.com/docs/plans/pro-plan#monthly-credit). Alerts at 75% of credit; spend management defaults to $200 per cycle for new customers. **Flat Rate CDN**: Pro includes the lowest tier "at no extra cost, with a capacity of 1 million CDN requests and 1 TB of data transfer each month". Per-resource "Included (Pro)" columns in https://vercel.com/docs/pricing say "Flat Rate CDN" (FDT, CDN requests) or "Usage-based" (Fast Origin Transfer). The on-demand rates below are the ranges across regions, from https://vercel.com/docs/pricing/regional-pricing:
 
-| Resource | Pro on-demand (per region range) | Notes |
-|---|---|---|
-| ISR reads | $0.40-$0.64 per 1M read units | 1 unit = 8 KB read from the ISR cache; no per-resource Pro allowance in docs |
-| ISR writes | $4.00-$6.40 per 1M write units | 8 KB; no write if revalidated content is unchanged |
-| CDN requests (formerly Edge requests) | $2.00-$3.20 per 1M | Flat Rate CDN covers 1M/month on Pro |
-| Fast Data Transfer | $0.15-$0.35 per GB | Flat Rate CDN covers 1 TB/month on Pro |
-| Fast Origin Transfer | $0.06-$0.43 per GB | usage-based on Pro |
-| Image transformations | $0.05-$0.0812 per 1K | Hobby gets 5K included; no Pro-specific allowance in docs |
-| Image cache reads / writes | $0.40-$0.64 / $4.00-$6.40 per 1M | Hobby: 300K / 100K included |
-| Function invocations | $0.60 per 1M (doc example) | |
-| Active CPU | $0.128-$0.221 per hour | |
-| Provisioned memory | $0.0106-$0.0183 per GB-hr | |
-| CDN request CPU duration | $0.30-$0.48 per hour, 1 hour included on Pro | |
+| Resource                              | Pro on-demand (per region range)             | Notes                                                                        |
+| ------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------- |
+| ISR reads                             | $0.40-$0.64 per 1M read units                | 1 unit = 8 KB read from the ISR cache; no per-resource Pro allowance in docs |
+| ISR writes                            | $4.00-$6.40 per 1M write units               | 8 KB; no write if revalidated content is unchanged                           |
+| CDN requests (formerly Edge requests) | $2.00-$3.20 per 1M                           | Flat Rate CDN covers 1M/month on Pro                                         |
+| Fast Data Transfer                    | $0.15-$0.35 per GB                           | Flat Rate CDN covers 1 TB/month on Pro                                       |
+| Fast Origin Transfer                  | $0.06-$0.43 per GB                           | usage-based on Pro                                                           |
+| Image transformations                 | $0.05-$0.0812 per 1K                         | Hobby gets 5K included; no Pro-specific allowance in docs                    |
+| Image cache reads / writes            | $0.40-$0.64 / $4.00-$6.40 per 1M             | Hobby: 300K / 100K included                                                  |
+| Function invocations                  | $0.60 per 1M (doc example)                   |                                                                              |
+| Active CPU                            | $0.128-$0.221 per hour                       |                                                                              |
+| Provisioned memory                    | $0.0106-$0.0183 per GB-hr                    |                                                                              |
+| CDN request CPU duration              | $0.30-$0.48 per hour, 1 hour included on Pro |                                                                              |
 
 - ISR cost model (https://vercel.com/docs/incremental-static-regeneration/limits-and-pricing): "CDN cache reads and writes are free, but reads and writes from durable storage incur costs." The CDN cache is "ephemeral with no guaranteed retention ... typically for minutes to hours" and is per region. ISR reads happen on a CDN miss. Each new deployment gets its own ISR cache (https://vercel.com/docs/incremental-static-regeneration, "each new deployment uses its own ISR cache and does not reuse the cache from a previous deployment").
 - Order of magnitude: 3.38M read units x $0.40-$0.64 per 1M = about $1.35-$2.16, well inside the $20 credit. The 402 on Hobby was a plan limit, not a Pro cost problem. Heavy page weight (308 KB HTML, 160 KB RSC, 350-550 KB feeds) multiplies units per request, so shrinking payloads or cutting low-value requests (prefetch, Meta crawler) is the real lever.

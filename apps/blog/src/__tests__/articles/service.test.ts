@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { parseArticleGraph } from "@howardism/article-contract/manifests/graph";
+import type { ArticleTag } from "@/app/(blog)/articles/service";
 import {
-  type ArticleTag,
   getArticleConnections,
   getArticlesByTag,
   getSlicedArticles,

@@ -6,6 +6,11 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { ShelfTabs } from "@/app/(blog)/shelf/shelf-tabs";
+import { SaveButton } from "@/components/save-button";
+import { isSaved, resetReadingStoreCache } from "@/lib/reading-store";
+import { resetShelfManifestCache } from "@/lib/shelf-manifest";
+import type { ShelfManifestEntry } from "@/lib/shelf-rows";
 
 mock.module("next/navigation", () => ({
   useRouter: () => ({
@@ -16,12 +21,6 @@ mock.module("next/navigation", () => ({
   }),
 }));
 
-import { ShelfTabs } from "@/app/(blog)/shelf/shelf-tabs";
-import { SaveButton } from "@/components/save-button";
-import { isSaved, resetReadingStoreCache } from "@/lib/reading-store";
-import { resetShelfManifestCache } from "@/lib/shelf-manifest";
-import type { ShelfManifestEntry } from "@/lib/shelf-rows";
-
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -29,12 +28,12 @@ afterEach(() => {
   resetReadingStoreCache();
 });
 
-const SAVE = /save for later/i;
-const SAVED = /saved for later/i;
-const ALPHA_TITLE = /Alpha Article/i;
-const EMPTY_SAVED = /nothing saved yet/i;
-const SAVED_TAB = /^saved/i;
-const SIXTY_PCT = /60%/;
+const SAVE = /save for later/iu;
+const SAVED = /saved for later/iu;
+const ALPHA_TITLE = /Alpha Article/iu;
+const EMPTY_SAVED = /nothing saved yet/iu;
+const SAVED_TAB = /^saved/iu;
+const SIXTY_PCT = /60%/u;
 
 const manifest: ShelfManifestEntry[] = [
   {

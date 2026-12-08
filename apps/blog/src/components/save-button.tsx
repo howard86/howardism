@@ -54,9 +54,9 @@ export function SaveButton({
       aria-label={saved ? "Saved for later — remove" : "Save for later"}
       aria-pressed={saved}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full text-foreground-subtle transition-colors hover:text-brand aria-pressed:text-brand",
+        "text-foreground-subtle hover:text-brand aria-pressed:text-brand inline-flex shrink-0 items-center gap-1.5 rounded-full transition-colors",
         showLabel
-          ? "border border-border px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.16em] aria-pressed:border-brand/40"
+          ? "border-border aria-pressed:border-brand/40 border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.16em] uppercase"
           : "size-7 justify-center",
         className
       )}

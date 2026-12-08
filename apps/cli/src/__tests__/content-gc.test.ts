@@ -3,9 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { runWithConcurrency } from "../concurrency";
+import type { PublicationLedger } from "../content/gc";
 import {
   applyGarbageCollection,
-  type PublicationLedger,
   planGarbageCollection,
   protectedDigests,
 } from "../content/gc";

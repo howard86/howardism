@@ -5,9 +5,8 @@ import type { ArticleGraph } from "@howardism/article-contract/manifests/graph";
 import type { OpenQuestionsManifest } from "@howardism/article-contract/manifests/open-questions";
 import type { WikiSourcesManifest } from "@howardism/article-contract/manifests/wiki-sources";
 import { surfaceHash } from "@howardism/article-contract/surface";
-
+import type { ArticleRecord } from "../content-check.ts";
 import {
-  type ArticleRecord,
   checkArticlesMeta,
   checkEmptyDomains,
   checkFallbackCeiling,

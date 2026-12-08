@@ -1,15 +1,10 @@
 "use client";
 
 import { Slot } from "radix-ui";
-import { type ComponentProps, createContext, useContext, useId } from "react";
-import {
-  Controller,
-  type ControllerProps,
-  type FieldPath,
-  type FieldValues,
-  FormProvider,
-  useFormContext,
-} from "react-hook-form";
+import type { ComponentProps } from "react";
+import { createContext, useContext, useId } from "react";
+import type { ControllerProps, FieldPath, FieldValues } from "react-hook-form";
+import { Controller, FormProvider, useFormContext } from "react-hook-form";
 import { Label } from "@/components/label";
 import { cn } from "@/lib/utils";
 
@@ -78,7 +73,11 @@ function FormItem({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function FormLabel({ className, ...props }: ComponentProps<typeof Label>) {
+function FormLabel({
+  children,
+  className,
+  ...props
+}: ComponentProps<typeof Label>) {
   const { error, formItemId } = useFormField();
 
   return (
@@ -86,7 +85,9 @@ function FormLabel({ className, ...props }: ComponentProps<typeof Label>) {
       className={cn(error && "text-destructive", className)}
       htmlFor={formItemId}
       {...props}
-    />
+    >
+      {children}
+    </Label>
   );
 }
 

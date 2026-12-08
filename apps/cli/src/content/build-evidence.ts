@@ -9,8 +9,8 @@ import {
 } from "@howardism/article-contract/manifests/content-release";
 import { file } from "bun";
 
-const LOG_LINES = /\r?\n/;
-const DIGEST = /^[a-f0-9]{64}$/;
+const LOG_LINES = /\r?\n/u;
+const DIGEST = /^[a-f0-9]{64}$/u;
 
 interface PreparationRecord {
   contentPreparation: {

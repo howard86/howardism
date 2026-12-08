@@ -1,10 +1,7 @@
 import { DOMAIN_META } from "@/app/(blog)/articles/domain-meta";
 import { kindMetaFor } from "@/app/(blog)/articles/kind-meta";
-import {
-  type ArticleEntity,
-  getArticles,
-  type Normalise,
-} from "@/app/(blog)/articles/service";
+import type { ArticleEntity, Normalise } from "@/app/(blog)/articles/service";
+import { getArticles } from "@/app/(blog)/articles/service";
 import type { ShelfManifestEntry } from "@/lib/shelf-rows";
 
 export const dynamic = "force-static";

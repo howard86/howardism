@@ -32,8 +32,8 @@ import { useScrollDirection } from "@/hooks/use-scroll-direction";
 import { Avatar } from "./avatar";
 import { NAV_SECTION_KEYS, NavSection } from "./constants";
 
-const LOCALE_PREFIX = /^\/zh-TW(?=\/|$)/;
-const ZH_PREFIX = /^\/zh-TW/;
+const LOCALE_PREFIX = /^\/zh-TW(?=\/|$)/u;
+const ZH_PREFIX = /^\/zh-TW/u;
 
 export function isRouteActive(pathname: string | null, href: string): boolean {
   const normalizedPath = pathname?.replace(LOCALE_PREFIX, "") || "/";
@@ -69,7 +69,7 @@ function NavLink({
   return (
     <InternalLink
       aria-current={isActive ? "page" : undefined}
-      className="rounded-full px-4 py-2 font-body font-medium text-[0.9rem] text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand"
+      className="font-body text-muted-foreground hover:text-foreground aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand rounded-full px-4 py-2 text-[0.9rem] font-medium transition-colors"
       href={href}
     >
       {label}
@@ -89,7 +89,7 @@ function DesktopNav({ isCondensed }: { isCondensed: boolean }) {
       aria-label="Primary"
       className={cn(
         "hidden gap-0.5 rounded-full md:flex",
-        isCondensed ? "p-0" : "border border-border bg-card p-1.5 shadow-paper"
+        isCondensed ? "p-0" : "border-border bg-card shadow-paper border p-1.5"
       )}
     >
       {NAV_SECTION_KEYS.map((key) => (
@@ -100,7 +100,7 @@ function DesktopNav({ isCondensed }: { isCondensed: boolean }) {
           label={key}
         />
       ))}
-      <span aria-hidden="true" className="mx-1 my-2 h-5 w-px bg-border" />
+      <span aria-hidden="true" className="bg-border mx-1 my-2 h-5 w-px" />
       <fieldset
         aria-label="Language"
         className="m-0 flex min-w-0 items-center gap-1 border-0 p-0 px-2 font-mono text-xs"
@@ -108,7 +108,7 @@ function DesktopNav({ isCondensed }: { isCondensed: boolean }) {
         {isChinese ? (
           <InternalLink
             aria-label="Read in English"
-            className="rounded-full px-2 py-1 text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground rounded-full px-2 py-1"
             href={switchHref}
             hrefLang="en"
             lang="en"
@@ -118,7 +118,7 @@ function DesktopNav({ isCondensed }: { isCondensed: boolean }) {
         ) : (
           <span
             aria-current="true"
-            className="rounded-full bg-brand/10 px-2 py-1 text-brand"
+            className="bg-brand/10 text-brand rounded-full px-2 py-1"
           >
             EN
           </span>
@@ -126,14 +126,14 @@ function DesktopNav({ isCondensed }: { isCondensed: boolean }) {
         {isChinese ? (
           <span
             aria-current="true"
-            className="rounded-full bg-brand/10 px-2 py-1 text-brand"
+            className="bg-brand/10 text-brand rounded-full px-2 py-1"
           >
             中文
           </span>
         ) : (
           <InternalLink
             aria-label="Read in Chinese"
-            className="rounded-full px-2 py-1 text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground rounded-full px-2 py-1"
             href={switchHref}
             hrefLang="zh-TW"
             lang="zh-TW"
@@ -159,7 +159,7 @@ function MobileNav() {
       <Sheet>
         <SheetTrigger
           aria-label="Menu"
-          className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 items-center justify-center rounded-full transition-colors"
         >
           <HugeiconsIcon className="size-[18px]" icon={Menu01Icon} />
         </SheetTrigger>
@@ -172,17 +172,17 @@ function MobileNav() {
             <div className="flex items-center gap-3">
               <Avatar label="Home" size={36} />
               <div className="flex flex-col gap-px">
-                <SheetTitle className="font-display font-medium text-[15px] text-foreground leading-none tracking-[-0.015em]">
+                <SheetTitle className="font-display text-foreground text-[15px] leading-none font-medium tracking-[-0.015em]">
                   Howardism
                 </SheetTitle>
               </div>
             </div>
-            <SheetClose className="rounded-full border border-border px-3 py-1.5 font-body text-sm">
+            <SheetClose className="border-border font-body rounded-full border px-3 py-1.5 text-sm">
               Close
             </SheetClose>
           </SheetHeader>
           <nav aria-label="Mobile primary" className="mt-6">
-            <ul className="m-0 flex list-none flex-col gap-0 border-border border-t p-0">
+            <ul className="border-border m-0 flex list-none flex-col gap-0 border-t p-0">
               {NAV_SECTION_KEYS.map((label) => {
                 const href = NavSection[label];
                 return (
@@ -192,7 +192,7 @@ function MobileNav() {
                         aria-current={
                           isRouteActive(pathname, href) ? "page" : undefined
                         }
-                        className="flex min-h-12 items-center justify-between rounded-lg px-2 font-body text-[15px] text-foreground transition-colors aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand"
+                        className="font-body text-foreground aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand flex min-h-12 items-center justify-between rounded-lg px-2 text-[15px] transition-colors"
                         href={href}
                       >
                         <span>{label}</span>
@@ -203,11 +203,11 @@ function MobileNav() {
               })}
             </ul>
           </nav>
-          <div className="mt-5 border-border border-t pt-4">
-            <div className="mb-2 font-mono text-[10px] text-foreground-subtle uppercase tracking-[0.14em]">
+          <div className="border-border mt-5 border-t pt-4">
+            <div className="text-foreground-subtle mb-2 font-mono text-[10px] tracking-[0.14em] uppercase">
               Language
             </div>
-            <div className="inline-flex rounded-full border border-border p-1">
+            <div className="border-border inline-flex rounded-full border p-1">
               {isChinese ? (
                 <SheetClose asChild>
                   <InternalLink
@@ -222,7 +222,7 @@ function MobileNav() {
               ) : (
                 <span
                   aria-current="true"
-                  className="rounded-full bg-brand/10 px-3 py-1.5 text-brand text-sm"
+                  className="bg-brand/10 text-brand rounded-full px-3 py-1.5 text-sm"
                   lang="en"
                 >
                   English
@@ -231,7 +231,7 @@ function MobileNav() {
               {isChinese ? (
                 <span
                   aria-current="true"
-                  className="rounded-full bg-brand/10 px-3 py-1.5 text-brand text-sm"
+                  className="bg-brand/10 text-brand rounded-full px-3 py-1.5 text-sm"
                   lang="zh-TW"
                 >
                   繁體中文
@@ -268,11 +268,11 @@ function FocusPlate({
   const progressPercent = progress;
 
   return (
-    <div className="fixed top-4 left-1/2 z-40 -translate-x-1/2 rounded-full border border-border bg-card shadow-lg">
+    <div className="border-border bg-card fixed top-4 left-1/2 z-40 -translate-x-1/2 rounded-full border shadow-lg">
       <div className="flex items-center gap-3 px-5 py-2.5">
         <div
           aria-hidden="true"
-          className="flex items-center gap-2 font-mono text-[11px] text-foreground-subtle tracking-[0.02em]"
+          className="text-foreground-subtle flex items-center gap-2 font-mono text-[11px] tracking-[0.02em]"
         >
           <span className="max-w-[200px] truncate sm:max-w-[300px]">
             Reading
@@ -290,7 +290,7 @@ function FocusPlate({
         </div>
         <button
           aria-label="Exit focus mode"
-          className="flex items-center justify-center rounded-full px-2.5 py-1 font-medium font-mono text-[10px] text-foreground-subtle transition-colors duration-[120ms] hover:bg-accent hover:text-foreground motion-reduce:transition-none"
+          className="text-foreground-subtle hover:bg-accent hover:text-foreground flex items-center justify-center rounded-full px-2.5 py-1 font-mono text-[10px] font-medium transition-colors duration-[120ms] motion-reduce:transition-none"
           onClick={onExit}
           title="Exit focus mode"
           type="button"
@@ -317,7 +317,7 @@ function RunningHead({
     return (
       <div
         aria-hidden="true"
-        className="flex rail:hidden h-7 items-center justify-center gap-2 border-border border-t px-4 font-mono text-[11px] text-foreground-subtle"
+        className="rail:hidden border-border text-foreground-subtle flex h-7 items-center justify-center gap-2 border-t px-4 font-mono text-[11px]"
       >
         {timeLeft ? <span className="tabular-nums">{timeLeft}</span> : null}
       </div>
@@ -326,7 +326,7 @@ function RunningHead({
   return (
     <button
       aria-label={activeSection ? `Contents: ${activeSection}` : "Contents"}
-      className="flex rail:hidden h-7 w-full items-center justify-center gap-2 border-border border-t px-4 font-mono text-[11px] text-foreground-subtle"
+      className="rail:hidden border-border text-foreground-subtle flex h-7 w-full items-center justify-center gap-2 border-t px-4 font-mono text-[11px]"
       onClick={onOpenContents}
       type="button"
     >
@@ -384,15 +384,15 @@ export function SiteBar() {
         // Slide the 48px bar off: below the rail breakpoint the running head
         // stays; above it, a 3px sliver keeps the progress edge in view.
         isHiddenOnScroll &&
-          "rail:top-[-45px] duration-[120ms] max-rail:top-[-48px]",
+          "rail:top-[-45px] max-rail:top-[-48px] duration-[120ms]",
         // Opaque rather than translucent + backdrop-blur: the blur re-rasterised
         // the sticky bar on every scrolled frame.
-        isScrolled && "border-border border-b bg-background"
+        isScrolled && "border-border bg-background border-b"
       )}
     >
-      <div className="relative mx-auto w-full max-w-wide px-gutter">
+      <div className="max-w-wide px-gutter relative mx-auto w-full">
         <a
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-full focus:bg-card focus:px-4 focus:py-2 focus:text-foreground focus:shadow-paper"
+          className="focus:bg-card focus:text-foreground focus:shadow-paper sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-full focus:px-4 focus:py-2"
           href="#main-content"
         >
           Skip to content
@@ -413,7 +413,7 @@ export function SiteBar() {
                 isArticle && "hidden sm:flex"
               )}
             >
-              <span className="font-display font-medium text-[15px] text-foreground leading-none tracking-[-0.015em]">
+              <span className="font-display text-foreground text-[15px] leading-none font-medium tracking-[-0.015em]">
                 Howardism
               </span>
             </div>

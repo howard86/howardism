@@ -34,8 +34,8 @@ const ARTICLE: ArticleEntity = {
   sourceHash: "hash",
 };
 
-const TITLE = /Alpha Article/i;
-const SAVE = /save for later/i;
+const TITLE = /Alpha Article/iu;
+const SAVE = /save for later/iu;
 
 function renderRow(props: Partial<Parameters<typeof IndexRow>[0]> = {}) {
   return render(

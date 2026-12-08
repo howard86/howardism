@@ -1,28 +1,31 @@
 import { access, mkdir, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import {
-  type EntityType,
-  type SourceRef,
-  WIKI_TAGS,
-  type WikiDomain,
-  type WikiTag,
+import type {
+  EntityType,
+  SourceRef,
+  WikiDomain,
+  WikiTag,
 } from "@howardism/article-contract";
+import { WIKI_TAGS } from "@howardism/article-contract";
 import { titleFromSlug } from "@howardism/article-contract/markup";
 import { runWithConcurrency } from "../concurrency.ts";
 import { contentPaths } from "../content/paths";
 import { writeSearchIndex } from "../search-index.ts";
 import { ensureHeroVariants, pngToWebp, writeHeroVariants } from "../webp.ts";
 import { generateHeroImage as generateAgyHeroImage } from "./agy/index.ts";
-import { assertCatalogFresh, type CatalogRow, loadCatalog } from "./catalog.ts";
+import type { CatalogRow } from "./catalog.ts";
+import { assertCatalogFresh, loadCatalog } from "./catalog.ts";
 import { generateHeroImage as generateCodexHeroImage } from "./codex.ts";
 import { buildDomainMembership, isMocSlug, resolveDomain } from "./domains.ts";
-import { type ArticleMeta, emitArticle } from "./emit.ts";
+import type { ArticleMeta } from "./emit.ts";
+import { emitArticle } from "./emit.ts";
 import {
   buildEntityTypeMembership,
   isEntityNote,
   resolveEntityType,
 } from "./entity-types.ts";
 import { buildManifests, writeManifests } from "./pages/manifests.ts";
+import type { ParsedWikiFile, RawDoc } from "./parse.ts";
 import {
   buildSlugTitleMap,
   collectRawCandidateSlugs,
@@ -30,9 +33,7 @@ import {
   extractRawSlugsFromSources,
   loadRawDoc,
   normaliseTags,
-  type ParsedWikiFile,
   parseAndValidateVault,
-  type RawDoc,
   resolveDate,
   stripWikilinksToText,
 } from "./parse.ts";
@@ -117,7 +118,7 @@ const STAGING_DIR = join(
 );
 const IMAGE_CONCURRENCY = 6;
 const PARSE_CONCURRENCY = 16;
-const WEBP_SUFFIX = /\.webp$/;
+const WEBP_SUFFIX = /\.webp$/u;
 
 async function main(): Promise<void> {
   const opts = parseOptions();
@@ -549,8 +550,8 @@ async function resolveRawSources(args: {
   return { sources, rawIndex };
 }
 
-const MISSING_SLUG_PUNCT_RE = /[._-]+/g;
-const MISSING_SLUG_WS_RE = /\s+/g;
+const MISSING_SLUG_PUNCT_RE = /[._-]+/gu;
+const MISSING_SLUG_WS_RE = /\s+/gu;
 
 function humanizeMissingSlug(slug: string): string {
   return slug

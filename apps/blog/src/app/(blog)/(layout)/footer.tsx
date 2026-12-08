@@ -14,12 +14,12 @@ const assetGroups = [
 export function Footer() {
   return (
     <footer className="mt-auto pt-8 pb-8">
-      <div className="mx-auto w-full max-w-wide px-gutter">
-        <div className="grid gap-6 border-border border-t border-dashed pt-6 md:grid-cols-3">
+      <div className="max-w-wide px-gutter mx-auto w-full">
+        <div className="border-border grid gap-6 border-t border-dashed pt-6 md:grid-cols-3">
           {assetGroups.map(({ id, heading, links }) => (
             <section aria-labelledby={`footer-${id}`} key={id}>
               <h2
-                className="mb-3 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.14em]"
+                className="text-muted-foreground mb-3 font-mono text-[11px] tracking-[0.14em] uppercase"
                 id={`footer-${id}`}
               >
                 {heading}
@@ -30,7 +30,7 @@ export function Footer() {
                   return (
                     <li key={href}>
                       <Anchor
-                        className="font-body text-[13px] text-foreground-subtle no-underline transition-colors hover:text-brand"
+                        className="font-body text-foreground-subtle hover:text-brand text-[13px] no-underline transition-colors"
                         href={href}
                       >
                         {label}
@@ -43,7 +43,7 @@ export function Footer() {
           ))}
           <section aria-labelledby="footer-elsewhere">
             <h2
-              className="mb-3 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.14em]"
+              className="text-muted-foreground mb-3 font-mono text-[11px] tracking-[0.14em] uppercase"
               id="footer-elsewhere"
             >
               Elsewhere
@@ -52,7 +52,7 @@ export function Footer() {
               {SOCIAL_LINKS.map((link) => (
                 <li key={link.href}>
                   <ExternalLink
-                    className="inline-flex items-center gap-1.5 font-body text-[13px] text-foreground-subtle no-underline transition-colors hover:text-brand"
+                    className="font-body text-foreground-subtle hover:text-brand inline-flex items-center gap-1.5 text-[13px] no-underline transition-colors"
                     href={link.href}
                   >
                     <HugeiconsIcon className="size-4" icon={link.icon} />
@@ -64,7 +64,7 @@ export function Footer() {
           </section>
         </div>
 
-        <div className="mt-6 flex flex-col gap-2 border-border border-t pt-4 font-mono text-foreground-subtle text-xs tracking-[0.02em] sm:flex-row sm:items-center sm:justify-between">
+        <div className="border-border text-foreground-subtle mt-6 flex flex-col gap-2 border-t pt-4 font-mono text-xs tracking-[0.02em] sm:flex-row sm:items-center sm:justify-between">
           <span>
             &copy; {new Date().getFullYear()} Howardism &middot; Taiwan /
             anywhere

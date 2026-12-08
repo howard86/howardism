@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-
+import type { ShelfRead } from "@/lib/shelf-view";
 import {
   BUCKET_LABELS,
   bucketOf,
@@ -7,7 +7,6 @@ import {
   DONE_PCT,
   isInProgress,
   SHELF_SORT_COMPARATORS,
-  type ShelfRead,
 } from "@/lib/shelf-view";
 
 const HOUR = 3_600_000;

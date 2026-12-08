@@ -30,7 +30,7 @@ export const BASE_TECH_TERMS: readonly string[] = [
   "evals",
 ];
 
-const MDX_SUFFIX_RE = /\.mdx$/;
+const MDX_SUFFIX_RE = /\.mdx$/u;
 
 interface ArticleFrontmatter {
   tag?: string;

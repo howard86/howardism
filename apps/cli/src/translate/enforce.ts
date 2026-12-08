@@ -8,7 +8,8 @@ import {
 // `[text](url)` pairs, capturing both — reuses the same one-level-of-nested-
 // parens allowance as validate.ts's link extractors (real corpus URLs
 // contain literal `(1)`).
-const MARKDOWN_LINK_RE = /\[([^\]]*)\]\(((?:[^()\s]|\([^()]*\))+)\)/g;
+const MARKDOWN_LINK_RE =
+  /\[(?<text>[^\]]*)\]\((?<target>(?:[^()\s]|\([^()]*\))+)\)/gu;
 
 export interface EnforceResult {
   applied: number;

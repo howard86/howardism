@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@howardism/ui/lib/utils";
-import { type ReactNode, useCallback, useState } from "react";
+import type { ReactNode } from "react";
+import { useCallback, useState } from "react";
 
 import { InternalLink } from "@/components/internal-link";
 
@@ -47,7 +48,7 @@ function PanelTab({
   return (
     <button
       aria-pressed={selected}
-      className="rounded-full border border-border px-3 py-1.5 font-body text-[13px] text-foreground-subtle transition-colors aria-pressed:border-brand/40 aria-pressed:bg-brand/10 aria-pressed:text-brand"
+      className="border-border font-body text-foreground-subtle aria-pressed:border-brand/40 aria-pressed:bg-brand/10 aria-pressed:text-brand rounded-full border px-3 py-1.5 text-[13px] transition-colors"
       onClick={handleClick}
       type="button"
     >
@@ -60,14 +61,14 @@ export function CompareView({ panels }: { panels: ComparePanel[] }) {
   const [active, setActive] = useState(0);
 
   return (
-    <div className="mx-auto max-w-wide px-gutter py-6">
+    <div className="max-w-wide px-gutter mx-auto py-6">
       <div className="mb-4 flex items-center justify-between gap-4">
-        <h1 className="font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.2em]">
+        <h1 className="text-foreground-subtle font-mono text-[11px] tracking-[0.2em] uppercase">
           Comparing {panels.length}{" "}
           {panels.length === 1 ? "article" : "articles"}
         </h1>
         <InternalLink
-          className="font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.16em] no-underline transition-colors hover:text-brand"
+          className="text-foreground-subtle hover:text-brand font-mono text-[11px] tracking-[0.16em] uppercase no-underline transition-colors"
           href="/articles"
         >
           All articles →
@@ -106,9 +107,9 @@ export function CompareView({ panels }: { panels: ComparePanel[] }) {
             )}
             key={panel.slug}
           >
-            <header className="mb-5 border-border border-b border-dashed pb-3">
+            <header className="border-border mb-5 border-b border-dashed pb-3">
               <InternalLink
-                className="font-display text-[18px] text-foreground leading-[1.25] no-underline transition-colors hover:text-brand"
+                className="font-display text-foreground hover:text-brand text-[18px] leading-[1.25] no-underline transition-colors"
                 href={panel.href}
               >
                 {panel.title}

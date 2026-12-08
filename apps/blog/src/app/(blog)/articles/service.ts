@@ -1,34 +1,23 @@
 import "server-only";
-
+import type { WikiDomain, WikiTag } from "@howardism/article-contract";
+import { WIKI_DOMAINS, WIKI_TAGS } from "@howardism/article-contract";
+import type { ArticleMeta } from "@howardism/article-contract/manifests/articles-meta";
 import {
-  WIKI_DOMAINS,
-  WIKI_TAGS,
-  type WikiDomain,
-  type WikiTag,
-} from "@howardism/article-contract";
-import {
-  type ArticleMeta,
   parseArticlesMeta,
   parseLocalizedArticlesMeta,
 } from "@howardism/article-contract/manifests/articles-meta";
-import {
-  type BacklinkEdge,
-  parseArticleGraph,
-} from "@howardism/article-contract/manifests/graph";
-import {
-  type OpenQuestionConcept,
-  parseOpenQuestions,
-} from "@howardism/article-contract/manifests/open-questions";
-import {
-  type NoteHistory,
-  parseReleaseHistory,
-  type ReleaseEntry,
+import type { BacklinkEdge } from "@howardism/article-contract/manifests/graph";
+import { parseArticleGraph } from "@howardism/article-contract/manifests/graph";
+import type { OpenQuestionConcept } from "@howardism/article-contract/manifests/open-questions";
+import { parseOpenQuestions } from "@howardism/article-contract/manifests/open-questions";
+import type {
+  NoteHistory,
+  ReleaseEntry,
 } from "@howardism/article-contract/manifests/release-history";
+import { parseReleaseHistory } from "@howardism/article-contract/manifests/release-history";
 import { parseTranslations } from "@howardism/article-contract/manifests/translations";
-import {
-  parseWikiSources,
-  type WikiSource,
-} from "@howardism/article-contract/manifests/wiki-sources";
+import type { WikiSource } from "@howardism/article-contract/manifests/wiki-sources";
+import { parseWikiSources } from "@howardism/article-contract/manifests/wiki-sources";
 import type { SourceRefSchema } from "@howardism/article-contract/schema";
 import { cache } from "react";
 import type { z } from "zod";
@@ -40,13 +29,8 @@ import releaseHistoryData from "@/data/release-history.json";
 import translationsData from "@/data/translations.json";
 import wikiSourcesData from "@/data/wiki-sources.json";
 import { taggedHref } from "@/utils/tagged-href";
-
-import {
-  groupBySource,
-  type IssueGroups,
-  lastRevision,
-  weeklyBars,
-} from "./release-view";
+import type { IssueGroups } from "./release-view";
+import { groupBySource, lastRevision, weeklyBars } from "./release-view";
 
 export type ArticleTag = WikiTag;
 export type ArticleDomain = WikiDomain;

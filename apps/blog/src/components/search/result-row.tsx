@@ -2,8 +2,8 @@ import { resolveDomain } from "@/app/(blog)/articles/domain-meta";
 import { KIND_META } from "@/app/(blog)/articles/kind-meta";
 import type { TagSectionSlug } from "@/app/(blog)/articles/tag-sections";
 import { DomainLabel } from "@/components/howardism/domain-label";
-
-import { buildSnippet, matchesQuery, type SearchEntry } from "./search-data";
+import type { SearchEntry } from "./search-data";
+import { buildSnippet, matchesQuery } from "./search-data";
 
 const KNOWN_KINDS = new Set<string>(Object.keys(KIND_META));
 
@@ -52,7 +52,7 @@ export function ResultRow({
         {kind ? (
           <span
             aria-hidden="true"
-            className="inline-flex size-[18px] shrink-0 items-center justify-center rounded font-medium font-mono text-[10px]"
+            className="inline-flex size-[18px] shrink-0 items-center justify-center rounded font-mono text-[10px] font-medium"
             style={{
               color: kind.color,
               background: "color-mix(in oklab, currentColor 14%, transparent)",
@@ -61,16 +61,16 @@ export function ResultRow({
             {kind.prefix}
           </span>
         ) : null}
-        <span className="truncate font-display font-medium text-[15px] text-foreground">
+        <span className="font-display text-foreground truncate text-[15px] font-medium">
           {entry.title}
         </span>
       </div>
 
-      <p className="line-clamp-2 text-[13px] text-muted-foreground leading-snug">
+      <p className="text-muted-foreground line-clamp-2 text-[13px] leading-snug">
         {snippet ? (
           <>
             {snippet.before}
-            <mark className="rounded-[3px] bg-brand/15 px-0.5 font-medium text-foreground">
+            <mark className="bg-brand/15 text-foreground rounded-[3px] px-0.5 font-medium">
               {snippet.match}
             </mark>
             {snippet.after}
@@ -82,7 +82,7 @@ export function ResultRow({
 
       <div className="mt-0.5 flex min-w-0 items-center gap-2 overflow-hidden">
         {domain ? (
-          <span className="inline-flex shrink-0 items-center font-mono text-[10px] text-foreground-subtle uppercase tracking-[0.12em]">
+          <span className="text-foreground-subtle inline-flex shrink-0 items-center font-mono text-[10px] tracking-[0.12em] uppercase">
             <DomainLabel domain={domain} />
           </span>
         ) : null}

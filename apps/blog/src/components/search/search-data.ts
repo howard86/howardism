@@ -38,7 +38,7 @@ export interface Snippet {
 }
 
 const SNIPPET_RADIUS = 90;
-const TOKEN_SPLIT_RE = /\s+/;
+const TOKEN_SPLIT_RE = /\s+/u;
 const MIN_TOKEN_LENGTH = 2;
 
 /**

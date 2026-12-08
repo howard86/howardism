@@ -1,11 +1,12 @@
-import {
-  type ArticleGraph,
-  ArticleGraphSchema,
-  type BacklinkEdge,
+import type {
+  ArticleGraph,
+  BacklinkEdge,
 } from "@howardism/article-contract/manifests/graph";
+import { ArticleGraphSchema } from "@howardism/article-contract/manifests/graph";
 
 import type { ParsedWikiFile } from "../parse.ts";
-import { extractLinkOccurrences, type LinkOccurrence } from "../wikilink.ts";
+import type { LinkOccurrence } from "../wikilink.ts";
+import { extractLinkOccurrences } from "../wikilink.ts";
 
 const RELATED_LIMIT = 5;
 /** Shared stand-in for a slug with no edges; never written to. */

@@ -1,14 +1,13 @@
 import { describe, expect, it } from "bun:test";
-
+import type { ModelPrice } from "../translate/pricing.ts";
 import {
   computeCostUsd,
   DEFAULT_PRICES,
-  type ModelPrice,
   parsePricingEnv,
   resolvePrices,
 } from "../translate/pricing.ts";
 
-const TRANSLATE_PRICING_RE = /TRANSLATE_PRICING/;
+const TRANSLATE_PRICING_RE = /TRANSLATE_PRICING/u;
 
 describe("DEFAULT_PRICES", () => {
   it("is deliberately empty — prices must be supplied via TRANSLATE_PRICING", () => {

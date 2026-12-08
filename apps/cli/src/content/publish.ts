@@ -1,6 +1,6 @@
+import type { ContentRelease } from "@howardism/article-contract/manifests/content-release";
 import {
   ContentLockSchema,
-  type ContentRelease,
   ContentReleaseSchema,
   digestSchema,
 } from "@howardism/article-contract/manifests/content-release";

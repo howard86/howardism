@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { cleanup, render } from "@testing-library/react";
 
 const NO_PREF_BLOCK_RE =
-  /@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{([^}]+)\}/;
+  /@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{(?<body>[^}]+)\}/u;
 const NO_PREF_BLOCK_GLOBAL_RE =
-  /@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{[^}]+\}/g;
+  /@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{[^}]+\}/gu;
 
 afterEach(() => {
   cleanup();

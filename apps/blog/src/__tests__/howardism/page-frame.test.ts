@@ -20,11 +20,11 @@ import { join } from "node:path";
 const BLOG_APP_DIR = join(import.meta.dir, "../../app/(blog)");
 
 /** The former page-container widths — now the read/index/wide tokens. */
-const RAW_PAGE_WIDTH = /max-w-\[(?:720|1120|1280|1320)px\]/;
+const RAW_PAGE_WIDTH = /max-w-\[(?:720|1120|1280|1320)px\]/u;
 /** A raw horizontal page gutter (bare or responsive-prefixed). */
-const RAW_GUTTER = /\bpx-[48]\b/;
+const RAW_GUTTER = /\bpx-[48]\b/u;
 /** The gutter token's literal value inlined instead of `px-gutter`. */
-const INLINED_GUTTER = /px-\[clamp\(20px,\s*5vw,\s*72px\)\]/;
+const INLINED_GUTTER = /px-\[clamp\(20px,\s*5vw,\s*72px\)\]/u;
 
 function blogFiles(predicate: (path: string) => boolean): string[] {
   return readdirSync(BLOG_APP_DIR, { recursive: true })

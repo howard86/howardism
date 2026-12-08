@@ -12,9 +12,10 @@ export const HERO_VARIANT_WIDTHS = [800, 1200] as const;
 
 export type HeroVariantWidth = (typeof HERO_VARIANT_WIDTHS)[number];
 
-const WEBP_SUFFIX = /\.webp$/;
+const WEBP_SUFFIX = /\.webp$/u;
 const VARIANT_SUFFIX = new RegExp(
-  `-(?:${HERO_VARIANT_WIDTHS.join("|")})\\.webp$`
+  `-(?:${HERO_VARIANT_WIDTHS.join("|")})\\.webp$`,
+  "u"
 );
 
 /**

@@ -77,7 +77,7 @@ export function IndexRow({
     >
       <span
         className={cn(
-          "font-display font-light leading-[0.9] tracking-[-0.03em]",
+          "font-display leading-[0.9] font-light tracking-[-0.03em]",
           compact ? "text-[22px]" : "text-[28px]"
         )}
         style={{ color: accent }}
@@ -89,7 +89,7 @@ export function IndexRow({
       <div className="min-w-0">
         <InternalLink
           className={cn(
-            "font-display font-medium text-foreground tracking-[-0.012em] no-underline transition-colors hover:text-brand",
+            "font-display text-foreground hover:text-brand font-medium tracking-[-0.012em] no-underline transition-colors",
             compact ? "text-[16px] leading-[1.25]" : "text-[19px] leading-[1.2]"
           )}
           href={`/articles/${slug}`}
@@ -102,7 +102,7 @@ export function IndexRow({
           {meta.title}
         </InternalLink>
         {isNew ? (
-          <span className="ml-2 rounded-[2px] bg-brand-soft px-1.5 py-px align-middle font-medium font-mono text-[9.5px] text-brand uppercase tracking-[0.14em]">
+          <span className="bg-brand-soft text-brand ml-2 rounded-[2px] px-1.5 py-px align-middle font-mono text-[9.5px] font-medium tracking-[0.14em] uppercase">
             New
           </span>
         ) : null}

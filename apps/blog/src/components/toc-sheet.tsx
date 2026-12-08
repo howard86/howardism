@@ -78,7 +78,7 @@ export function TocSheet({
       {controlledOpen === undefined ? (
         <SheetTrigger
           aria-label="On this page"
-          className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 items-center justify-center rounded-full transition-colors"
         >
           <HugeiconsIcon className="size-4" icon={LeftToRightListBulletIcon} />
         </SheetTrigger>

@@ -9,49 +9,32 @@ import {
 } from "@howardism/ui/components/tabs";
 import { cn } from "@howardism/ui/lib/utils";
 import { useRouter } from "next/navigation";
-import {
-  type CSSProperties,
-  type Dispatch,
-  type ReactNode,
-  type SetStateAction,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { InternalLink } from "@/components/internal-link";
 
 import { SaveButton } from "@/components/save-button";
 import { buildCompareHref, MAX_COMPARE } from "@/lib/compare-ids";
-import {
-  getHistory,
-  getSaved,
-  type ReadingEntry,
-  removeFromHistory,
-  type SavedEntry,
-} from "@/lib/reading-store";
+import type { ReadingEntry, SavedEntry } from "@/lib/reading-store";
+import { getHistory, getSaved, removeFromHistory } from "@/lib/reading-store";
 import { useShelfManifest } from "@/lib/shelf-manifest";
-import {
-  buildShelfRows,
-  type ShelfManifestEntry,
-  type ShelfRow,
-} from "@/lib/shelf-rows";
+import type { ShelfManifestEntry, ShelfRow } from "@/lib/shelf-rows";
+import { buildShelfRows } from "@/lib/shelf-rows";
+import type { ShelfRead, ShelfSort } from "@/lib/shelf-view";
 import {
   BUCKET_LABELS,
   bucketOf,
   SHELF_SORT_COMPARATORS,
-  type ShelfRead,
-  type ShelfSort,
 } from "@/lib/shelf-view";
 
 import { formatRelativeTime } from "@/utils/time";
 
 import { DOMAIN_META } from "../articles/domain-meta";
 import { READING_DATA_CLEARED_EVENT } from "./clear-reading-data";
+import type { ListSelection } from "./shelf-article-row";
 import {
   ArchivedBadge,
-  type ListSelection,
   ShelfArticleRow,
   toRowSelection,
 } from "./shelf-article-row";
@@ -211,7 +194,7 @@ function RemoveButton({
   return (
     <button
       aria-label={label}
-      className="flex size-7 shrink-0 items-center justify-center rounded-full text-foreground-subtle transition-colors hover:bg-accent hover:text-foreground"
+      className="text-foreground-subtle hover:bg-accent hover:text-foreground flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
       onClick={onClick}
       type="button"
     >
@@ -243,9 +226,9 @@ function TombstoneRow({
 }) {
   const handleDismiss = useCallback(() => onRemove(slug), [onRemove, slug]);
   return (
-    <li className="flex items-center gap-2 border-border border-t border-dashed py-4">
+    <li className="border-border flex items-center gap-2 border-t border-dashed py-4">
       <div className="min-w-0 flex-1">
-        <span className="block truncate font-display text-[16px] text-foreground-subtle italic leading-[1.3]">
+        <span className="font-display text-foreground-subtle block truncate text-[16px] leading-[1.3] italic">
           {slug}
         </span>
         <span className={`mt-1 block ${META_CLASS}`}>no longer available</span>
@@ -258,20 +241,20 @@ function TombstoneRow({
 function GroupHeader({ count, label }: { count: number; label: string }) {
   return (
     <li className="flex items-baseline gap-3.5 pt-6 pb-2 first:pt-1">
-      <span className="font-mono text-[11px] text-foreground uppercase tracking-[0.2em]">
+      <span className="text-foreground font-mono text-[11px] tracking-[0.2em] uppercase">
         {label}
       </span>
-      <span className="font-mono text-[10.5px] text-foreground-subtle">
+      <span className="text-foreground-subtle font-mono text-[10.5px]">
         {count}
       </span>
-      <span aria-hidden="true" className="h-px flex-1 bg-border" />
+      <span aria-hidden="true" className="bg-border h-px flex-1" />
     </li>
   );
 }
 
 function EmptyState({ children }: { children: ReactNode }) {
   return (
-    <p className="mt-6 max-w-[56ch] font-body text-[15px] text-muted-foreground leading-[1.6]">
+    <p className="font-body text-muted-foreground mt-6 max-w-[56ch] text-[15px] leading-[1.6]">
       {children}
     </p>
   );
@@ -287,9 +270,9 @@ function CompareBar({
   onClear: () => void;
 }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-border border-t bg-card/95 px-gutter py-3 shadow-paper-lg backdrop-blur-sm">
-      <div className="mx-auto flex max-w-wide items-center justify-between gap-4">
-        <span className="font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.16em]">
+    <div className="border-border bg-card/95 px-gutter shadow-paper-lg fixed inset-x-0 bottom-0 z-40 border-t py-3 backdrop-blur-sm">
+      <div className="max-w-wide mx-auto flex items-center justify-between gap-4">
+        <span className="text-foreground-subtle font-mono text-[11px] tracking-[0.16em] uppercase">
           {count} selected
           {count < MIN_COMPARE && (
             <span className="ml-2 opacity-70">
@@ -299,14 +282,14 @@ function CompareBar({
         </span>
         <div className="flex items-center gap-2">
           <button
-            className="rounded-full px-3 py-1.5 font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.16em] transition-colors hover:text-foreground"
+            className="text-foreground-subtle hover:text-foreground rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase transition-colors"
             onClick={onClear}
             type="button"
           >
             Clear
           </button>
           <button
-            className="rounded-full bg-brand px-4 py-1.5 font-mono text-[11px] text-white uppercase tracking-[0.16em] transition-opacity hover:opacity-90 disabled:opacity-40"
+            className="bg-brand rounded-full px-4 py-1.5 font-mono text-[11px] tracking-[0.16em] text-white uppercase transition-opacity hover:opacity-90 disabled:opacity-40"
             disabled={count < MIN_COMPARE}
             onClick={onCompare}
             type="button"
@@ -459,7 +442,7 @@ function DomainChip({
       className={cn(
         CHIP_CLASS,
         selected
-          ? "border-[var(--dc)] bg-card text-foreground"
+          ? "bg-card text-foreground border-[var(--dc)]"
           : "border-border text-muted-foreground hover:text-foreground"
       )}
       onClick={handleClick}
@@ -621,7 +604,7 @@ export function ShelfTabs() {
   // shell collapses to an invitation.
   if (data.history.length === 0 && data.saved.length === 0) {
     return (
-      <div className="mt-9 border-border border-t">
+      <div className="border-border mt-9 border-t">
         <EmptyState>
           Your shelf fills itself as you read — get past the opening of any
           article and it lands here. Start anywhere in the index, and come back
@@ -648,7 +631,7 @@ export function ShelfTabs() {
   const filteredEmpty = domain ? (
     <EmptyState>
       Nothing on your shelf under{" "}
-      <b className="font-medium text-foreground">{DOMAIN_META[domain].label}</b>{" "}
+      <b className="text-foreground font-medium">{DOMAIN_META[domain].label}</b>{" "}
       yet. Clear the filter, or read an article in that domain.
     </EmptyState>
   ) : null;
@@ -656,7 +639,7 @@ export function ShelfTabs() {
   return (
     <>
       <Tabs onValueChange={handleTabChange} value={tab}>
-        <div className="sticky top-12 z-30 -mx-3 mt-9 border-border border-b bg-background/85 px-3 backdrop-blur-md">
+        <div className="border-border bg-background/85 sticky top-12 z-30 -mx-3 mt-9 border-b px-3 backdrop-blur-md">
           <div className="flex flex-wrap items-center gap-3 pt-3 pb-2 md:gap-4">
             <TabsList variant="line">
               <TabsTrigger className={TAB_TRIGGER_CLASS} value="history">
@@ -675,7 +658,7 @@ export function ShelfTabs() {
             <span className="flex-1" />
             <button
               className={cn(
-                "rounded-lg border px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] transition-colors",
+                "rounded-lg border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase transition-colors",
                 compareMode
                   ? "border-brand bg-brand text-white"
                   : "border-border text-muted-foreground hover:border-brand hover:text-brand"
@@ -687,7 +670,7 @@ export function ShelfTabs() {
             </button>
             <fieldset
               aria-label="Sort"
-              className="flex overflow-hidden rounded-lg border border-border bg-card"
+              className="border-border bg-card flex overflow-hidden rounded-lg border"
             >
               {SORTS.map(([key, label]) => (
                 <SortButton

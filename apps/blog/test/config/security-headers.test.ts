@@ -6,7 +6,7 @@ import {
   serializeCsp,
 } from "../../src/config/security-headers";
 
-const BARE_FORM_ERROR = /does not support bare/;
+const BARE_FORM_ERROR = /does not support bare/u;
 
 describe("getSecurityHeaders", () => {
   it("includes the six legacy hardening headers", () => {

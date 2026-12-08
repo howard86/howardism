@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { GET as getJson } from "@/app/rss/feed.json/route";
 import { GET as getXml } from "@/app/rss/feed.xml/route";
 
-const IMAGE_PNG = /<image>\s*<title>[\s\S]*?<url>[^<]*\.png<\/url>/;
+const IMAGE_PNG = /<image>\s*<title>[\s\S]*?<url>[^<]*\.png<\/url>/u;
 
 describe("feeds", () => {
   it("serves JSON Feed 1.1 with authors and summary", async () => {

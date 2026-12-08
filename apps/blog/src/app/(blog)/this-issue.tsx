@@ -13,7 +13,7 @@ const VISIBLE_SOURCES = 6;
 /** Revised notes listed per source before "+k more". */
 const REVISED_LIMIT = 10;
 
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/u;
 
 const META_CLASS =
   "font-mono text-[9.5px] text-foreground-subtle uppercase tracking-[0.16em]";
@@ -56,7 +56,7 @@ function NoteLink({
     <>
       {meta.domain ? <DomainDot domain={meta.domain} size={6} /> : null}
       <a
-        className="text-foreground no-underline transition-colors hover:text-brand"
+        className="text-foreground hover:text-brand no-underline transition-colors"
         href={`/articles/${slug}`}
       >
         {meta.title}
@@ -75,11 +75,11 @@ function RevisedList({
   const shown = slugs.slice(0, REVISED_LIMIT);
   const rest = slugs.length - shown.length;
   return (
-    <p className="m-0 mt-1.5 font-body text-[14px] text-muted-foreground leading-[1.7]">
+    <p className="font-body text-muted-foreground m-0 mt-1.5 text-[14px] leading-[1.7]">
       {shown.map((slug, i) => (
         <span key={slug}>
           {i > 0 ? (
-            <span aria-hidden="true" className="mx-1.5 text-foreground-subtle">
+            <span aria-hidden="true" className="text-foreground-subtle mx-1.5">
               /
             </span>
           ) : null}
@@ -88,7 +88,7 @@ function RevisedList({
       ))}
       {rest > 0 ? (
         <>
-          <span aria-hidden="true" className="mx-1.5 text-foreground-subtle">
+          <span aria-hidden="true" className="text-foreground-subtle mx-1.5">
             /
           </span>
           <span className={META_CLASS}>+{rest} more</span>
@@ -110,17 +110,17 @@ function SourceBlock({
   const when = formatWhen(info?.published);
   const refs = info?.citedBy.length ?? 0;
   return (
-    <article className="grid grid-cols-1 gap-x-8 gap-y-3 border-border border-t py-4 first:border-t-0 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <article className="border-border grid grid-cols-1 gap-x-8 gap-y-3 border-t py-4 first:border-t-0 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div>
         <div className={META_CLASS}>
           {info?.kind ?? "Source"}
           {when ? ` · ${when}` : ""}
           {refs > 0 ? ` · ${refs} refs` : ""}
         </div>
-        <div className="mt-1 font-display font-medium text-[17px] text-foreground leading-[1.25]">
+        <div className="font-display text-foreground mt-1 text-[17px] leading-[1.25] font-medium">
           {info?.url ? (
             <a
-              className="no-underline transition-colors hover:text-brand"
+              className="hover:text-brand no-underline transition-colors"
               href={info.url}
               rel="noopener noreferrer"
               target="_blank"
@@ -132,7 +132,7 @@ function SourceBlock({
           )}
         </div>
         {info?.author ? (
-          <div className="mt-0.5 font-body text-[12.5px] text-foreground-subtle italic">
+          <div className="font-body text-foreground-subtle mt-0.5 text-[12.5px] italic">
             {formatAuthors(info.author)}
           </div>
         ) : null}
@@ -141,7 +141,7 @@ function SourceBlock({
         {group.new.length > 0 ? (
           <>
             <div className={META_CLASS}>Filed · {group.new.length}</div>
-            <ul className="m-0 mt-1.5 list-none p-0 font-display font-medium text-[15px] leading-[1.5]">
+            <ul className="font-display m-0 mt-1.5 list-none p-0 text-[15px] leading-[1.5] font-medium">
               {group.new.map((slug) => (
                 <li key={slug}>
                   <NoteLink entities={entities} slug={slug} />
@@ -184,16 +184,16 @@ export function ThisIssue({ release, entities, sources }: ThisIssueProps) {
   );
 
   return (
-    <section className="border-border border-b px-gutter py-10">
+    <section className="border-border px-gutter border-b py-10">
       <div className="grid grid-cols-1 gap-x-11 gap-y-8 lg:grid-cols-[180px_1fr]">
         <div>
-          <div className="font-medium font-mono text-[10.5px] text-brand uppercase tracking-[0.22em]">
+          <div className="text-brand font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase">
             Plate · {String(entry.no).padStart(2, "0")}
           </div>
-          <h2 className="mt-2 font-display font-normal text-[clamp(30px,4vw,40px)] text-foreground leading-[1.04] tracking-[-0.022em]">
+          <h2 className="font-display text-foreground mt-2 text-[clamp(30px,4vw,40px)] leading-[1.04] font-normal tracking-[-0.022em]">
             This <em className="text-brand italic">issue.</em>
           </h2>
-          <p className="mt-1.5 max-w-[240px] font-body text-[15px] text-muted-foreground leading-[1.5]">
+          <p className="font-body text-muted-foreground mt-1.5 max-w-[240px] text-[15px] leading-[1.5]">
             What each source changed. One source usually files a note and
             rewrites the ones it touches.
           </p>
@@ -213,14 +213,14 @@ export function ThisIssue({ release, entities, sources }: ThisIssueProps) {
           {head.map(block)}
           {tail.length > 0 ? (
             <details className="group">
-              <summary className="mt-2 inline-block cursor-pointer list-none border-brand border-b pb-0.5 font-mono text-[11px] text-brand uppercase tracking-[0.18em] group-open:mb-2 [&::-webkit-details-marker]:hidden">
+              <summary className="border-brand text-brand mt-2 inline-block cursor-pointer list-none border-b pb-0.5 font-mono text-[11px] tracking-[0.18em] uppercase group-open:mb-2 [&::-webkit-details-marker]:hidden">
                 All {groups.length} sources this issue →
               </summary>
               {tail.map(block)}
             </details>
           ) : null}
           {upkeep.length > 0 ? (
-            <p className="m-0 mt-4 border-border border-t border-dashed pt-4 font-body text-[14px] text-muted-foreground">
+            <p className="border-border font-body text-muted-foreground m-0 mt-4 border-t border-dashed pt-4 text-[14px]">
               <span className={META_CLASS}>Upkeep</span> ·{" "}
               {pluralize(upkeep.length, "note")} revised for links, merges and
               corrections.

@@ -29,7 +29,7 @@ import { buildIndex } from "../search-index";
 import { createTestContent } from "./content-test-fixture";
 
 let fixtures: string;
-const DIGEST_PATTERN = /^[a-f0-9]{64}$/;
+const DIGEST_PATTERN = /^[a-f0-9]{64}$/u;
 beforeAll(async () => {
   fixtures = await mkdtemp(resolve(tmpdir(), "content-shared-test-"));
   await createTestContent(fixtures);

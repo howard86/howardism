@@ -33,7 +33,7 @@ export function SubjectChipList({
         />
       ))}
       {overflow > 0 && (
-        <span className="mb-1 inline-block font-mono text-[10.5px] text-foreground-subtle leading-none">
+        <span className="text-foreground-subtle mb-1 inline-block font-mono text-[10.5px] leading-none">
           +{overflow}
         </span>
       )}

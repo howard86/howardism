@@ -11,10 +11,8 @@ import { prepareContent } from "../content/prepare";
 import { publishContent } from "../content/publish";
 import { fixtureR2Store, PUBLIC_FIXTURE_BUCKET, r2Store } from "../content/r2";
 import { sha256 } from "../content/release";
-import {
-  type PublicFetcher,
-  publicFixtureStore,
-} from "../content/sample-public";
+import type { PublicFetcher } from "../content/sample-public";
+import { publicFixtureStore } from "../content/sample-public";
 import { packSample, publishSample } from "../content/sample-publish";
 import {
   loadSampleRelease,

@@ -172,9 +172,9 @@ export function ResumeReading({ headings, slug }: ResumeReadingProps) {
   }
 
   return (
-    <div className="fixed right-[max(1.25rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-1 rounded-full border border-[var(--article-accent,var(--brand))] bg-card px-1 py-1 shadow-paper-lg">
+    <div className="bg-card shadow-paper-lg fixed right-[max(1.25rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-1 rounded-full border border-[var(--article-accent,var(--brand))] px-1 py-1">
       <button
-        className="rounded-full px-3 py-1.5 font-mono text-[11px] text-[var(--article-accent,var(--brand))] uppercase tracking-[0.16em] transition-colors hover:text-foreground"
+        className="hover:text-foreground rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] text-[var(--article-accent,var(--brand))] uppercase transition-colors"
         onClick={handleResume}
         type="button"
       >
@@ -183,7 +183,7 @@ export function ResumeReading({ headings, slug }: ResumeReadingProps) {
       </button>
       <button
         aria-label="Dismiss resume"
-        className="flex size-6 items-center justify-center rounded-full text-foreground-subtle transition-colors hover:text-foreground"
+        className="text-foreground-subtle hover:text-foreground flex size-6 items-center justify-center rounded-full transition-colors"
         onClick={dismiss}
         type="button"
       >

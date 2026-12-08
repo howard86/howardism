@@ -1,20 +1,17 @@
 /** biome-ignore-all lint/performance/noAwaitInLoops: Reads are deliberately sequential so memory stays bounded and replay order is deterministic. */
+import type { ReleaseHistoryManifest } from "@howardism/article-contract/manifests/release-history";
+import { EMPTY_RELEASE_HISTORY } from "@howardism/article-contract/manifests/release-history";
+import type { ArticleDigest, Snapshot } from "./history";
 import {
-  EMPTY_RELEASE_HISTORY,
-  type ReleaseHistoryManifest,
-} from "@howardism/article-contract/manifests/release-history";
-import {
-  type ArticleDigest,
   digestArticle,
   recordRelease,
   resolvedFromOpenQuestions,
-  type Snapshot,
   summarize,
 } from "./history";
 
 const ARTICLES_DIR = "apps/blog/src/content/articles";
 const QUESTIONS_PATH = "apps/blog/src/data/open-questions.json";
-const MDX_SUFFIX = /\.mdx$/;
+const MDX_SUFFIX = /\.mdx$/u;
 
 async function git(
   repo: string,

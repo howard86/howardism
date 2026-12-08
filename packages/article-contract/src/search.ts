@@ -1,4 +1,5 @@
-import Fuse, { type IFuseOptions } from "fuse.js";
+import type { IFuseOptions } from "fuse.js";
+import Fuse from "fuse.js";
 
 import type { SearchIndexEntry } from "./manifests/search-index";
 

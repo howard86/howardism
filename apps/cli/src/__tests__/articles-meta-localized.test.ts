@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 
 import { parseLocalizedArticlesMeta } from "@howardism/article-contract/manifests/articles-meta";
 
-const MDX_SUFFIX = /\.mdx$/;
+const MDX_SUFFIX = /\.mdx$/u;
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const REPO_ROOT = resolve(HERE, "../../../../");

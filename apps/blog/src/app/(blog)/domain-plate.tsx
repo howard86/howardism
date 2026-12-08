@@ -52,30 +52,30 @@ export function DomainPlate({
 
   return (
     <section
-      className="border-border border-b px-gutter py-9"
+      className="border-border px-gutter border-b py-9"
       style={banded ? { background: "var(--card)" } : undefined}
     >
       <div className="grid grid-cols-1 items-start gap-x-11 gap-y-8 md:grid-cols-[160px_1fr] lg:grid-cols-[180px_1fr_320px]">
         {/* marker */}
         <div>
           <div
-            className="font-medium font-mono text-[10.5px] uppercase tracking-[0.22em]"
+            className="font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase"
             style={{ color: meta.color }}
           >
             Plate · {plateNo}
           </div>
           <div
-            className="mt-2 font-display font-light text-[96px] leading-[0.86] tracking-[-0.045em]"
+            className="font-display mt-2 text-[96px] leading-[0.86] font-light tracking-[-0.045em]"
             style={{ color: meta.color }}
           >
             {count}
           </div>
-          <div className="mt-1 font-mono text-[10.5px] text-foreground-subtle uppercase tracking-[0.14em]">
+          <div className="text-foreground-subtle mt-1 font-mono text-[10.5px] tracking-[0.14em] uppercase">
             filed under {meta.label.toLowerCase()}
           </div>
           <div className="mt-3.5 flex flex-col gap-1.5">
             <DomainSparkline bars={bars} color={meta.color} />
-            <div className="font-mono text-[9.5px] text-foreground-subtle uppercase tracking-[0.14em]">
+            <div className="text-foreground-subtle font-mono text-[9.5px] tracking-[0.14em] uppercase">
               Activity · 8 wks
             </div>
           </div>
@@ -83,13 +83,13 @@ export function DomainPlate({
 
         {/* body */}
         <div>
-          <h2 className="m-0 font-display font-normal text-[clamp(30px,4vw,40px)] text-foreground leading-[1.04] tracking-[-0.022em]">
+          <h2 className="font-display text-foreground m-0 text-[clamp(30px,4vw,40px)] leading-[1.04] font-normal tracking-[-0.022em]">
             {meta.label},{" "}
             <em className="font-light italic" style={{ color: meta.color }}>
               in order.
             </em>
           </h2>
-          <p className="mt-1.5 max-w-[580px] font-body text-[16px] text-muted-foreground leading-[1.5]">
+          <p className="font-body text-muted-foreground mt-1.5 max-w-[580px] text-[16px] leading-[1.5]">
             {meta.blurb}
           </p>
 
@@ -110,7 +110,7 @@ export function DomainPlate({
             ))}
             <li className="border-border border-t py-2.5">
               <a
-                className="border-current border-b pb-0.5 font-mono text-[11px] uppercase tracking-[0.18em]"
+                className="border-b border-current pb-0.5 font-mono text-[11px] tracking-[0.18em] uppercase"
                 href={`/articles/domain/${domain}`}
                 style={{ color: meta.color }}
               >
@@ -126,13 +126,13 @@ export function DomainPlate({
             className="pt-1 pl-5 md:col-start-2 lg:col-start-auto"
             style={{ borderLeft: `2px solid ${meta.color}` }}
           >
-            <div className="font-mono text-[10px] text-foreground-subtle uppercase tracking-[0.18em]">
+            <div className="text-foreground-subtle font-mono text-[10px] tracking-[0.18em] uppercase">
               Sourced from · {issueSource.kind} · this issue
             </div>
-            <div className="mt-1.5 font-display font-medium text-[18px] text-foreground leading-[1.25] tracking-[-0.01em]">
+            <div className="font-display text-foreground mt-1.5 text-[18px] leading-[1.25] font-medium tracking-[-0.01em]">
               {issueSource.url ? (
                 <a
-                  className="no-underline transition-colors hover:text-brand"
+                  className="hover:text-brand no-underline transition-colors"
                   href={issueSource.url}
                   rel="noopener noreferrer"
                   target="_blank"
@@ -144,7 +144,7 @@ export function DomainPlate({
               )}
             </div>
             <div
-              className="mt-3.5 font-mono text-[10px] uppercase tracking-[0.16em]"
+              className="mt-3.5 font-mono text-[10px] tracking-[0.16em] uppercase"
               style={{ color: meta.color }}
             >
               ● {issueSource.touched}{" "}
@@ -157,13 +157,13 @@ export function DomainPlate({
             className="pt-1 pl-5 md:col-start-2 lg:col-start-auto"
             style={{ borderLeft: `2px solid ${meta.color}` }}
           >
-            <div className="font-mono text-[10px] text-foreground-subtle uppercase tracking-[0.18em]">
+            <div className="text-foreground-subtle font-mono text-[10px] tracking-[0.18em] uppercase">
               Sourced from · {leadSource.kind}
             </div>
-            <div className="mt-1.5 font-display font-medium text-[18px] text-foreground leading-[1.25] tracking-[-0.01em]">
+            <div className="font-display text-foreground mt-1.5 text-[18px] leading-[1.25] font-medium tracking-[-0.01em]">
               {leadSource.url ? (
                 <a
-                  className="no-underline transition-colors hover:text-brand"
+                  className="hover:text-brand no-underline transition-colors"
                   href={leadSource.url}
                   rel="noopener noreferrer"
                   target="_blank"
@@ -175,14 +175,14 @@ export function DomainPlate({
               )}
             </div>
             {leadSource.author || leadSource.published ? (
-              <div className="mt-1 font-body text-[13.5px] text-foreground-subtle italic">
+              <div className="font-body text-foreground-subtle mt-1 text-[13.5px] italic">
                 {[leadSource.author, leadSource.published]
                   .filter(Boolean)
                   .join(" · ")}
               </div>
             ) : null}
             <div
-              className="mt-3.5 font-mono text-[10px] uppercase tracking-[0.16em]"
+              className="mt-3.5 font-mono text-[10px] tracking-[0.16em] uppercase"
               style={{ color: meta.color }}
             >
               ● {leadSource.citedBy.length}{" "}

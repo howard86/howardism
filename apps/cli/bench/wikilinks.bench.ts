@@ -6,7 +6,8 @@ import { bench, checksum, log, readCorpus } from "./harness.ts";
 // The committed MDX has its wikilinks already resolved to markdown, so it
 // exercises only the empty path. Turning the internal links back into
 // `[[slug|label]]` reconstructs the vault-shaped input the importer sees.
-const ARTICLE_LINK_RE = /\[([^\]\n]+)\]\(\/articles\/([a-z0-9-]+)\)/g;
+const ARTICLE_LINK_RE =
+  /\[(?<label>[^\]\n]+)\]\(\/articles\/(?<slug>[a-z0-9-]+)\)/gu;
 
 const corpus = readCorpus();
 const vaultShaped = corpus.map((file) => ({

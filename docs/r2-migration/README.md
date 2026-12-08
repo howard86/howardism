@@ -30,6 +30,7 @@ These are the rules the code depends on but doesn't explain.
 None of this is in the repo.
 
 **Cloudflare.** Two buckets:
+
 - `howardism-content-prod`: private, Standard storage, with no custom domain and
   no `r2.dev` URL.
 - `howardism-content-fixtures`: public. Its `r2.dev` endpoint is rate limited,
@@ -38,11 +39,11 @@ None of this is in the repo.
 
 Bucket-scoped S3 tokens:
 
-| Token | Permission | Lives in |
-|---|---|---|
-| Full publisher | Read & Write on `-prod` and `-fixtures` | macOS keychain item `howardism-r2-publisher`, read by `../bin/with-r2 publisher` |
-| Full build | Read only on `-prod` | Vercel production env vars; the `content-integration` GitHub environment; keychain item `howardism-r2-build` |
-| Fixture publisher | Read & Write on `-fixtures` | `../.r2-fixture-publisher.env`, mode 0600 — its key pair is blank; the sample is published with the full publisher's pair instead (see below) |
+| Token             | Permission                              | Lives in                                                                                                                                      |
+| ----------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full publisher    | Read & Write on `-prod` and `-fixtures` | macOS keychain item `howardism-r2-publisher`, read by `../bin/with-r2 publisher`                                                              |
+| Full build        | Read only on `-prod`                    | Vercel production env vars; the `content-integration` GitHub environment; keychain item `howardism-r2-build`                                  |
+| Fixture publisher | Read & Write on `-fixtures`             | `../.r2-fixture-publisher.env`, mode 0600 — its key pair is blank; the sample is published with the full publisher's pair instead (see below) |
 
 The S3 keys come only from the dashboard (R2 → Manage API tokens): Wrangler's
 OAuth login handles bucket admin and cannot issue them. Never put keys in a PR,
@@ -52,6 +53,7 @@ a chat or `NEXT_PUBLIC_*`. R2 is metered, and usage alerts are not billing caps.
 deploys a full build: previews reject `full`, and `content-integration.yml`
 builds but doesn't deploy. A full build is first verified on production, with
 the previous deployment kept for instant rollback.
+
 - Production gets the read-only keys and `CONTENT_PROFILE=full`; previews get
   neither.
 - Make sure no ignored-build-step rule skips a commit that only changes
@@ -134,14 +136,14 @@ release exists.
 
 ## Rollback
 
-| Incident | Response |
-|---|---|
-| Content regression | Point `content.lock.json` at a retained compatible release and rebuild |
-| Renderer or schema regression | Roll application and content back together; an older manifest may not suit newer code |
-| Activation fails | Restore the previous Vercel deployment and verify its marker and routes |
-| Build can't read R2 | Keep the running deployment and retry after the repair |
-| Credential compromise | Rotate the keys, review writes, and re-verify digests before publishing again |
-| Retained release won't rebuild | Restore it from backup, record what was missing, and suspend GC |
+| Incident                       | Response                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------- |
+| Content regression             | Point `content.lock.json` at a retained compatible release and rebuild                |
+| Renderer or schema regression  | Roll application and content back together; an older manifest may not suit newer code |
+| Activation fails               | Restore the previous Vercel deployment and verify its marker and routes               |
+| Build can't read R2            | Keep the running deployment and retry after the repair                                |
+| Credential compromise          | Rotate the keys, review writes, and re-verify digests before publishing again         |
+| Retained release won't rebuild | Restore it from backup, record what was missing, and suspend GC                       |
 
 ## Retention
 

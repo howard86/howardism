@@ -1,6 +1,6 @@
 import type { OpenQuestion } from "@howardism/article-contract/manifests/open-questions";
+import type { InlineSegment } from "@howardism/article-contract/markup";
 import {
-  type InlineSegment,
   parseInline,
   segmentsToText,
 } from "@howardism/article-contract/markup";
@@ -9,7 +9,8 @@ import type { ReactNode } from "react";
 import { InternalLink } from "@/components/internal-link";
 
 import type { OpenQuestionConcept } from "./service";
-import { bucketOf, TRIAGE_META, type TriageBucket } from "./triage-meta";
+import type { TriageBucket } from "./triage-meta";
+import { bucketOf, TRIAGE_META } from "./triage-meta";
 
 /**
  * One ledger line. `segments` is what renders — the vault's inline markup,
@@ -68,7 +69,7 @@ function Highlighted({
     if (index % 2 === 1) {
       nodes.push(
         <mark
-          className="rounded-[3px] bg-brand/15 px-0.5 font-medium text-foreground"
+          className="bg-brand/15 text-foreground rounded-[3px] px-0.5 font-medium"
           key={`${offset}-${part}`}
         >
           {part}
@@ -115,7 +116,7 @@ function InlineText({
     if (segment.kind === "code") {
       return (
         <code
-          className="rounded-[3px] bg-secondary px-1 py-0.5 font-mono text-[0.85em]"
+          className="bg-secondary rounded-[3px] px-1 py-0.5 font-mono text-[0.85em]"
           key={key}
         >
           <Highlighted pattern={pattern} text={segment.text} />
@@ -129,7 +130,7 @@ function InlineText({
 
     if (segment.kind === "strong") {
       return (
-        <strong className="font-medium text-foreground" key={key}>
+        <strong className="text-foreground font-medium" key={key}>
           {children}
         </strong>
       );
@@ -191,12 +192,12 @@ export function ConceptStanza({
     <li>
       <div className="flex items-baseline justify-between gap-4">
         <InternalLink
-          className="font-display font-medium text-[18px] text-foreground no-underline transition-colors hover:text-brand"
+          className="font-display text-foreground hover:text-brand text-[18px] font-medium no-underline transition-colors"
           href={`/articles/${slug}#open-questions`}
         >
           <Highlighted pattern={pattern} text={title} />
         </InternalLink>
-        <span className="shrink-0 font-mono text-[10.5px] text-foreground-subtle uppercase tabular-nums tracking-[0.12em]">
+        <span className="text-foreground-subtle shrink-0 font-mono text-[10.5px] tracking-[0.12em] uppercase tabular-nums">
           {open} open
         </span>
       </div>
@@ -209,14 +210,14 @@ export function ConceptStanza({
           const settled = line.bucket === "resolved";
           return (
             <li
-              className={`border-border border-b py-2.5 font-body text-[15px] leading-[1.55] last:border-b-0 ${
+              className={`border-border font-body border-b py-2.5 text-[15px] leading-[1.55] last:border-b-0 ${
                 settled ? "text-foreground-subtle" : "text-muted-foreground"
               }`}
               key={`${line.bucket}-${line.text}`}
             >
               {meta.code ? (
                 <span
-                  className="mr-2 font-mono text-[10px] uppercase tracking-[0.14em]"
+                  className="mr-2 font-mono text-[10px] tracking-[0.14em] uppercase"
                   style={{ color: meta.tone }}
                 >
                   {meta.code}
@@ -259,11 +260,11 @@ export function OpenQuestionsSection({
     <section className="mt-12">
       {heading ? (
         <h2
-          className="m-0 border-t-2 pt-3 font-display font-normal text-[clamp(22px,3vw,28px)] text-foreground tracking-[-0.02em]"
+          className="font-display text-foreground m-0 border-t-2 pt-3 text-[clamp(22px,3vw,28px)] font-normal tracking-[-0.02em]"
           style={{ borderColor: color }}
         >
           {heading}{" "}
-          <span className="font-mono text-[12px] text-foreground-subtle tracking-[0.12em]">
+          <span className="text-foreground-subtle font-mono text-[12px] tracking-[0.12em]">
             {total} open
           </span>
         </h2>

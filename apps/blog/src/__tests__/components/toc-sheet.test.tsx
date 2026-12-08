@@ -19,6 +19,18 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+function ControlledContents() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)} type="button">
+        Contents
+      </button>
+      <TocSheet onOpenChange={setOpen} open={open} />
+    </>
+  );
+}
+
 describe("TocSheet navigation", () => {
   it("closes before scrolling to the selected heading and updates the hash", async () => {
     const heading = document.createElement("h2");
@@ -48,17 +60,6 @@ describe("TocSheet navigation", () => {
   });
 
   it("opens from an external controlled trigger", async () => {
-    function ControlledContents() {
-      const [open, setOpen] = useState(false);
-      return (
-        <>
-          <button onClick={() => setOpen(true)} type="button">
-            Contents
-          </button>
-          <TocSheet onOpenChange={setOpen} open={open} />
-        </>
-      );
-    }
     render(
       <ArticleNavProvider>
         <PublishArticleNav

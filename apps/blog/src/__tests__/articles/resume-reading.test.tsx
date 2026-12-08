@@ -24,7 +24,7 @@ afterEach(() => {
   Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
 });
 
-const RESUME_WITH_PCT = /Resume · 58%/;
+const RESUME_WITH_PCT = /Resume · 58%/u;
 
 const headings: ArticleHeading[] = [
   { depth: 2, id: "intro", text: "Intro" },

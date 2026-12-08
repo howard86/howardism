@@ -1,6 +1,6 @@
 import { visit } from "unist-util-visit";
 
-const ARTICLE_URL = /^\/(?:zh-TW\/)?articles\/([^/#?]+)(?:[?#].*)?$/;
+const ARTICLE_URL = /^\/(?:zh-TW\/)?articles\/(?<slug>[^/#?]+)(?:[?#].*)?$/u;
 /** Missing sample article links deliberately open the canonical production article. */
 export default function rehypePreviewLinks({ profile, slugs }) {
   if (profile !== "sample") {

@@ -2,8 +2,8 @@ import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { contentPaths } from "../content/paths";
-
-import { harvestSeedEntries, type SeedSources } from "./seed.ts";
+import type { SeedSources } from "./seed.ts";
+import { harvestSeedEntries } from "./seed.ts";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const CLI_ROOT = resolve(HERE, "../../");

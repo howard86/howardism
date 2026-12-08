@@ -33,10 +33,10 @@ const BLOG_SRC = join(ROOT, "apps/blog/src");
 const DIST = join(PKG, "dist");
 const EXTS = ["", ".tsx", ".ts", "/index.tsx", "/index.ts"];
 
-const NEXT_LINK_RE = /^next\/link$/;
-const NEXT_NAVIGATION_RE = /^next\/navigation$/;
-const UI_ALIAS_RE = /^@howardism\/ui\//;
-const AT_ALIAS_RE = /^@\//;
+const NEXT_LINK_RE = /^next\/link$/u;
+const NEXT_NAVIGATION_RE = /^next\/navigation$/u;
+const UI_ALIAS_RE = /^@howardism\/ui\//u;
+const AT_ALIAS_RE = /^@\//u;
 
 const FONTS_URL =
   "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&display=swap";

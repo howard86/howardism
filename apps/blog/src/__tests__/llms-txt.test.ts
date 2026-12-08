@@ -6,8 +6,8 @@ import { env } from "@/config/env";
 // Mirrors Lighthouse's agentic `llms-txt` audit
 // (core/audits/agentic/llms-txt.js): a malformed file scores 0, so these
 // checks match its hard requirements verbatim.
-const H1_PATTERN = /^\s*#\s+.+/m;
-const LINK_PATTERN = /\[.+\]\(.+\)/;
+const H1_PATTERN = /^\s*#\s+.+/mu;
+const LINK_PATTERN = /\[.+\]\(.+\)/u;
 const MIN_LENGTH = 50;
 
 describe("llms.txt route", () => {

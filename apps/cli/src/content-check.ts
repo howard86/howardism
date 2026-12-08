@@ -32,10 +32,8 @@ import {
   isHeroVariant,
 } from "@howardism/article-contract/hero";
 import { ArticlesMetaManifestSchema } from "@howardism/article-contract/manifests/articles-meta";
-import {
-  type ArticleGraph,
-  parseArticleGraph,
-} from "@howardism/article-contract/manifests/graph";
+import type { ArticleGraph } from "@howardism/article-contract/manifests/graph";
+import { parseArticleGraph } from "@howardism/article-contract/manifests/graph";
 import type { OpenQuestionsManifest } from "@howardism/article-contract/manifests/open-questions";
 import type { WikiSourcesManifest } from "@howardism/article-contract/manifests/wiki-sources";
 import { surfaceHashFrom } from "@howardism/article-contract/surface";
@@ -47,11 +45,11 @@ const ARTICLES_DIR = contentPaths().articles;
 const ASSETS_DIR = contentPaths().assets;
 const DATA_DIR = contentPaths().data;
 
-const MDX_SUFFIX = /\.mdx$/;
+const MDX_SUFFIX = /\.mdx$/u;
 // Heroes are WebP since the `images:webp` migration. `.png` stays matched so a
 // pre-migration article still resolves its hero while the two coexist.
-const HERO_SUFFIX = /\.(?:png|webp)$/;
-const PNG_SUFFIX = /\.png$/;
+const HERO_SUFFIX = /\.(?:png|webp)$/u;
+const PNG_SUFFIX = /\.png$/u;
 const MOC_PREFIX = "moc-";
 /** Enough to keep the disk busy without exhausting file descriptors. */
 const READ_CONCURRENCY = 16;
@@ -67,7 +65,7 @@ const SYNTHESES_FALLBACK_CEILING = 1 / 3;
 // The `export { default as heroImage } from "../assets/<file>.png";` line every
 // emitted MDX carries after its frontmatter. Capture the referenced filename.
 const HERO_IMPORT_RE =
-  /export\s*\{\s*default as heroImage\s*\}\s*from\s*["']\.\.\/assets\/([^"']+)["']/;
+  /export\s*\{\s*default as heroImage\s*\}\s*from\s*["']\.\.\/assets\/(?<file>[^"']+)["']/u;
 
 /** One article reduced to just the fields the integrity checks need. */
 export interface ArticleRecord {

@@ -4,23 +4,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { titleFromSlug } from "@howardism/article-contract/markup";
 import matter from "gray-matter";
-
+import type { ParsedWikiFile } from "../import-wiki/parse.ts";
 import {
   buildSlugTitleMap,
   discoverWikiSources,
   extractRawSlugsFromBody,
   extractRawSlugsFromSources,
   loadRawDoc,
-  type ParsedWikiFile,
   parseAndValidateVault,
   parseWikiFile,
   resolveDate,
   stripWikilinksToText,
 } from "../import-wiki/parse.ts";
 
-const UNPARSEABLE_RAW_ERROR = /unescaped-quotes\.md: unparseable frontmatter/;
+const UNPARSEABLE_RAW_ERROR = /unescaped-quotes\.md: unparseable frontmatter/u;
 const DUP_RAW_ERROR =
-  /dup-raw\.md: unparseable frontmatter — duplicated mapping key \(line 5\)\. .*raw\/ document/;
+  /dup-raw\.md: unparseable frontmatter — duplicated mapping key \(line 5\)\. .*raw\/ document/u;
 
 /** gray-matter's process-wide parse cache; absent from its type declarations. */
 const matterInternals = matter as unknown as {

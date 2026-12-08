@@ -12,13 +12,15 @@ let realGetRect: typeof Element.prototype.getBoundingClientRect;
 let realObserver: typeof globalThis.IntersectionObserver;
 
 /** Nothing intersects, so the hook takes its fallback path — the one measured. */
-class InertIntersectionObserver {
-  observe() {
-    // Intentionally inert: never fires a callback.
-  }
-  disconnect() {
-    // Intentionally inert: nothing to tear down.
-  }
+function InertIntersectionObserver() {
+  return {
+    observe() {
+      // Intentionally inert: never fires a callback.
+    },
+    disconnect() {
+      // Intentionally inert: nothing to tear down.
+    },
+  };
 }
 
 beforeAll(() => {

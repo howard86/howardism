@@ -4,13 +4,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { WIKI_DOMAINS } from "@howardism/article-contract";
-import {
-  type RedirectRule,
-  redirects,
-} from "../../../blog/src/config/redirects";
+import type { RedirectRule } from "../../../blog/src/config/redirects";
+import { redirects } from "../../../blog/src/config/redirects";
 import { BLOG_ROOT } from "../content/paths";
 
-const PARAM_PATTERN = /:(\w+)/;
+const PARAM_PATTERN = /:(?<name>\w+)/u;
 const CANONICAL_ORIGIN = "https://www.howard86.com";
 const OUT_DIR = join(BLOG_ROOT, "out");
 

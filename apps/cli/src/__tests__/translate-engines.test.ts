@@ -118,8 +118,8 @@ describe("defaultEngineRunner timeout", () => {
   });
 });
 
-const KIRO_ENV_RE = /KIRO_ACP_CLIENT/;
-const ENGINE_LIST_RE = /one of:\s*codex,\s*claude,\s*agy,\s*kiro,\s*cursor/;
+const KIRO_ENV_RE = /KIRO_ACP_CLIENT/u;
+const ENGINE_LIST_RE = /one of:\s*codex,\s*claude,\s*agy,\s*kiro,\s*cursor/u;
 
 describe("ENGINES", () => {
   it("lists the five supported engines in order", () => {
