@@ -13,7 +13,26 @@
         // fallback (`raw: string | undefined` could never match) and introduced
         // a null-deref in `resolveCost`. The rule's real target, `==` between
         // two values, is already covered by `noDoubleEquals`.
-        "noEqualsToNull": "off"
+        "noEqualsToNull": "off",
+        // ultracite 8 turned this on. It flags progressive enhancements the UI
+        // relies on (`scrollbar-width`, `::selection`, `hyphens`, `text-wrap`);
+        // browsers without them fall back harmlessly, and removing them would
+        // change the rendered design.
+        "useBaseline": "off"
+      },
+      "style": {
+        // ultracite 8 turned this on. The scroll hooks look headings up with
+        // `getElementById` on the hot path deliberately, and
+        // `apps/blog/src/__tests__/articles/scroll-perf.test.tsx` counts
+        // `querySelector` calls to keep it that way. `querySelector` would also
+        // need `CSS.escape`, which happy-dom does not provide.
+        "useDomQuerySelector": "off"
+      },
+      "a11y": {
+        // ultracite 8 turned this on. It treats every `*Label` component as a
+        // form `<label>`, so it flags Radix `Select.Label` (packages/ui
+        // `SelectLabel`), a group heading with no input to associate.
+        "noLabelWithoutControl": "off"
       }
     }
   },
