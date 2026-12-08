@@ -1,3 +1,9 @@
+# [v2.41.4](https://github.com/howard86/howardism/compare/v2.41.3...v2.41.4) (2026-12-08)
+
+## 🐛 Bug Fixes
+
+- [`10d37b74`](https://github.com/howard86/howardism/commit/10d37b74) fix(cli): pin the importer&#x27;s codex model
+
 # [v2.41.3](https://github.com/howard86/howardism/compare/v2.41.2...v2.41.3) (2026-12-08)
 
 ## 🐛 Bug Fixes
