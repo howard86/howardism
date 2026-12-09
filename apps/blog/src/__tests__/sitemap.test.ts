@@ -81,7 +81,6 @@ describe("sitemap on the Pages export", () => {
   it("lists every URL, alternates included, with a trailing slash", async () => {
     mock.module("@/config/deploy-target", () => ({
       isPagesExport: true,
-      isVercelStatic: false,
       isStaticExport: true,
     }));
     // A distinct specifier forces a fresh module bound to the mocked target.
