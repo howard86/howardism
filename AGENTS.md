@@ -20,6 +20,12 @@ Article content is not in Git. `apps/blog/src/content/` and the generated manife
 
 `bun run content:check` is the content integrity gate and runs in CI.
 
+### Production visibility
+
+Production shows a curated subset; a local build shows every article. Each vault page's `visibility:` frontmatter (`public`, `unlisted`, `local`) is the decision, and the importer writes it into every article, defaulting to `local` so a new page stays off production until the author decides. Only the GitHub Pages build (`DEPLOY_TARGET=pages`) applies it: `content:prepare` drops `local` articles from the tree and `unlisted` ones from the search index, and the blog treats `unlisted` like `archived` (built, noindex, hidden from lists). A release imported before the field existed carries none and reads as all `public`. Prepare refuses to build production when no article is `public`, so an uncurated vault cannot empty the site.
+
+`bun run --cwd apps/cli content:curate` proposes values (inbound citations, kind) into a TSV the author edits; `--apply <tsv>` writes them into vault frontmatter, never overwriting a decision. Retirement is two releases: `public` to `unlisted`, then `--retire` proposes `local`; `--apply` refuses `public` to `local` without `--force`, so an indexed URL goes noindex before it disappears. Editing frontmatter makes `_system/catalog.tsv` stale, and the importer refuses to run until `_system/build.py` regenerates it.
+
 ### Hero images are WebP
 
 `$imagegen` only emits PNG, and a 1600x900 lossless PNG of this flat-shaded art runs 1–8MB — the corpus reached 586MB before it was migrated. The importer transcodes each PNG to WebP and deletes the original. `bun run images:webp` does the same to any PNG it finds; it transcodes existing art rather than regenerating it, so it costs no image-generation quota. The `stray-pngs` warning in `content:check` is the tripwire for a PNG that escaped the transcode step.
