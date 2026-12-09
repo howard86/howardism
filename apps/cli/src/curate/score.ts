@@ -1,21 +1,35 @@
 import type { ArticleVisibility } from "@howardism/article-contract";
 
-/** Default inbound-citation floor for an article that is not an entity. */
-export const DEFAULT_MIN_CITATIONS = 20;
-/** Default inbound-citation floor for an `Entity`-kind article. */
-export const DEFAULT_ENTITY_MIN_CITATIONS = 30;
+/** Default number of articles proposed public, `moc-*` hubs not counted. */
+export const DEFAULT_TARGET = 250;
+/** Default per-domain floor: each domain keeps its top N articles public. */
+export const DEFAULT_DOMAIN_MIN = 3;
+/** Weight of the AI grade in the combined score; citations carry the rest. */
+export const AI_WEIGHT = 0.6;
 
-export interface Thresholds {
-  entityMinCitations: number;
-  minCitations: number;
-}
+const MOC_PREFIX = "moc-";
+const NO_COHORT = "undated";
+const DATE_PREFIX = /^(?<year>\d{4})-(?<month>\d{2})/u;
 
 export interface ArticleFacts {
+  /** AI grade mapped to 0..1; absent when the article is unjudged. */
+  ai?: number;
+  /** The AI's one-sentence reason, for the author's review. */
+  aiReason?: string;
   /** Inbound citing articles: `graph.backlinks[slug].length`. */
   citations: number;
   /** The vault's `visibility:` decision, or `undefined` when none is made. */
   current: ArticleVisibility | undefined;
+  /** `meta.date`; its calendar quarter is the citation cohort. */
+  date: string;
   domain: string;
+  /** Slug the AI says this article substantially repeats, if any. */
+  duplicateOf?: string | null;
+  /**
+   * A vault-generated page (`generated: true`), such as the open-questions
+   * dashboards: vault maintenance, never proposed public.
+   */
+  generated?: boolean;
   slug: string;
   /** Article kind (`Concept`/`Entity`/`Essay`/`Index`). */
   tag: string;
@@ -28,57 +42,233 @@ export interface ArticleFacts {
 export type ProposedVisibility = ArticleVisibility | "";
 
 export interface Proposal extends ArticleFacts {
+  /** Percentile (0..1) of `citations` within the article's date cohort. */
+  citationPct: number;
   proposed: ProposedVisibility;
   reason: string;
+  /** `0.6 * ai + 0.4 * citationPct`, or `citationPct` alone when unjudged. */
+  score: number;
+  /** What the ranking would choose, whatever the vault already decided. */
+  suggested: "public" | "unlisted";
+}
+
+export interface RankOptions {
+  /** Each domain's top N eligible articles are public before the target fills. */
+  domainMin: number;
+  /** `--retire`: only a decided `unlisted` page moves (to `local`). */
+  retire: boolean;
+  /** Public articles to propose, `moc-*` hubs not counted. */
+  target: number;
+}
+
+export const isMoc = (slug: string): boolean => slug.startsWith(MOC_PREFIX);
+
+/** Calendar quarter of an ISO-ish date, e.g. `2026-Q3`; `undated` when unparsable. */
+export function cohortOf(date: string): string {
+  const groups = DATE_PREFIX.exec(date)?.groups;
+  if (!groups) {
+    return NO_COHORT;
+  }
+  const month = Number(groups.month);
+  if (month < 1 || month > 12) {
+    return NO_COHORT;
+  }
+  return `${groups.year}-Q${Math.ceil(month / 3)}`;
 }
 
 /**
- * Propose a visibility for one article. The vault decides: a page that already
- * carries `visibility` keeps it. Otherwise Index pages are always public and
- * the rest need enough inbound citations; a miss proposes `unlisted`, never
- * `local`, because the corpus is already indexed and retirement goes through
- * `unlisted` for one release first.
+ * Percentile rank (0..1) of each article's citations among its date cohort, so
+ * a new article competes with its peers instead of with years of accumulated
+ * links. Ties share the middle of their block; a lone article scores 0.5.
+ */
+export function citationPercentiles(
+  facts: readonly ArticleFacts[]
+): Map<string, number> {
+  const cohorts = new Map<string, number[]>();
+  for (const f of facts) {
+    const key = cohortOf(f.date);
+    const counts = cohorts.get(key);
+    if (counts) {
+      counts.push(f.citations);
+    } else {
+      cohorts.set(key, [f.citations]);
+    }
+  }
+  const out = new Map<string, number>();
+  for (const f of facts) {
+    const counts = cohorts.get(cohortOf(f.date)) ?? [];
+    if (counts.length < 2) {
+      out.set(f.slug, 0.5);
+      continue;
+    }
+    let less = 0;
+    let equal = 0;
+    for (const c of counts) {
+      if (c < f.citations) {
+        less += 1;
+      } else if (c === f.citations) {
+        equal += 1;
+      }
+    }
+    out.set(f.slug, (less + (equal - 1) / 2) / (counts.length - 1));
+  }
+  return out;
+}
+
+export const combinedScore = (ai: number | undefined, citationPct: number) =>
+  ai === undefined
+    ? citationPct
+    : AI_WEIGHT * ai + (1 - AI_WEIGHT) * citationPct;
+
+interface Scored {
+  citationPct: number;
+  facts: ArticleFacts;
+  score: number;
+}
+
+const byScore = (a: Scored, b: Scored): number =>
+  b.score - a.score ||
+  b.facts.citations - a.facts.citations ||
+  Number(b.facts.translated) - Number(a.facts.translated) ||
+  a.facts.slug.localeCompare(b.facts.slug);
+
+interface Choice {
+  reason: string;
+  suggested: "public" | "unlisted";
+}
+
+/**
+ * What the ranking would choose for every article. `moc-*` hubs are always
+ * public (domain pages render them) and vault-generated pages never are, not
+ * even to fill a domain minimum. Every other article, Index included, is
+ * ranked by score: a duplicate of a higher-ranked article is unlisted, then
+ * each domain's top `domainMin` are public, then the rest of the top `target`.
+ */
+function choose(
+  ranked: readonly Scored[],
+  options: Pick<RankOptions, "domainMin" | "target">
+): Map<string, Choice> {
+  const order = new Map(ranked.map((s, i) => [s.facts.slug, i]));
+  const choices = new Map<string, Choice>();
+  const eligible: Scored[] = [];
+  for (const scored of ranked) {
+    const { slug, duplicateOf } = scored.facts;
+    if (isMoc(slug)) {
+      choices.set(slug, { suggested: "public", reason: "moc" });
+      continue;
+    }
+    if (scored.facts.generated) {
+      choices.set(slug, { suggested: "unlisted", reason: "generated" });
+      continue;
+    }
+    const at = duplicateOf ? order.get(duplicateOf) : undefined;
+    const self = order.get(slug) ?? 0;
+    if (duplicateOf && at !== undefined && at < self) {
+      choices.set(slug, {
+        suggested: "unlisted",
+        reason: `duplicate of ${duplicateOf}`,
+      });
+      continue;
+    }
+    eligible.push(scored);
+  }
+
+  const guaranteed = new Set<string>();
+  const perDomain = new Map<string, number>();
+  for (const { facts } of eligible) {
+    if (!facts.domain) {
+      continue;
+    }
+    const taken = perDomain.get(facts.domain) ?? 0;
+    if (taken < options.domainMin) {
+      perDomain.set(facts.domain, taken + 1);
+      guaranteed.add(facts.slug);
+    }
+  }
+  const pureTop = new Set(
+    eligible.slice(0, options.target).map((s) => s.facts.slug)
+  );
+  const publicSlugs = new Set(guaranteed);
+  for (const { facts } of eligible) {
+    if (publicSlugs.size >= options.target) {
+      break;
+    }
+    publicSlugs.add(facts.slug);
+  }
+  eligible.forEach(({ facts }, index) => {
+    const position = index + 1;
+    if (!publicSlugs.has(facts.slug)) {
+      choices.set(facts.slug, {
+        suggested: "unlisted",
+        reason: `below target (rank ${position})`,
+      });
+    } else if (pureTop.has(facts.slug)) {
+      choices.set(facts.slug, {
+        suggested: "public",
+        reason: `rank ${position}`,
+      });
+    } else {
+      choices.set(facts.slug, {
+        suggested: "public",
+        reason: `domain minimum (rank ${position})`,
+      });
+    }
+  });
+  return choices;
+}
+
+/**
+ * Propose a visibility for every article. The vault decides: a page that
+ * already carries `visibility` keeps it as `proposed`, and `suggested` shows
+ * what the ranking would choose (`promote?`/`demote?` when that changes
+ * whether the page is public). Undecided pages take the ranking's choice, and
+ * only ever `public` or `unlisted`, never `local`, because the corpus is
+ * already indexed and retirement goes through `unlisted` for one release first.
  *
  * `retire` is the second retirement step: only a decided `unlisted` page moves
  * (to `local`); every other page keeps its current value, undecided included.
  */
-export function propose(
-  facts: ArticleFacts,
-  thresholds: Thresholds,
-  retire: boolean
-): Proposal {
-  const { current } = facts;
-  if (retire) {
-    if (current === "unlisted") {
-      return { ...facts, proposed: "local", reason: "retire" };
-    }
-    return {
-      ...facts,
-      proposed: current ?? "",
-      reason: current ? "decided" : "undecided",
+export function rank(
+  facts: readonly ArticleFacts[],
+  options: RankOptions
+): Proposal[] {
+  const pct = citationPercentiles(facts);
+  const ranked: Scored[] = facts
+    .map((f) => {
+      const citationPct = pct.get(f.slug) ?? 0.5;
+      return { facts: f, citationPct, score: combinedScore(f.ai, citationPct) };
+    })
+    .sort(byScore);
+  const choices = choose(ranked, options);
+
+  return ranked.map(({ facts: f, citationPct, score }) => {
+    const choice = choices.get(f.slug) ?? {
+      suggested: "unlisted" as const,
+      reason: "",
     };
-  }
-  if (current) {
-    return { ...facts, proposed: current, reason: "decided" };
-  }
-  if (facts.tag === "Index") {
-    return { ...facts, proposed: "public", reason: "index" };
-  }
-  const min =
-    facts.tag === "Entity"
-      ? thresholds.entityMinCitations
-      : thresholds.minCitations;
-  return facts.citations >= min
-    ? {
-        ...facts,
-        proposed: "public",
-        reason: `citations>=${min}`,
+    const base = { ...f, citationPct, score, suggested: choice.suggested };
+    const { current } = f;
+    if (options.retire) {
+      if (current === "unlisted") {
+        return { ...base, proposed: "local", reason: "retire" };
       }
-    : {
-        ...facts,
-        proposed: "unlisted",
-        reason: `citations<${min}`,
+      return {
+        ...base,
+        proposed: current ?? "",
+        reason: current ? "decided" : "undecided",
       };
+    }
+    if (current) {
+      let flag = "";
+      if (current === "public" && choice.suggested !== "public") {
+        flag = "; demote?";
+      } else if (current !== "public" && choice.suggested === "public") {
+        flag = "; promote?";
+      }
+      return { ...base, proposed: current, reason: `decided${flag}` };
+    }
+    return { ...base, proposed: choice.suggested, reason: choice.reason };
+  });
 }
 
 const PROPOSED_ORDER: Record<ProposedVisibility, number> = {
@@ -88,10 +278,11 @@ const PROPOSED_ORDER: Record<ProposedVisibility, number> = {
   "": 3,
 };
 
-/** Proposed value, then citations descending; translated, then slug break ties. */
+/** Proposed value, then score descending; citations, translated, then slug break ties. */
 export function compareProposals(a: Proposal, b: Proposal): number {
   return (
     PROPOSED_ORDER[a.proposed] - PROPOSED_ORDER[b.proposed] ||
+    b.score - a.score ||
     b.citations - a.citations ||
     Number(b.translated) - Number(a.translated) ||
     a.slug.localeCompare(b.slug)
@@ -103,27 +294,41 @@ export const TSV_HEADER = [
   "title",
   "tag",
   "domain",
+  "date",
   "citations",
+  "citation_pct",
+  "ai",
+  "score",
   "translated",
   "current",
+  "suggested",
   "proposed",
   "reason",
+  "ai_reason",
 ] as const;
 
 const TSV_UNSAFE = /[\t\r\n]+/gu;
+const cell = (text: string) => text.replace(TSV_UNSAFE, " ");
+const fixed = (n: number | undefined) => n?.toFixed(2) ?? "";
 
 export function toTsv(proposals: readonly Proposal[]): string {
   const rows = proposals.map((p) =>
     [
       p.slug,
-      p.title.replace(TSV_UNSAFE, " "),
+      cell(p.title),
       p.tag,
       p.domain,
+      p.date,
       String(p.citations),
+      fixed(p.citationPct),
+      fixed(p.ai),
+      fixed(p.score),
       p.translated ? "yes" : "no",
       p.current ?? "",
+      p.suggested,
       p.proposed,
-      p.reason,
+      cell(p.reason),
+      cell(p.aiReason ?? ""),
     ].join("\t")
   );
   return `${[TSV_HEADER.join("\t"), ...rows].join("\n")}\n`;

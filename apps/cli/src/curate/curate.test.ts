@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setVisibility } from "./apply.ts";
 import { applyTsv, buildProposals } from "./index.ts";
+import type { Judgment } from "./judge.ts";
+import { citationPercentiles, cohortOf, toTsv } from "./score.ts";
 
 const INVALID_VISIBILITY = /invalid visibility/u;
 const UNKNOWN_SLUG = /a-bad: unknown slug/u;
@@ -13,8 +15,14 @@ const PUBLIC_TO_LOCAL = /^p: public -> local/u;
 
 interface Seed {
   citedBy?: number;
+  /** `meta.date`; defaults to 2026-01-01. */
+  date?: string;
+  /** `meta.domain`; defaults to agent-systems. */
+  domain?: string;
   /** Raw frontmatter lines (without fences) for the vault page. */
   frontmatter?: string[];
+  /** `related[slug]` in the article graph. */
+  related?: string[];
   slug: string;
   tag: string;
   translated?: boolean;
@@ -30,7 +38,14 @@ async function seed(articles: Seed[]): Promise<void> {
   await mkdir(join(wikiPath, "derived"), { recursive: true });
   const backlinks: Record<string, { count: number; slug: string }[]> = {};
   const translations: Record<string, unknown> = {};
+  const related: Record<string, string[]> = {};
+  await mkdir(join(contentRoot, "content", "articles"), { recursive: true });
   for (const a of articles) {
+    related[a.slug] = a.related ?? [];
+    await writeFile(
+      join(contentRoot, "content", "articles", `${a.slug}.mdx`),
+      `---\ntitle: ${a.slug}\n---\n\n## Heading\n\nBody of ${a.slug}.\n`
+    );
     backlinks[a.slug] = Array.from({ length: a.citedBy ?? 0 }, (_, i) => ({
       slug: `citer-${i}`,
       count: 1,
@@ -62,11 +77,11 @@ async function seed(articles: Seed[]): Promise<void> {
         sourceHash: "h",
         meta: {
           title: a.slug,
-          date: "2026-01-01",
+          date: a.date ?? "2026-01-01",
           description: "d",
           readingTime: 1,
           tag: a.tag,
-          domain: "agent-systems",
+          domain: a.domain ?? "agent-systems",
           imageAlt: "alt",
         },
       })),
@@ -74,7 +89,7 @@ async function seed(articles: Seed[]): Promise<void> {
   );
   await writeFile(
     join(contentRoot, "data", "article-graph.json"),
-    JSON.stringify({ generatedOn: "2026-01-01", backlinks, related: {} })
+    JSON.stringify({ generatedOn: "2026-01-01", backlinks, related })
   );
   await writeFile(
     join(contentRoot, "data", "translations.json"),
@@ -86,14 +101,42 @@ async function seed(articles: Seed[]): Promise<void> {
   );
 }
 
-const run = (retire = false, min = 20, entityMin = 30) =>
+const run = (
+  options: { domainMin?: number; retire?: boolean; target?: number } = {}
+) =>
   buildProposals({
     contentRoot,
     wikiPath,
-    retire,
-    minCitations: min,
-    entityMinCitations: entityMin,
+    retire: options.retire ?? false,
+    target: options.target ?? 250,
+    domainMin: options.domainMin ?? 0,
+    judgmentsPath: join(dir, "judgments.json"),
   });
+
+const judgment = (
+  overrides: Partial<Judgment> & { score?: number } = {}
+): Judgment => {
+  const { score = 3, ...rest } = overrides;
+  return {
+    sourceHash: "h",
+    engine: "codex",
+    model: "m",
+    judgedAt: "2026-01-01T00:00:00.000Z",
+    standalone: score,
+    insight: score,
+    durability: score,
+    audience: score,
+    duplicateOf: null,
+    reason: `grade ${score}`,
+    ...rest,
+  };
+};
+
+const writeCache = (cache: Record<string, Judgment>) =>
+  writeFile(join(dir, "judgments.json"), JSON.stringify(cache));
+
+const proposedBy = (proposals: { proposed: string; slug: string }[]) =>
+  Object.fromEntries(proposals.map((p) => [p.slug, p.proposed]));
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "curate-"));
@@ -105,47 +148,209 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-describe("scoring", () => {
-  it("applies thresholds per kind and always keeps Index public", async () => {
-    await seed([
-      { slug: "concept-hi", tag: "Concept", citedBy: 20 },
-      { slug: "concept-lo", tag: "Concept", citedBy: 19 },
-      { slug: "entity-hi", tag: "Entity", citedBy: 30 },
-      { slug: "entity-lo", tag: "Entity", citedBy: 29 },
-      { slug: "moc-x", tag: "Index", citedBy: 0 },
+describe("cohort percentiles", () => {
+  it("buckets by calendar quarter", () => {
+    expect(cohortOf("2026-01-01")).toBe("2026-Q1");
+    expect(cohortOf("2026-03-31")).toBe("2026-Q1");
+    expect(cohortOf("2026-04-01")).toBe("2026-Q2");
+    expect(cohortOf("2026-12-09")).toBe("2026-Q4");
+    expect(cohortOf("soon")).toBe("undated");
+  });
+
+  it("ranks citations among date peers, not the whole corpus", () => {
+    const fact = (slug: string, date: string, citations: number) => ({
+      slug,
+      date,
+      citations,
+      title: slug,
+      tag: "Concept",
+      domain: "d",
+      translated: false,
+      current: undefined,
+    });
+    const pct = citationPercentiles([
+      fact("old-low", "2025-02-01", 10),
+      fact("old-mid", "2025-02-02", 20),
+      fact("old-high", "2025-02-03", 90),
+      fact("new-low", "2026-11-01", 0),
+      fact("new-high", "2026-11-02", 3),
+      fact("tie-a", "2026-05-01", 4),
+      fact("tie-b", "2026-05-02", 4),
+      fact("alone", "2024-08-01", 7),
     ]);
-    const { proposals } = await run();
-    const by = Object.fromEntries(proposals.map((p) => [p.slug, p.proposed]));
-    expect(by).toEqual({
-      "concept-hi": "public",
-      "concept-lo": "unlisted",
-      "entity-hi": "public",
-      "entity-lo": "unlisted",
+    expect(pct.get("old-low")).toBe(0);
+    expect(pct.get("old-mid")).toBe(0.5);
+    expect(pct.get("old-high")).toBe(1);
+    // A new article with 3 citations beats its peers like a 90-citation old one.
+    expect(pct.get("new-high")).toBe(1);
+    expect(pct.get("new-low")).toBe(0);
+    expect(pct.get("tie-a")).toBe(0.5);
+    expect(pct.get("tie-b")).toBe(0.5);
+    expect(pct.get("alone")).toBe(0.5);
+  });
+});
+
+describe("ranking", () => {
+  it("always publishes moc-* but ranks every other Index like the rest", async () => {
+    await seed([
+      { slug: "moc-x", tag: "Index", citedBy: 0 },
+      { slug: "open-questions", tag: "Index", citedBy: 0 },
+      { slug: "open-questions-backlog", tag: "Index", citedBy: 0 },
+      { slug: "cited", tag: "Concept", citedBy: 9 },
+      { slug: "mid", tag: "Concept", citedBy: 5 },
+    ]);
+    const { proposals } = await run({ target: 2 });
+    expect(proposedBy(proposals)).toEqual({
       "moc-x": "public",
+      cited: "public",
+      mid: "public",
+      "open-questions": "unlisted",
+      "open-questions-backlog": "unlisted",
     });
   });
 
-  it("honours custom thresholds and never proposes local", async () => {
+  it("never makes a vault-generated page public, even as a domain's only article", async () => {
     await seed([
-      { slug: "a", tag: "Essay", citedBy: 3 },
-      { slug: "b", tag: "Entity", citedBy: 3 },
-      { slug: "c", tag: "Essay", citedBy: 0 },
+      {
+        slug: "dashboard",
+        tag: "Index",
+        citedBy: 50,
+        domain: "syntheses",
+        frontmatter: ["generated: true"],
+      },
+      { slug: "cited", tag: "Concept", citedBy: 9 },
     ]);
-    const { proposals } = await run(false, 3, 4);
-    const by = Object.fromEntries(proposals.map((p) => [p.slug, p.proposed]));
-    expect(by).toEqual({ a: "public", b: "unlisted", c: "unlisted" });
+    const { proposals } = await run({ target: 5, domainMin: 3 });
+    const dashboard = proposals.find((p) => p.slug === "dashboard");
+    expect(dashboard?.proposed).toBe("unlisted");
+    expect(dashboard?.reason).toBe("generated");
   });
 
-  it("sorts by proposed, citations desc, then translated first", async () => {
+  it("proposes the top --target by score, never local", async () => {
     await seed([
-      { slug: "u", tag: "Concept", citedBy: 1 },
-      { slug: "p-lo", tag: "Concept", citedBy: 20 },
-      { slug: "p-hi", tag: "Concept", citedBy: 25 },
-      { slug: "p-tr", tag: "Concept", citedBy: 20, translated: true },
+      { slug: "a", tag: "Essay", citedBy: 4 },
+      { slug: "b", tag: "Concept", citedBy: 3 },
+      { slug: "c", tag: "Entity", citedBy: 2 },
+      { slug: "d", tag: "Concept", citedBy: 1 },
     ]);
-    const { proposals } = await run();
-    expect(proposals.map((p) => p.slug)).toEqual(["p-hi", "p-tr", "p-lo", "u"]);
-    expect(proposals.find((p) => p.slug === "p-tr")?.translated).toBe(true);
+    const { proposals } = await run({ target: 2 });
+    expect(proposedBy(proposals)).toEqual({
+      a: "public",
+      b: "public",
+      c: "unlisted",
+      d: "unlisted",
+    });
+    expect(proposals.find((p) => p.slug === "c")?.reason).toBe(
+      "below target (rank 3)"
+    );
+    expect(proposals.some((p) => p.proposed === "local")).toBe(false);
+  });
+
+  it("guarantees each domain its top --domain-min before the target fills", async () => {
+    await seed([
+      { slug: "big-1", tag: "Concept", citedBy: 9, domain: "agent-systems" },
+      { slug: "big-2", tag: "Concept", citedBy: 8, domain: "agent-systems" },
+      { slug: "big-3", tag: "Concept", citedBy: 7, domain: "agent-systems" },
+      { slug: "small-1", tag: "Concept", citedBy: 2, domain: "formal-math" },
+      { slug: "small-2", tag: "Concept", citedBy: 1, domain: "formal-math" },
+      { slug: "small-3", tag: "Concept", citedBy: 0, domain: "formal-math" },
+    ]);
+    const { proposals } = await run({ target: 3, domainMin: 1 });
+    expect(proposals.filter((p) => p.proposed === "public").length).toBe(3);
+    expect(proposedBy(proposals)).toMatchObject({
+      "big-1": "public",
+      "big-2": "public",
+      "small-1": "public",
+      "small-2": "unlisted",
+    });
+    expect(proposals.find((p) => p.slug === "small-1")?.reason).toBe(
+      "domain minimum (rank 4)"
+    );
+  });
+
+  it("combines 0.6 AI with 0.4 age-adjusted citations and reports both", async () => {
+    await seed([
+      { slug: "graded", tag: "Essay", citedBy: 0, date: "2026-11-01" },
+      { slug: "peer", tag: "Essay", citedBy: 5, date: "2026-11-02" },
+    ]);
+    await writeCache({ graded: judgment({ score: 5 }) });
+    const { proposals, ai } = await run({ target: 1 });
+    const graded = proposals.find((p) => p.slug === "graded");
+    expect(graded).toMatchObject({ ai: 1, citationPct: 0, score: 0.6 });
+    expect(proposals.find((p) => p.slug === "peer")).toMatchObject({
+      ai: undefined,
+      citationPct: 1,
+      score: 1,
+    });
+    expect(ai).toMatchObject({ graded: 1, unjudged: 1 });
+    expect(toTsv(proposals).split("\n")[0]).toBe(
+      "slug\ttitle\ttag\tdomain\tdate\tcitations\tcitation_pct\tai\tscore\ttranslated\tcurrent\tsuggested\tproposed\treason\tai_reason"
+    );
+    expect(toTsv(proposals)).toContain(
+      "graded\tgraded\tEssay\tagent-systems\t2026-11-01\t0\t0.00\t1.00\t0.60\tno\t\tunlisted\tunlisted\tbelow target (rank 2)\tgrade 5"
+    );
+  });
+
+  it("lets a high AI grade lift a barely-cited article over a cited one", async () => {
+    await seed([
+      { slug: "quiet-gem", tag: "Essay", citedBy: 0, date: "2026-11-01" },
+      { slug: "popular", tag: "Essay", citedBy: 5, date: "2026-11-02" },
+    ]);
+    await writeCache({
+      "quiet-gem": judgment({ score: 5 }),
+      popular: judgment({ score: 1 }),
+    });
+    const { proposals } = await run({ target: 1 });
+    expect(proposedBy(proposals)).toEqual({
+      "quiet-gem": "public",
+      popular: "unlisted",
+    });
+  });
+
+  it("demotes an article the AI calls a duplicate of a higher-ranked one", async () => {
+    await seed([
+      { slug: "original", tag: "Concept", citedBy: 5, related: ["copy"] },
+      {
+        slug: "copy",
+        tag: "Concept",
+        citedBy: 4,
+        related: ["original"],
+      },
+      { slug: "other", tag: "Concept", citedBy: 1 },
+    ]);
+    await writeCache({
+      copy: judgment({ duplicateOf: "original" }),
+      // Pointing at a lower-ranked article demotes nothing.
+      original: judgment({ duplicateOf: "copy" }),
+    });
+    const { proposals } = await run({ target: 250 });
+    expect(proposedBy(proposals)).toEqual({
+      original: "public",
+      copy: "unlisted",
+      other: "public",
+    });
+    expect(proposals.find((p) => p.slug === "copy")?.reason).toBe(
+      "duplicate of original"
+    );
+  });
+
+  it("ignores a stale judgment whose sourceHash no longer matches", async () => {
+    await seed([{ slug: "edited", tag: "Concept", citedBy: 1 }]);
+    await writeCache({ edited: judgment({ sourceHash: "old", score: 5 }) });
+    const { proposals, ai } = await run();
+    expect(proposals[0]?.ai).toBeUndefined();
+    expect(ai).toMatchObject({ graded: 0, unjudged: 1 });
+  });
+
+  it("reports vault pages missing from articles-meta", async () => {
+    await seed([{ slug: "known", tag: "Concept" }]);
+    await writeFile(
+      join(wikiPath, "concepts", "fresh.md"),
+      '---\ntitle: "fresh"\n---\n\nBody\n'
+    );
+    const { notImported, proposals } = await run();
+    expect(notImported).toEqual(["fresh"]);
+    expect(proposals.map((p) => p.slug)).toEqual(["known"]);
   });
 });
 
@@ -165,17 +370,41 @@ describe("decided pages", () => {
         frontmatter: ["visibility: local"],
       },
     ]);
-    const { proposals } = await run();
+    const { proposals } = await run({ target: 1 });
     const kept = proposals.find((p) => p.slug === "kept");
     expect(kept).toMatchObject({
       current: "public",
       proposed: "public",
-      reason: "decided",
+      suggested: "unlisted",
+      reason: "decided; demote?",
     });
     expect(proposals.find((p) => p.slug === "gone")).toMatchObject({
       proposed: "local",
-      reason: "decided",
+      suggested: "public",
+      reason: "decided; promote?",
     });
+  });
+
+  it("flags nothing when the vault and the ranking agree", async () => {
+    await seed([
+      {
+        slug: "top",
+        tag: "Concept",
+        citedBy: 5,
+        frontmatter: ["visibility: public"],
+      },
+      {
+        slug: "low",
+        tag: "Concept",
+        citedBy: 0,
+        frontmatter: ["visibility: unlisted"],
+      },
+    ]);
+    const { proposals } = await run({ target: 1 });
+    expect(proposals.map((p) => [p.slug, p.proposed, p.reason])).toEqual([
+      ["top", "public", "decided"],
+      ["low", "unlisted", "decided"],
+    ]);
   });
 
   it("fails loudly on an invalid vault value", async () => {
@@ -193,7 +422,7 @@ describe("--retire", () => {
       { slug: "p", tag: "Concept", frontmatter: ["visibility: public"] },
       { slug: "n", tag: "Concept", citedBy: 99 },
     ]);
-    const { proposals } = await run(true);
+    const { proposals } = await run({ retire: true });
     const by = Object.fromEntries(
       proposals.map((p) => [p.slug, [p.proposed, p.reason]])
     );
