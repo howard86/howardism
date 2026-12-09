@@ -5,7 +5,12 @@ import { join } from "node:path";
 import { setVisibility } from "./apply.ts";
 import { applyTsv, buildProposals } from "./index.ts";
 import type { Judgment } from "./judge.ts";
-import { citationPercentiles, cohortOf, toTsv } from "./score.ts";
+import {
+  aiPercentiles,
+  citationPercentiles,
+  cohortOf,
+  toTsv,
+} from "./score.ts";
 
 const INVALID_VISIBILITY = /invalid visibility/u;
 const UNKNOWN_SLUG = /a-bad: unknown slug/u;
@@ -148,6 +153,34 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+describe("AI grade percentiles", () => {
+  it("spreads clustered grades across 0..1 and skips ungraded articles", () => {
+    const fact = (slug: string, ai?: number) => ({
+      citations: 0,
+      current: undefined,
+      date: "2026-01-01",
+      domain: "agent-systems",
+      slug,
+      tag: "Concept",
+      title: slug,
+      translated: false,
+      ...(ai === undefined ? {} : { ai }),
+    });
+    const pct = aiPercentiles([
+      fact("low", 0.75),
+      fact("tie-a", 0.81),
+      fact("tie-b", 0.81),
+      fact("high", 0.88),
+      fact("ungraded"),
+    ]);
+    expect(pct.get("low")).toBe(0);
+    expect(pct.get("tie-a")).toBe(0.5);
+    expect(pct.get("tie-b")).toBe(0.5);
+    expect(pct.get("high")).toBe(1);
+    expect(pct.has("ungraded")).toBe(false);
+  });
+});
+
 describe("cohort percentiles", () => {
   it("buckets by calendar quarter", () => {
     expect(cohortOf("2026-01-01")).toBe("2026-Q1");
@@ -268,7 +301,7 @@ describe("ranking", () => {
     );
   });
 
-  it("combines 0.6 AI with 0.4 age-adjusted citations and reports both", async () => {
+  it("combines 0.6 AI percentile with 0.4 age-adjusted citations and reports both", async () => {
     await seed([
       { slug: "graded", tag: "Essay", citedBy: 0, date: "2026-11-01" },
       { slug: "peer", tag: "Essay", citedBy: 5, date: "2026-11-02" },
@@ -276,7 +309,13 @@ describe("ranking", () => {
     await writeCache({ graded: judgment({ score: 5 }) });
     const { proposals, ai } = await run({ target: 1 });
     const graded = proposals.find((p) => p.slug === "graded");
-    expect(graded).toMatchObject({ ai: 1, citationPct: 0, score: 0.6 });
+    // The only graded article sits at the middle of the grade ranking.
+    expect(graded).toMatchObject({
+      ai: 1,
+      aiPct: 0.5,
+      citationPct: 0,
+      score: 0.3,
+    });
     expect(proposals.find((p) => p.slug === "peer")).toMatchObject({
       ai: undefined,
       citationPct: 1,
@@ -284,10 +323,10 @@ describe("ranking", () => {
     });
     expect(ai).toMatchObject({ graded: 1, unjudged: 1 });
     expect(toTsv(proposals).split("\n")[0]).toBe(
-      "slug\ttitle\ttag\tdomain\tdate\tcitations\tcitation_pct\tai\tscore\ttranslated\tcurrent\tsuggested\tproposed\treason\tai_reason"
+      "slug\ttitle\ttag\tdomain\tdate\tcitations\tcitation_pct\tai\tai_pct\tscore\ttranslated\tcurrent\tsuggested\tproposed\treason\tai_reason"
     );
     expect(toTsv(proposals)).toContain(
-      "graded\tgraded\tEssay\tagent-systems\t2026-11-01\t0\t0.00\t1.00\t0.60\tno\t\tunlisted\tunlisted\tbelow target (rank 2)\tgrade 5"
+      "graded\tgraded\tEssay\tagent-systems\t2026-11-01\t0\t0.00\t1.00\t0.50\t0.30\tno\t\tunlisted\tunlisted\tbelow target (rank 2)\tgrade 5"
     );
   });
 
@@ -307,7 +346,7 @@ describe("ranking", () => {
     });
   });
 
-  it("demotes an article the AI calls a duplicate of a higher-ranked one", async () => {
+  it("notes, but never demotes, an article the AI calls a duplicate of a higher-ranked one", async () => {
     await seed([
       { slug: "original", tag: "Concept", citedBy: 5, related: ["copy"] },
       {
@@ -320,18 +359,19 @@ describe("ranking", () => {
     ]);
     await writeCache({
       copy: judgment({ duplicateOf: "original" }),
-      // Pointing at a lower-ranked article demotes nothing.
+      // Pointing at a lower-ranked article notes nothing.
       original: judgment({ duplicateOf: "copy" }),
     });
     const { proposals } = await run({ target: 250 });
     expect(proposedBy(proposals)).toEqual({
       original: "public",
-      copy: "unlisted",
+      copy: "public",
       other: "public",
     });
     expect(proposals.find((p) => p.slug === "copy")?.reason).toBe(
-      "duplicate of original"
+      "rank 2; possible duplicate of original"
     );
+    expect(proposals.find((p) => p.slug === "original")?.reason).toBe("rank 1");
   });
 
   it("ignores a stale judgment whose sourceHash no longer matches", async () => {

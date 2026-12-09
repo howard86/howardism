@@ -42,11 +42,13 @@ export interface ArticleFacts {
 export type ProposedVisibility = ArticleVisibility | "";
 
 export interface Proposal extends ArticleFacts {
+  /** Percentile (0..1) of `ai` among every graded article; absent when unjudged. */
+  aiPct?: number;
   /** Percentile (0..1) of `citations` within the article's date cohort. */
   citationPct: number;
   proposed: ProposedVisibility;
   reason: string;
-  /** `0.6 * ai + 0.4 * citationPct`, or `citationPct` alone when unjudged. */
+  /** `0.6 * aiPct + 0.4 * citationPct`, or `citationPct` alone when unjudged. */
   score: number;
   /** What the ranking would choose, whatever the vault already decided. */
   suggested: "public" | "unlisted";
@@ -115,12 +117,49 @@ export function citationPercentiles(
   return out;
 }
 
-export const combinedScore = (ai: number | undefined, citationPct: number) =>
-  ai === undefined
+/**
+ * Percentile rank (0..1) of each graded article's AI grade among all graded
+ * articles. The engine grades leniently (most articles land at 4 of 5), so the
+ * raw grade barely separates articles; ranked like citations, it carries the
+ * same weight. Ties share the middle of their block; a lone grade scores 0.5.
+ */
+export function aiPercentiles(
+  facts: readonly ArticleFacts[]
+): Map<string, number> {
+  const grades = facts.flatMap((f) => (f.ai === undefined ? [] : [f.ai]));
+  const out = new Map<string, number>();
+  for (const f of facts) {
+    if (f.ai === undefined) {
+      continue;
+    }
+    if (grades.length < 2) {
+      out.set(f.slug, 0.5);
+      continue;
+    }
+    let less = 0;
+    let equal = 0;
+    for (const g of grades) {
+      if (g < f.ai) {
+        less += 1;
+      } else if (g === f.ai) {
+        equal += 1;
+      }
+    }
+    out.set(f.slug, (less + (equal - 1) / 2) / (grades.length - 1));
+  }
+  return out;
+}
+
+export const combinedScore = (
+  aiPct: number | undefined,
+  citationPct: number
+) =>
+  aiPct === undefined
     ? citationPct
-    : AI_WEIGHT * ai + (1 - AI_WEIGHT) * citationPct;
+    : AI_WEIGHT * aiPct + (1 - AI_WEIGHT) * citationPct;
 
 interface Scored {
+  aiPct?: number;
   citationPct: number;
   facts: ArticleFacts;
   score: number;
@@ -141,8 +180,11 @@ interface Choice {
  * What the ranking would choose for every article. `moc-*` hubs are always
  * public (domain pages render them) and vault-generated pages never are, not
  * even to fill a domain minimum. Every other article, Index included, is
- * ranked by score: a duplicate of a higher-ranked article is unlisted, then
- * each domain's top `domainMin` are public, then the rest of the top `target`.
+ * ranked by score: each domain's top `domainMin` are public, then the rest of
+ * the top `target`. An AI-flagged duplicate of a higher-ranked article is only
+ * noted in its reason: the flag misfires on articles that share a subject
+ * (`reward-hacking` against `evaluation-awareness-and-grader-gaming`), so the
+ * author decides.
  */
 function choose(
   ranked: readonly Scored[],
@@ -150,6 +192,7 @@ function choose(
 ): Map<string, Choice> {
   const order = new Map(ranked.map((s, i) => [s.facts.slug, i]));
   const choices = new Map<string, Choice>();
+  const duplicates = new Map<string, string>();
   const eligible: Scored[] = [];
   for (const scored of ranked) {
     const { slug, duplicateOf } = scored.facts;
@@ -162,13 +205,8 @@ function choose(
       continue;
     }
     const at = duplicateOf ? order.get(duplicateOf) : undefined;
-    const self = order.get(slug) ?? 0;
-    if (duplicateOf && at !== undefined && at < self) {
-      choices.set(slug, {
-        suggested: "unlisted",
-        reason: `duplicate of ${duplicateOf}`,
-      });
-      continue;
+    if (duplicateOf && at !== undefined && at < (order.get(slug) ?? 0)) {
+      duplicates.set(slug, duplicateOf);
     }
     eligible.push(scored);
   }
@@ -213,6 +251,11 @@ function choose(
         reason: `domain minimum (rank ${position})`,
       });
     }
+    const original = duplicates.get(facts.slug);
+    const choice = choices.get(facts.slug);
+    if (original && choice) {
+      choice.reason += `; possible duplicate of ${original}`;
+    }
   });
   return choices;
 }
@@ -233,20 +276,33 @@ export function rank(
   options: RankOptions
 ): Proposal[] {
   const pct = citationPercentiles(facts);
+  const aiPct = aiPercentiles(facts);
   const ranked: Scored[] = facts
     .map((f) => {
       const citationPct = pct.get(f.slug) ?? 0.5;
-      return { facts: f, citationPct, score: combinedScore(f.ai, citationPct) };
+      const graded = aiPct.get(f.slug);
+      return {
+        facts: f,
+        aiPct: graded,
+        citationPct,
+        score: combinedScore(graded, citationPct),
+      };
     })
     .sort(byScore);
   const choices = choose(ranked, options);
 
-  return ranked.map(({ facts: f, citationPct, score }) => {
+  return ranked.map(({ facts: f, aiPct: graded, citationPct, score }) => {
     const choice = choices.get(f.slug) ?? {
       suggested: "unlisted" as const,
       reason: "",
     };
-    const base = { ...f, citationPct, score, suggested: choice.suggested };
+    const base = {
+      ...f,
+      aiPct: graded,
+      citationPct,
+      score,
+      suggested: choice.suggested,
+    };
     const { current } = f;
     if (options.retire) {
       if (current === "unlisted") {
@@ -298,6 +354,7 @@ export const TSV_HEADER = [
   "citations",
   "citation_pct",
   "ai",
+  "ai_pct",
   "score",
   "translated",
   "current",
@@ -322,6 +379,7 @@ export function toTsv(proposals: readonly Proposal[]): string {
       String(p.citations),
       fixed(p.citationPct),
       fixed(p.ai),
+      fixed(p.aiPct),
       fixed(p.score),
       p.translated ? "yes" : "no",
       p.current ?? "",
