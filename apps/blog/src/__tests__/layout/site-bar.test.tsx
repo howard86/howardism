@@ -30,6 +30,8 @@ const HEADINGS: ArticleHeading[] = [
 ];
 const THEME_SWITCH_NAME = /switch to (?:light|dark) mode/iu;
 const RSS_LINK_NAME = /rss/iu;
+const REMOVED_LANGUAGE_LINK_NAME = /Read in (?<language>English|Chinese)/iu;
+const CHINESE_LANGUAGE_LINK_NAME = /繁體中文/iu;
 
 function Providers({ children }: { children: ReactNode }) {
   return (
@@ -67,7 +69,7 @@ function expectGlobalControls() {
     screen.getAllByRole("button", { name: "Search articles" })
   ).toHaveLength(1);
   expect(
-    screen.getAllByRole("button", { name: "Display settings" })
+    screen.getAllByRole("button", { name: "Display and language" })
   ).toHaveLength(1);
   expect(screen.getAllByRole("button", { name: "Menu" })).toHaveLength(1);
   expect(screen.queryByRole("button", { name: THEME_SWITCH_NAME })).toBeNull();
@@ -95,7 +97,7 @@ describe("SiteBar", () => {
     expectGlobalControls();
   });
 
-  it("marks Articles active in zh-TW and links back to English", () => {
+  it("marks Articles active in zh-TW without a primary language link", () => {
     renderSiteBar("/zh-TW/articles");
     expect(
       screen
@@ -103,15 +105,15 @@ describe("SiteBar", () => {
         .getAttribute("aria-current")
     ).toBe("page");
     expect(
-      screen.getByRole("link", { name: "Read in English" }).getAttribute("href")
-    ).toBe("/articles");
+      screen.queryByRole("link", { name: REMOVED_LANGUAGE_LINK_NAME })
+    ).toBeNull();
   });
 
-  it("uses the article translation href in the language switch", () => {
+  it("does not render a language link in the primary header", () => {
     renderSiteBar("/articles/example", true, "/zh-TW/articles/example");
     expect(
-      screen.getByRole("link", { name: "Read in Chinese" }).getAttribute("href")
-    ).toBe("/zh-TW/articles/example");
+      screen.queryByRole("link", { name: REMOVED_LANGUAGE_LINK_NAME })
+    ).toBeNull();
   });
 
   it("opens contents from the running head", async () => {
@@ -136,7 +138,7 @@ describe("SiteBar", () => {
     expect(screen.queryByRole("button", { name: "Contents" })).toBeNull();
   });
 
-  it("opens the mobile menu with routes and language choices only", async () => {
+  it("opens the mobile menu with routes and no language choices", async () => {
     renderSiteBar("/");
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     const dialog = await screen.findByRole("dialog");
@@ -148,8 +150,10 @@ describe("SiteBar", () => {
     for (const route of ["Home", "Articles", "Questions", "Shelf"]) {
       expect(navigation.getByRole("link", { name: route })).toBeTruthy();
     }
-    expect(menu.getByText("English")).toBeTruthy();
-    expect(menu.getByRole("link", { name: "繁體中文" })).toBeTruthy();
+    expect(menu.queryByText("English")).toBeNull();
+    expect(
+      menu.queryByRole("link", { name: CHINESE_LANGUAGE_LINK_NAME })
+    ).toBeNull();
     expect(menu.queryByRole("link", { name: RSS_LINK_NAME })).toBeNull();
     expect(menu.queryByText("Quick Navigation")).toBeNull();
   });

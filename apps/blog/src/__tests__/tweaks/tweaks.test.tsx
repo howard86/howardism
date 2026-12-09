@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import {
   cleanup,
   fireEvent,
@@ -24,6 +24,12 @@ import {
 } from "@/components/tweaks/tweaks-provider";
 import { DEFAULT_TWEAKS, TWEAKS_STORAGE_KEY } from "@/components/tweaks/types";
 import { resetReadingStoreCache } from "@/lib/reading-store";
+import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
+
+let pathname = "/";
+mock.module("next/navigation", () =>
+  createNextNavigationMock({ usePathname: () => pathname })
+);
 
 afterEach(() => {
   cleanup();
@@ -32,7 +38,7 @@ afterEach(() => {
   resetReadingStoreCache();
 });
 
-const READER_SETTINGS_LABEL = /display settings/iu;
+const READER_SETTINGS_LABEL = /display and language/iu;
 const FOCUS_LABEL = /hide the site bar/iu;
 
 // ── InitTweaksScript ────────────────────────────────────────────────────────
@@ -211,6 +217,7 @@ describe("reader-settings", () => {
   });
 
   it("shows theme and text size on non-article pages and applies theme", async () => {
+    pathname = "/";
     render(
       <TweaksProvider>
         <ReaderSettings />
@@ -225,12 +232,85 @@ describe("reader-settings", () => {
     expect(
       screen.getByRole("group", { name: "Select text size" })
     ).not.toBeNull();
+    expect(
+      screen.getByRole("region", { name: "Language · 語言" })
+    ).not.toBeNull();
     expect(screen.queryByRole("region", { name: "Focus mode" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Reading data" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Dark" }));
     await waitFor(() =>
       expect(document.documentElement.classList.contains("dark")).toBe(true)
     );
+  });
+
+  it("links to English from a Chinese route", async () => {
+    pathname = "/zh-TW/articles";
+    render(
+      <TweaksProvider>
+        <ReaderSettings />
+      </TweaksProvider>
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: READER_SETTINGS_LABEL })
+    );
+    const currentLanguage = await screen.findByText("繁體中文", {
+      selector: '[aria-current="true"]',
+    });
+    expect(currentLanguage.className).toContain("bg-card");
+    expect(currentLanguage.className).toContain("text-foreground");
+    expect(currentLanguage.className).toContain("shadow-paper");
+    expect(
+      (await screen.findByRole("link", { name: "English" })).getAttribute(
+        "href"
+      )
+    ).toBe("/articles");
+  });
+
+  it("uses the translation href and closes after selecting it", async () => {
+    pathname = "/articles/example";
+    render(
+      <TweaksProvider>
+        <ArticleNavProvider>
+          <PublishArticleNav
+            headings={[]}
+            slug="example"
+            translationHref="/zh-TW/articles/example"
+          />
+          <ReaderSettings />
+        </ArticleNavProvider>
+      </TweaksProvider>
+    );
+    const trigger = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
+    fireEvent.click(trigger);
+    const link = await screen.findByRole("link", { name: "繁體中文" });
+    expect(link.getAttribute("href")).toBe("/zh-TW/articles/example");
+    fireEvent.click(link);
+    await waitFor(() =>
+      expect(trigger.getAttribute("aria-expanded")).toBe("false")
+    );
+  });
+
+  it("labels the Chinese index fallback on an English non-article route", async () => {
+    pathname = "/questions";
+    render(
+      <TweaksProvider>
+        <ReaderSettings />
+      </TweaksProvider>
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: READER_SETTINGS_LABEL })
+    );
+    const currentLanguage = await screen.findByText("English", {
+      selector: '[aria-current="true"]',
+    });
+    expect(currentLanguage.className).toContain("bg-card");
+    expect(currentLanguage.className).toContain("text-foreground");
+    expect(currentLanguage.className).toContain("shadow-paper");
+    expect(
+      (
+        await screen.findByRole("link", { name: "繁體中文文章 →" })
+      ).getAttribute("href")
+    ).toBe("/zh-TW/articles");
   });
 
   it("shows article reading controls when article navigation is published", async () => {

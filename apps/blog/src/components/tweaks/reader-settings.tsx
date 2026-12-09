@@ -6,9 +6,12 @@ import {
   PopoverTrigger,
 } from "@howardism/ui/components/popover";
 import { Toggle } from "@howardism/ui/components/toggle";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { useArticleNav } from "@/components/article-nav-context";
+import { InternalLink } from "@/components/internal-link";
+import { languageSwitch } from "@/utils/locale";
 
 import { useTweaks } from "./tweaks-provider";
 import type { TextSize } from "./types";
@@ -25,6 +28,10 @@ const MODES = [
 
 const PILL_TOGGLE =
   "rounded-full data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-paper";
+const CURRENT_PILL =
+  "bg-card text-foreground shadow-paper rounded-full px-3 py-1.5 text-sm";
+const LINK_PILL =
+  "text-muted-foreground hover:text-foreground rounded-full px-3 py-1.5 text-sm transition-colors";
 
 /**
  * Site-wide display controls, with article-only reading controls when the
@@ -92,7 +99,10 @@ export function ReaderSettings() {
   const { state, setFocusMode, setMode, setTapToScroll, setTextSize } =
     useTweaks();
   const articleNav = useArticleNav();
+  const pathname = usePathname();
+  const language = languageSwitch(pathname, articleNav?.translationHref);
   const [open, setOpen] = useState(false);
+  const closeSettings = useCallback(() => setOpen(false), []);
 
   // Focus mode collapses the bar this popover is anchored to, so close it too.
   const handleFocusMode = useCallback(
@@ -128,7 +138,7 @@ export function ReaderSettings() {
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
-        aria-label="Display settings"
+        aria-label="Display and language"
         className="font-display text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 items-center justify-center rounded-full text-[15px] transition-colors"
       >
         <span aria-hidden="true">Aa</span>
@@ -218,6 +228,46 @@ export function ReaderSettings() {
               </section>
             </>
           ) : null}
+          <section
+            aria-label="Language · 語言"
+            className="border-border border-t pt-4"
+          >
+            <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
+              Language · 語言
+            </div>
+            <div className="bg-background-2 inline-flex gap-1.5 rounded-full p-1">
+              {language.isChinese ? (
+                <InternalLink
+                  className={LINK_PILL}
+                  href={language.href}
+                  hrefLang="en"
+                  lang="en"
+                  onClick={closeSettings}
+                >
+                  English
+                </InternalLink>
+              ) : (
+                <span aria-current="true" className={CURRENT_PILL} lang="en">
+                  English
+                </span>
+              )}
+              {language.isChinese ? (
+                <span aria-current="true" className={CURRENT_PILL} lang="zh-TW">
+                  繁體中文
+                </span>
+              ) : (
+                <InternalLink
+                  className={LINK_PILL}
+                  href={language.href}
+                  hrefLang="zh-TW"
+                  lang="zh-TW"
+                  onClick={closeSettings}
+                >
+                  {language.targetIsIndex ? "繁體中文文章 →" : "繁體中文"}
+                </InternalLink>
+              )}
+            </div>
+          </section>
         </div>
       </PopoverContent>
     </Popover>
