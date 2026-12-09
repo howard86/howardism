@@ -215,6 +215,10 @@ export function buildEngineArgv(
       ...(skipGitRepoCheck ? ["--skip-git-repo-check"] : []),
       "--json",
       "--ignore-user-config",
+      // Without the user config, codex defaults to asking for approval, which
+      // `exec` cannot do: it rejects each request and prints a warning per run.
+      "-c",
+      'approval_policy="never"',
       "-m",
       model ?? DEFAULT_CODEX_MODEL,
       "-c",
