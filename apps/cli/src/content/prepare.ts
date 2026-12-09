@@ -17,7 +17,8 @@ import {
   SampleLockSchema,
 } from "@howardism/article-contract/manifests/sample-release";
 import { runWithConcurrency } from "../concurrency";
-import { BLOG_ROOT, contentPaths } from "./paths";
+import { BLOG_ROOT, contentPaths, RETIRED_ARTICLES_FILE } from "./paths";
+import type { RetiredArticle } from "./production-scope";
 import { projectProductionScope } from "./production-scope";
 import { loadRelease } from "./publish";
 import { decodeObject, inventory, objectKey, sha256 } from "./release";
@@ -296,6 +297,7 @@ export async function prepareContent<T = void>(
       let releaseSha256: string | undefined;
       let materializedHashes = new Map<string, string>();
       let reported = false;
+      let retired: RetiredArticle[] = [];
       try {
         await ensureDirectory(candidate.articles);
         await ensureDirectory(candidate.translated);
@@ -320,7 +322,7 @@ export async function prepareContent<T = void>(
         } = materialized);
         await fillMissingOptionalManifests(temp, materializedHashes);
         if (scope === "production") {
-          await projectCandidate(temp, materializedHashes);
+          retired = await projectCandidate(temp, materializedHashes);
         }
         await validateSnapshot(temp, options.profile);
         const treePaths = [
@@ -364,6 +366,7 @@ export async function prepareContent<T = void>(
           resolve(blogRoot, ".content-state.json"),
           `${JSON.stringify({ schemaVersion: 1, profile: options.profile, scope, ...(releaseSha256 ? { releaseSha256 } : {}), materializedTreeSha256: sha256(JSON.stringify(tree)), materializedFiles: await fileSizes(active.root, options.profile) })}\n`
         );
+        await writeRetiredList(blogRoot, scope, retired);
         metrics.elapsedMs = Math.round(performance.now() - started);
         reportPreparation(options, metrics, releaseSha256);
         reported = true;
@@ -748,11 +751,32 @@ async function copyFixtures(
  * Narrow a full candidate to production and keep its recorded digests exact:
  * the materialized-tree check rehashes every file the projection rewrote.
  */
+/**
+ * `pages:redirects` turns each article a production prepare dropped into a
+ * redirect; a non-production tree drops nothing, so it leaves no list behind.
+ */
+async function writeRetiredList(
+  blogRoot: string,
+  scope: ContentScope,
+  retired: readonly RetiredArticle[]
+): Promise<void> {
+  const path = resolve(blogRoot, RETIRED_ARTICLES_FILE);
+  if (scope === "production") {
+    await Bun.write(
+      path,
+      `${JSON.stringify({ schemaVersion: 1, articles: retired }, null, 2)}\n`
+    );
+  } else {
+    await rm(path, { force: true });
+  }
+}
+
 async function projectCandidate(
   temp: string,
   hashes: Map<string, string>
-): Promise<void> {
-  const { counts, digests, removed } = await projectProductionScope(temp);
+): Promise<RetiredArticle[]> {
+  const { counts, digests, removed, retired } =
+    await projectProductionScope(temp);
   for (const path of removed) {
     hashes.delete(path);
   }
@@ -762,6 +786,7 @@ async function projectCandidate(
   process.stderr.write(
     `Production content scope: ${counts.public} public, ${counts.unlisted} unlisted (built, not searchable), ${counts.local} local removed (${removed.length} files)\n`
   );
+  return retired;
 }
 
 function reportPreparation(

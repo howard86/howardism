@@ -6,6 +6,7 @@ import { redirects } from "../../../blog/src/config/redirects";
 import {
   expandRedirects,
   renderRedirectStub,
+  retiredArticleRules,
   writeStubs,
 } from "../pages-export/redirects";
 
@@ -59,6 +60,49 @@ describe("writeStubs", () => {
       );
     } finally {
       await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("retiredArticleRules", () => {
+  it("redirects a retired article's EN and zh-TW URLs to its domain page", async () => {
+    const blogRoot = await mkdtemp(join(tmpdir(), "retired-"));
+    try {
+      expect(await retiredArticleRules(blogRoot)).toEqual([]);
+      await writeFile(
+        join(blogRoot, ".content-retired.json"),
+        JSON.stringify({
+          schemaVersion: 1,
+          articles: [
+            { slug: "gone", domain: "agent-systems" },
+            { slug: "orphan", domain: null },
+          ],
+        })
+      );
+      expect(await retiredArticleRules(blogRoot)).toEqual([
+        {
+          source: "/articles/gone",
+          destination: "/articles/domain/agent-systems",
+          permanent: true,
+        },
+        {
+          source: "/zh-TW/articles/gone",
+          destination: "/articles/domain/agent-systems",
+          permanent: true,
+        },
+        {
+          source: "/articles/orphan",
+          destination: "/articles",
+          permanent: true,
+        },
+        {
+          source: "/zh-TW/articles/orphan",
+          destination: "/articles",
+          permanent: true,
+        },
+      ]);
+    } finally {
+      await rm(blogRoot, { recursive: true, force: true });
     }
   });
 });

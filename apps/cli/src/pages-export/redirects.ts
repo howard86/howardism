@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { WIKI_DOMAINS } from "@howardism/article-contract";
 import type { RedirectRule } from "../../../blog/src/config/redirects";
 import { redirects } from "../../../blog/src/config/redirects";
-import { BLOG_ROOT } from "../content/paths";
+import { BLOG_ROOT, RETIRED_ARTICLES_FILE } from "../content/paths";
 
 const PARAM_PATTERN = /:(?<name>\w+)/u;
 const CANONICAL_ORIGIN = "https://www.howard86.com";
@@ -86,14 +86,46 @@ export async function writeStubs(
   return { written: stubs.length, replaced };
 }
 
+interface RetiredArticles {
+  articles: { domain: string | null; slug: string }[];
+}
+
+/**
+ * A `local` article the production prepare dropped (see
+ * `RETIRED_ARTICLES_FILE`) has no page, so its URL, indexed while it was
+ * public, would 404. Send it to its domain page instead, the closest surviving
+ * listing; the zh-TW URL too, since there is no zh-TW domain page. No list
+ * (any build that is not a production prepare) means no rules.
+ */
+export async function retiredArticleRules(
+  blogRoot: string = BLOG_ROOT
+): Promise<RedirectRule[]> {
+  const file = Bun.file(join(blogRoot, RETIRED_ARTICLES_FILE));
+  if (!(await file.exists())) {
+    return [];
+  }
+  const { articles } = (await file.json()) as RetiredArticles;
+  return articles.flatMap(({ slug, domain }) => {
+    const destination = domain ? `/articles/domain/${domain}` : "/articles";
+    return [
+      { source: `/articles/${slug}`, destination, permanent: true },
+      { source: `/zh-TW/articles/${slug}`, destination, permanent: true },
+    ];
+  });
+}
+
 async function main() {
   if (!existsSync(OUT_DIR)) {
     console.error(`pages-redirects: ${OUT_DIR} not found; build first`);
     process.exit(1);
   }
-  const { written, replaced } = await writeStubs(OUT_DIR);
+  const retired = await retiredArticleRules();
+  const { written, replaced } = await writeStubs(OUT_DIR, [
+    ...redirects,
+    ...retired,
+  ]);
   console.log(
-    `pages-redirects: wrote ${written} stubs (${replaced} replaced pages)`
+    `pages-redirects: wrote ${written} stubs (${replaced} replaced pages, ${retired.length / 2} retired articles)`
   );
 }
 

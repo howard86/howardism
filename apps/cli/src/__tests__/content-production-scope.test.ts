@@ -9,7 +9,10 @@ import {
 } from "../articles-meta";
 import type { PreparationMetrics } from "../content/prepare";
 import { prepareContent, preparedScope, selectScope } from "../content/prepare";
-import { projectProductionScope } from "../content/production-scope";
+import {
+  projectProductionScope,
+  unlinkRemovedArticles,
+} from "../content/production-scope";
 import {
   inventory,
   objectKey,
@@ -150,8 +153,14 @@ async function createScopedContent(root: string): Promise<void> {
     generatedOn: "2026-01-01",
     byConcept: [KEPT, "zz-local-own", "zz-unlisted"].map((slug) => ({
       domain: DOMAIN,
-      questions: ["Why?"],
-      resolved: [],
+      questions: [
+        "Why?",
+        {
+          kind: null,
+          text: "See [Gone](/articles/zz-local-own/#why) and [Hidden](/articles/zz-unlisted/).",
+        },
+      ],
+      resolved: ["Settled by [Gone](/articles/zz-local-shared)."],
       slug,
       title: slug,
     })),
@@ -186,7 +195,7 @@ async function createScopedContent(root: string): Promise<void> {
         no: 1,
         resolved: [
           { slug: "zz-local-own", text: "Settled" },
-          { slug: KEPT, text: "Kept" },
+          { slug: KEPT, text: "Kept, see [Gone](/articles/zz-local-own/)" },
         ],
         revised: [KEPT, "zz-local-shared"],
         sourcesGained: { "zz-local-own": ["Only local"], [KEPT]: ["Shared"] },
@@ -221,6 +230,10 @@ test("local articles leave production entirely; unlisted ones leave the browser-
     unlisted: 1,
     local: 2,
   });
+  expect(projection.retired).toEqual([
+    { slug: "zz-local-own", domain: DOMAIN },
+    { slug: "zz-local-shared", domain: DOMAIN },
+  ]);
   expect(projection.removed.sort()).toEqual([
     "content/articles-zh-TW/zz-local-own.mdx",
     "content/articles/zz-local-own.mdx",
@@ -269,6 +282,17 @@ test("local articles leave production entirely; unlisted ones leave the browser-
       (c: { slug: string }) => c.slug
     )
   ).toEqual([KEPT]);
+  // A link to a removed article keeps its text; one to an unlisted page stays.
+  expect((await json(root, "open-questions.json")).byConcept[0]).toMatchObject({
+    questions: [
+      "Why?",
+      {
+        kind: null,
+        text: "See Gone and [Hidden](/articles/zz-unlisted/).",
+      },
+    ],
+    resolved: ["Settled by Gone."],
+  });
   expect((await json(root, "wiki-sources.json")).sources).toEqual([
     { citedBy: [KEPT], kind: "article", title: "Shared" },
   ]);
@@ -282,7 +306,7 @@ test("local articles leave production entirely; unlisted ones leave the browser-
     date: "2026-02-01",
     new: ["zz-unlisted"],
     no: 1,
-    resolved: [{ slug: KEPT, text: "Kept" }],
+    resolved: [{ slug: KEPT, text: "Kept, see Gone" }],
     revised: [KEPT],
     sourcesGained: { [KEPT]: ["Shared"] },
   });
@@ -365,10 +389,21 @@ test("a prepared tree is reused only under the scope it was projected for", asyn
     Bun.file(resolve(active, "content/articles/zz-local-own.mdx")).exists();
   const state = async () =>
     await Bun.file(resolve(blogRoot, ".content-state.json")).json();
+  const retiredList = async () => {
+    const file = Bun.file(resolve(blogRoot, ".content-retired.json"));
+    return (await file.exists()) ? await file.json() : null;
+  };
 
   expect((await prepare("production")).requiredObjects).toBeGreaterThan(0);
   expect((await state()).scope).toBe("production");
   expect(await localPage()).toBe(false);
+  expect(await retiredList()).toEqual({
+    schemaVersion: 1,
+    articles: [
+      { slug: "zz-local-own", domain: DOMAIN },
+      { slug: "zz-local-shared", domain: DOMAIN },
+    ],
+  });
   expect(
     await Bun.file(resolve(active, "content/articles/zz-unlisted.mdx")).exists()
   ).toBe(true);
@@ -378,8 +413,22 @@ test("a prepared tree is reused only under the scope it was projected for", asyn
   expect((await prepare("all")).requiredObjects).toBeGreaterThan(0);
   expect((await state()).scope).toBe("all");
   expect(await localPage()).toBe(true);
+  // A full tree drops nothing, so no stale list survives for pages:redirects.
+  expect(await retiredList()).toBeNull();
   expect((await prepare("all")).requiredObjects).toBe(0);
 
   expect((await prepare("production")).requiredObjects).toBeGreaterThan(0);
   expect(await localPage()).toBe(false);
+});
+
+test("unlinkRemovedArticles drops only links to removed article pages", () => {
+  const removed = new Set(["gone"]);
+  expect(
+    unlinkRemovedArticles(
+      "[A](/articles/gone) [B](/articles/gone/#x) [C](/articles/kept/) [D](/articles/domain/gone/) [E](https://x.test/articles/gone)",
+      removed
+    )
+  ).toBe(
+    "A B [C](/articles/kept/) [D](/articles/domain/gone/) [E](https://x.test/articles/gone)"
+  );
 });

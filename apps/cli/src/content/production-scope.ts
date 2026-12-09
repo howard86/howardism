@@ -19,10 +19,18 @@ import { sha256 } from "./release";
  * keep its per-path digests exact: `digests` holds every rewritten manifest,
  * `removed` every deleted file (content-root-relative paths).
  */
+/** A `local` article production dropped, with the domain its old URL redirects to. */
+export interface RetiredArticle {
+  domain: string | null;
+  slug: string;
+}
+
 export interface ProductionProjection {
   counts: Record<ArticleVisibility, number>;
   digests: Map<string, string>;
   removed: string[];
+  /** Every dropped `local` article, so the Pages export can redirect its URL. */
+  retired: RetiredArticle[];
 }
 
 type SlugRecord<V> = Record<string, V>;
@@ -33,13 +41,36 @@ interface CorpusState {
   sources: SlugRecord<unknown>;
 }
 
+/** `[text](/articles/<slug>…)`: an inline markdown link to an article page. */
+const ARTICLE_LINK =
+  /\[(?<text>[^\]\n]+)\]\(\/articles\/(?<slug>[a-z0-9-]+)\/?(?:[#?][^)\s]*)?\)/gu;
+
+/**
+ * Open-question and resolved-question text carries the vault's inline markup,
+ * links to other articles included. A link to a removed article would 404, so
+ * it keeps its text and loses its target. The blog cannot do this when it
+ * renders: `/questions` reads the manifest in the browser, which has no
+ * article list.
+ */
+export function unlinkRemovedArticles(
+  text: string,
+  removed: ReadonlySet<string>
+): string {
+  return text.replace(ARTICLE_LINK, (link, ...args) => {
+    const groups = args.at(-1) as { slug: string; text: string };
+    return removed.has(groups.slug) ? groups.text : link;
+  });
+}
+
+type QuestionEntry = string | { text: string };
+
 interface ReleaseHistory {
   base: CorpusState | null;
   head: CorpusState;
   notes: SlugRecord<unknown>;
   releases: {
     new: string[];
-    resolved: { slug: string }[];
+    resolved: { slug: string; text: string }[];
     revised: string[];
     sourcesGained: SlugRecord<unknown>;
   }[];
@@ -88,6 +119,13 @@ export async function projectProductionScope(
     counts,
     digests: new Map(),
     removed: [],
+    retired: meta.articles
+      .filter((article) => local.has(article.slug))
+      .map((article) => ({
+        slug: article.slug,
+        domain: article.meta.domain ?? null,
+      }))
+      .sort((a, b) => a.slug.localeCompare(b.slug)),
   };
   if (hidden.size === 0) {
     return projection;
@@ -148,13 +186,27 @@ export async function projectProductionScope(
       entries: raw.entries.filter((entry) => !hidden.has(entry.slug)),
     })
   );
-  await rewrite<{ byConcept: { slug: string }[] }>(
-    "open-questions.json",
-    (raw) => ({
-      ...raw,
-      byConcept: raw.byConcept.filter((concept) => !hidden.has(concept.slug)),
-    })
-  );
+  const unlink = (text: string) => unlinkRemovedArticles(text, local);
+  const unlinkEntry = (entry: QuestionEntry): QuestionEntry =>
+    typeof entry === "string"
+      ? unlink(entry)
+      : { ...entry, text: unlink(entry.text) };
+  await rewrite<{
+    byConcept: {
+      questions: QuestionEntry[];
+      resolved?: string[];
+      slug: string;
+    }[];
+  }>("open-questions.json", (raw) => ({
+    ...raw,
+    byConcept: raw.byConcept
+      .filter((concept) => !hidden.has(concept.slug))
+      .map((concept) => ({
+        ...concept,
+        questions: concept.questions.map(unlinkEntry),
+        ...(concept.resolved ? { resolved: concept.resolved.map(unlink) } : {}),
+      })),
+  }));
   await rewrite<{ sources: { citedBy: string[] }[] }>(
     "wiki-sources.json",
     (raw) => ({
@@ -185,7 +237,9 @@ export async function projectProductionScope(
     releases: raw.releases.map((release) => ({
       ...release,
       new: release.new.filter(kept),
-      resolved: release.resolved.filter((question) => kept(question.slug)),
+      resolved: release.resolved
+        .filter((question) => kept(question.slug))
+        .map((question) => ({ ...question, text: unlink(question.text) })),
       revised: release.revised.filter(kept),
       sourcesGained: keptRecord(release.sourcesGained),
     })),
