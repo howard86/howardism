@@ -3,12 +3,15 @@
  * characters — `code`, *emphasis*, and a fully italicised _sentence_. The
  * index renders plain text, so drop the markers. Underscores are stripped only
  * at the ends, where they wrap the sentence, so snake_case identifiers survive.
- * Heading markers are also removed wherever they appear as a token.
+ * Heading markers are removed outside inline code spans.
  */
 export const plainDescription = (text: string) =>
   text
-    .replaceAll("`", "")
     .replaceAll("*", "")
-    .replace(/(?<before>^|\s)#+\s+/gu, "$<before>")
+    .replace(
+      /(?<code>(?<!`)(?<ticks>`+)(?!`)[\s\S]*?(?<!`)\k<ticks>(?!`))|(?<before>^|\s)#+\s+/gu,
+      "$<code>$<before>"
+    )
+    .replaceAll("`", "")
     .trim()
     .replace(/^_|_$/gu, "");

@@ -143,7 +143,10 @@ export function ReaderSettings() {
       >
         <span aria-hidden="true">Aa</span>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-60">
+      <PopoverContent
+        align="end"
+        className="max-h-(--radix-popover-content-available-height) w-60 overflow-y-auto"
+      >
         <div className="flex flex-col gap-5">
           <section aria-label="Theme">
             <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">

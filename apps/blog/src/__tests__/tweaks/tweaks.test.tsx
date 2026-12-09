@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 
 import { resolveTapAction } from "@/app/(blog)/articles/[slug]/tap-scroll-zones";
@@ -331,6 +332,30 @@ describe("reader-settings", () => {
     expect(
       screen.getByRole("region", { name: "Tap to scroll" })
     ).not.toBeNull();
+  });
+
+  it("keeps the Chinese index link inside the scrollable article settings", async () => {
+    pathname = "/articles/example";
+    render(
+      <TweaksProvider>
+        <ArticleNavProvider>
+          <PublishArticleNav headings={[]} slug="example" />
+          <ReaderSettings />
+        </ArticleNavProvider>
+      </TweaksProvider>
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: READER_SETTINGS_LABEL })
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.classList.contains("overflow-y-auto")).toBe(true);
+    expect(
+      dialog.classList.contains(
+        "max-h-(--radix-popover-content-available-height)"
+      )
+    ).toBe(true);
+    const link = within(dialog).getByRole("link", { name: "繁體中文文章 →" });
+    expect(link.getAttribute("href")).toBe("/zh-TW/articles");
   });
 
   it("opens the popover on trigger click", async () => {
