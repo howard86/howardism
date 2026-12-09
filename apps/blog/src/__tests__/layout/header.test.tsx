@@ -1,8 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import type { ReactElement } from "react";
 
-import { isRouteActive, languageHref } from "@/app/(blog)/(layout)/header";
+import { isRouteActive } from "@/app/(blog)/(layout)/header";
 import LocaleLayout from "@/app/(blog)/[locale]/layout";
+import { languageHref, languageSwitch } from "@/utils/locale";
 
 describe("header route and language helpers", () => {
   it("matches article routes below the zh-TW prefix", () => {
@@ -23,6 +24,22 @@ describe("header route and language helpers", () => {
 
   it("switches an English page to the zh-TW index", () => {
     expect(languageHref("/questions")).toBe("/zh-TW/articles");
+  });
+
+  it("describes the selected language and index fallback", () => {
+    expect(languageSwitch("/zh-TW/articles")).toEqual({
+      href: "/articles",
+      isChinese: true,
+      targetIsIndex: false,
+    });
+    expect(
+      languageSwitch("/articles/example", "/zh-TW/articles/example")
+    ).toEqual({
+      href: "/zh-TW/articles/example",
+      isChinese: false,
+      targetIsIndex: false,
+    });
+    expect(languageSwitch("/questions").targetIsIndex).toBe(true);
   });
 
   it("sets the locale language without adding a layout box", async () => {

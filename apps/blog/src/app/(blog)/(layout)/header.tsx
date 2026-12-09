@@ -33,7 +33,6 @@ import { Avatar } from "./avatar";
 import { NAV_SECTION_KEYS, NavSection } from "./constants";
 
 const LOCALE_PREFIX = /^\/zh-TW(?=\/|$)/u;
-const ZH_PREFIX = /^\/zh-TW/u;
 
 export function isRouteActive(pathname: string | null, href: string): boolean {
   const normalizedPath = pathname?.replace(LOCALE_PREFIX, "") || "/";
@@ -42,19 +41,6 @@ export function isRouteActive(pathname: string | null, href: string): boolean {
     (normalizedPath === href ||
       (href !== "/" && normalizedPath.startsWith(href)))
   );
-}
-
-export function languageHref(
-  pathname: string | null,
-  translationHref?: string
-) {
-  if (translationHref) {
-    return translationHref;
-  }
-  if (pathname?.startsWith("/zh-TW")) {
-    return pathname.replace(ZH_PREFIX, "") || "/";
-  }
-  return "/zh-TW/articles";
 }
 
 function NavLink({
@@ -79,9 +65,6 @@ function NavLink({
 
 function DesktopNav({ isCondensed }: { isCondensed: boolean }) {
   const pathname = usePathname();
-  const articleNav = useArticleNav();
-  const isChinese = pathname.startsWith("/zh-TW");
-  const switchHref = languageHref(pathname, articleNav?.translationHref);
 
   // Condensed, the pill sheds its own surface: the bar already has one.
   return (
@@ -100,59 +83,12 @@ function DesktopNav({ isCondensed }: { isCondensed: boolean }) {
           label={key}
         />
       ))}
-      <span aria-hidden="true" className="bg-border mx-1 my-2 h-5 w-px" />
-      <fieldset
-        aria-label="Language"
-        className="m-0 flex min-w-0 items-center gap-1 border-0 p-0 px-2 font-mono text-xs"
-      >
-        {isChinese ? (
-          <InternalLink
-            aria-label="Read in English"
-            className="text-muted-foreground hover:text-foreground rounded-full px-2 py-1"
-            href={switchHref}
-            hrefLang="en"
-            lang="en"
-          >
-            EN
-          </InternalLink>
-        ) : (
-          <span
-            aria-current="true"
-            className="bg-brand/10 text-brand rounded-full px-2 py-1"
-          >
-            EN
-          </span>
-        )}
-        {isChinese ? (
-          <span
-            aria-current="true"
-            className="bg-brand/10 text-brand rounded-full px-2 py-1"
-          >
-            中文
-          </span>
-        ) : (
-          <InternalLink
-            aria-label="Read in Chinese"
-            className="text-muted-foreground hover:text-foreground rounded-full px-2 py-1"
-            href={switchHref}
-            hrefLang="zh-TW"
-            lang="zh-TW"
-          >
-            中文
-          </InternalLink>
-        )}
-      </fieldset>
     </nav>
   );
 }
 
 function MobileNav() {
   const pathname = usePathname();
-  const articleNav = useArticleNav();
-  const isChinese = pathname.startsWith("/zh-TW");
-  const switchHref = languageHref(pathname, articleNav?.translationHref);
-  const englishHref = isChinese ? switchHref : pathname;
-  const chineseHref = isChinese ? pathname : switchHref;
 
   return (
     <div className="md:hidden">
@@ -203,53 +139,6 @@ function MobileNav() {
               })}
             </ul>
           </nav>
-          <div className="border-border mt-5 border-t pt-4">
-            <div className="text-foreground-subtle mb-2 font-mono text-[10px] tracking-[0.14em] uppercase">
-              Language
-            </div>
-            <div className="border-border inline-flex rounded-full border p-1">
-              {isChinese ? (
-                <SheetClose asChild>
-                  <InternalLink
-                    className="rounded-full px-3 py-1.5 text-sm"
-                    href={englishHref}
-                    hrefLang="en"
-                    lang="en"
-                  >
-                    English
-                  </InternalLink>
-                </SheetClose>
-              ) : (
-                <span
-                  aria-current="true"
-                  className="bg-brand/10 text-brand rounded-full px-3 py-1.5 text-sm"
-                  lang="en"
-                >
-                  English
-                </span>
-              )}
-              {isChinese ? (
-                <span
-                  aria-current="true"
-                  className="bg-brand/10 text-brand rounded-full px-3 py-1.5 text-sm"
-                  lang="zh-TW"
-                >
-                  繁體中文
-                </span>
-              ) : (
-                <SheetClose asChild>
-                  <InternalLink
-                    className="rounded-full px-3 py-1.5 text-sm"
-                    href={chineseHref}
-                    hrefLang="zh-TW"
-                    lang="zh-TW"
-                  >
-                    繁體中文
-                  </InternalLink>
-                </SheetClose>
-              )}
-            </div>
-          </div>
         </SheetContent>
       </Sheet>
     </div>

@@ -225,6 +225,26 @@ export function ArticleLayout({
               </span>
             </span>
           )}
+          {translationHref && locale === "en" && (
+            <InternalLink
+              className="text-foreground-subtle hover:text-brand font-mono text-[10.5px] tracking-[0.08em] transition-colors"
+              href={translationHref}
+              hrefLang="zh-TW"
+              lang="zh-TW"
+            >
+              繁體中文 →
+            </InternalLink>
+          )}
+          {translationHref && locale === "zh-TW" && (
+            <InternalLink
+              className="text-foreground-subtle hover:text-brand font-mono text-[10.5px] tracking-[0.08em] transition-colors"
+              href={translationHref}
+              hrefLang="en"
+              lang="en"
+            >
+              English →
+            </InternalLink>
+          )}
           {locale === "zh-TW" && isStale && (
             <span className="rounded-sm border border-amber-400/50 px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.18em] text-amber-600 uppercase dark:text-amber-400">
               <span className="whitespace-nowrap">
