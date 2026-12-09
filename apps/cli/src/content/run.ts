@@ -3,10 +3,16 @@ import { stat } from "node:fs/promises";
 import { file, spawn } from "bun";
 import { contentMarker } from "./marker";
 import { BLOG_ROOT } from "./paths";
-import { prepareContent, selectProfile } from "./prepare";
+import {
+  prepareContent,
+  preparedScope,
+  selectProfile,
+  selectScope,
+} from "./prepare";
 import { r2Store } from "./r2";
 
 const profile = selectProfile();
+const scope = selectScope();
 const args = process.argv.slice(2);
 if (!args.length) {
   throw new Error("content-run requires a consumer command");
@@ -39,7 +45,11 @@ const consume = async (): Promise<void> => {
 if (process.env.HOWARDISM_PREPARED_ROOT === BLOG_ROOT) {
   const state = await file(`${BLOG_ROOT}/.content-state.json`).json();
   const lock = await stat(`${BLOG_ROOT}/.content-prepare-lock`);
-  if (state.profile !== profile || !lock.isDirectory()) {
+  if (
+    state.profile !== profile ||
+    (state.scope ?? "all") !== preparedScope(profile, scope) ||
+    !lock.isDirectory()
+  ) {
     throw new Error("Prepared content context is invalid");
   }
   await consume();
@@ -56,6 +66,7 @@ if (process.env.HOWARDISM_PREPARED_ROOT === BLOG_ROOT) {
   await prepareContent(
     {
       profile,
+      scope,
       ...(profile === "full" ? { store: r2Store() } : {}),
       concurrency: Number(process.env.CONTENT_DOWNLOAD_CONCURRENCY ?? 16),
       cacheBudgetBytes: Number(

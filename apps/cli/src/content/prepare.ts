@@ -18,6 +18,7 @@ import {
 } from "@howardism/article-contract/manifests/sample-release";
 import { runWithConcurrency } from "../concurrency";
 import { BLOG_ROOT, contentPaths } from "./paths";
+import { projectProductionScope } from "./production-scope";
 import { loadRelease } from "./publish";
 import { decodeObject, inventory, objectKey, sha256 } from "./release";
 import { publicFixtureStore } from "./sample-public";
@@ -51,6 +52,24 @@ export function selectProfile(env = process.env): "full" | "sample" {
     );
   }
   return selected;
+}
+
+/**
+ * `production` projects the full release down to what the canonical Pages
+ * export may show (see `projectProductionScope`); every other build keeps it all.
+ */
+export type ContentScope = "all" | "production";
+
+export function selectScope(env = process.env): ContentScope {
+  return env.DEPLOY_TARGET === "pages" ? "production" : "all";
+}
+
+/** Only a full release is projected, so a sample tree is always recorded as `all`. */
+export function preparedScope(
+  profile: "full" | "sample",
+  scope: ContentScope = "all"
+): ContentScope {
+  return profile === "full" ? scope : "all";
 }
 
 async function assertSafeCachePath(
@@ -213,6 +232,8 @@ export interface PrepareOptions {
   profile: "full" | "sample";
   report?: (metrics: PreparationMetrics) => void;
   sampleStore?: ReadObjectStore;
+  /** Defaults to `all`; `production` applies only to the full profile. */
+  scope?: ContentScope;
   store?: ObjectStore;
 }
 
@@ -234,6 +255,7 @@ export async function prepareContent<T = void>(
     retries: 0,
   };
   const blogRoot = resolve(options.blogRoot ?? BLOG_ROOT);
+  const scope = preparedScope(options.profile, options.scope);
   const active = contentPaths(resolve(blogRoot, "src"));
   const cache = resolve(blogRoot, ".next/cache/howardism-content");
   const sampleCache = resolve(blogRoot, ".next/cache/howardism-fixtures");
@@ -297,6 +319,9 @@ export async function prepareContent<T = void>(
           hashes: materializedHashes,
         } = materialized);
         await fillMissingOptionalManifests(temp, materializedHashes);
+        if (scope === "production") {
+          await projectCandidate(temp, materializedHashes);
+        }
         await validateSnapshot(temp, options.profile);
         const treePaths = [
           ...(await inventory(temp)),
@@ -337,7 +362,7 @@ export async function prepareContent<T = void>(
         }
         await Bun.write(
           resolve(blogRoot, ".content-state.json"),
-          `${JSON.stringify({ schemaVersion: 1, profile: options.profile, ...(releaseSha256 ? { releaseSha256 } : {}), materializedTreeSha256: sha256(JSON.stringify(tree)), materializedFiles: await fileSizes(active.root, options.profile) })}\n`
+          `${JSON.stringify({ schemaVersion: 1, profile: options.profile, scope, ...(releaseSha256 ? { releaseSha256 } : {}), materializedTreeSha256: sha256(JSON.stringify(tree)), materializedFiles: await fileSizes(active.root, options.profile) })}\n`
         );
         metrics.elapsedMs = Math.round(performance.now() - started);
         reportPreparation(options, metrics, releaseSha256);
@@ -454,6 +479,7 @@ async function reuseMaterializedState<T>(
         blogRoot,
         activeRoot,
         options.profile,
+        preparedScope(options.profile, options.scope),
         lock.releaseSha256
       ))
     )
@@ -536,6 +562,7 @@ async function isMaterializedStateIntact(
   blogRoot: string,
   activeRoot: string,
   profile: "full" | "sample",
+  scope: ContentScope,
   releaseSha256?: string
 ): Promise<boolean> {
   try {
@@ -545,6 +572,8 @@ async function isMaterializedStateIntact(
     if (
       state.schemaVersion !== 1 ||
       state.profile !== profile ||
+      // A state written before scope existed was never projected.
+      (state.scope ?? "all") !== scope ||
       state.releaseSha256 !== releaseSha256 ||
       !Array.isArray(state.materializedFiles)
     ) {
@@ -713,6 +742,26 @@ async function copyFixtures(
   hashes.set("coverage.json", sha256(coverage));
   await Bun.write(resolve(temp, "coverage.json"), coverage);
   return hashes;
+}
+
+/**
+ * Narrow a full candidate to production and keep its recorded digests exact:
+ * the materialized-tree check rehashes every file the projection rewrote.
+ */
+async function projectCandidate(
+  temp: string,
+  hashes: Map<string, string>
+): Promise<void> {
+  const { counts, digests, removed } = await projectProductionScope(temp);
+  for (const path of removed) {
+    hashes.delete(path);
+  }
+  for (const [path, digest] of digests) {
+    hashes.set(path, digest);
+  }
+  process.stderr.write(
+    `Production content scope: ${counts.public} public, ${counts.unlisted} unlisted (built, not searchable), ${counts.local} local removed (${removed.length} files)\n`
+  );
 }
 
 function reportPreparation(
