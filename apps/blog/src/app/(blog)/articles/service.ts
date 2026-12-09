@@ -26,6 +26,7 @@ import type { SourceRefSchema } from "@howardism/article-contract/schema";
 import { cache } from "react";
 import type { z } from "zod";
 
+import { unlinkMissingArticles } from "@/components/internal-link-shared";
 import { isPagesExport } from "@/config/deploy-target";
 import graphData from "@/data/article-graph.json";
 import articlesMetaData from "@/data/articles-meta.json";
@@ -623,7 +624,33 @@ async function computeDomainLeadSource(
 
 export type { OpenQuestionConcept } from "@howardism/article-contract/manifests/open-questions";
 
-const openQuestions = parseOpenQuestions(openQuestionsData);
+/**
+ * Question text links to other articles. In the production export a link to an
+ * article the build lacks keeps its text and loses its target, as in article
+ * bodies: content preparation already unlinks dropped articles, and this also
+ * covers a sample build, whose questions link to production-only articles.
+ */
+const unlinkMissing = (text: string): string =>
+  unlinkMissingArticles(
+    text,
+    (slug) => allArticles.entities[slug] !== undefined,
+    isPagesExport
+  );
+
+const openQuestions = (() => {
+  const parsed = parseOpenQuestions(openQuestionsData);
+  return {
+    ...parsed,
+    byConcept: parsed.byConcept.map((concept) => ({
+      ...concept,
+      questions: concept.questions.map((question) => ({
+        ...question,
+        text: unlinkMissing(question.text),
+      })),
+      resolved: concept.resolved.map(unlinkMissing),
+    })),
+  };
+})();
 
 /** Every concept that still has unanswered questions, title-sorted. */
 export const getOpenQuestions = (): OpenQuestionConcept[] =>

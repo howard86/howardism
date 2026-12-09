@@ -54,6 +54,29 @@ export function articlePageSlug(href: string): string | null {
  * and a link to one would 404. Every other build keeps the link — the public
  * sample profile deliberately links to articles it does not ship.
  */
+const MARKDOWN_LINK_RE = /\[(?<text>[^\]\n]+)\]\((?<href>[^)\s]+)\)/gu;
+
+/**
+ * Inline-markup text (an open question) with every `[text](href)` that
+ * {@link isMissingArticleHref} rejects reduced to its text, so the line keeps
+ * reading but no longer links to a page the build does not have.
+ */
+export function unlinkMissingArticles(
+  text: string,
+  isKnownSlug: (slug: string) => boolean,
+  production: boolean
+): string {
+  if (!production) {
+    return text;
+  }
+  return text.replace(MARKDOWN_LINK_RE, (link, ...args) => {
+    const groups = args.at(-1) as { href: string; text: string };
+    return isMissingArticleHref(groups.href, isKnownSlug, production)
+      ? groups.text
+      : link;
+  });
+}
+
 export function isMissingArticleHref(
   href: string,
   isKnownSlug: (slug: string) => boolean,

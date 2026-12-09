@@ -12,6 +12,7 @@ import { InternalLink } from "@/components/internal-link";
 import {
   articlePageSlug,
   isMissingArticleHref,
+  unlinkMissingArticles,
 } from "@/components/internal-link-shared";
 import { isPagesExport } from "@/config/deploy-target";
 import { useMDXComponents } from "../../../mdx-components";
@@ -113,6 +114,19 @@ describe("articlePageSlug", () => {
     ]) {
       expect(articlePageSlug(href)).toBeNull();
     }
+  });
+});
+
+describe("unlinkMissingArticles", () => {
+  const isKnownSlug = (slug: string) => slug === "kept";
+  const text =
+    "See [Gone](/articles/gone/#why), [Kept](/articles/kept) and [Domain](/articles/domain/x/).";
+
+  it("keeps the text of links to missing articles in production only", () => {
+    expect(unlinkMissingArticles(text, isKnownSlug, true)).toBe(
+      "See Gone, [Kept](/articles/kept) and [Domain](/articles/domain/x/)."
+    );
+    expect(unlinkMissingArticles(text, isKnownSlug, false)).toBe(text);
   });
 });
 
