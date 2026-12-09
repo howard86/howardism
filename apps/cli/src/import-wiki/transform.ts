@@ -1,5 +1,6 @@
 import type { SourceRef } from "@howardism/article-contract";
 import { titleFromSlug } from "@howardism/article-contract/markup";
+import { slug as slugifyHeading } from "github-slugger";
 
 import type { RawDoc } from "./parse.ts";
 import type { WikiResolver } from "./wikilink.ts";
@@ -123,6 +124,17 @@ interface InternalResolution {
 }
 
 /**
+ * Turn an Obsidian heading anchor into the id the blog gives that heading.
+ * The blog runs `rehype-slug`, which ids headings with github-slugger, so the
+ * fragment must come from the same function. Obsidian's `#Parent#Child`
+ * subheading path targets the last heading. Returns "" when nothing survives.
+ */
+function headingFragment(anchor: string): string {
+  const heading = anchor.split("#").at(-1) ?? "";
+  return slugifyHeading(heading.trim());
+}
+
+/**
  * Resolve a non-raw (`internal`) wikilink target to its emitted markdown. Pure:
  * the caller applies the `internal`/`unresolvedSlug` side-effects so the
  * resolver closure stays simple. Resolution order: same-page anchor links
@@ -139,8 +151,10 @@ function resolveInternalTarget(args: {
   const { anchor, label, rawIndex, slug, slugTitleMap } = args;
 
   if (slug === "") {
+    const text = label ?? (anchor ? humanize(anchor) : "");
+    const fragment = anchor ? headingFragment(anchor) : "";
     return {
-      text: label ?? (anchor ? humanize(anchor) : ""),
+      text: fragment ? `[${text}](#${encodeURIComponent(fragment)})` : text,
       internal: false,
       unresolvedSlug: null,
     };
@@ -157,7 +171,8 @@ function resolveInternalTarget(args: {
 
   const title = slugTitleMap.get(slug);
   if (title) {
-    const fragment = anchor ? `#${encodeURIComponent(anchor)}` : "";
+    const id = anchor ? headingFragment(anchor) : "";
+    const fragment = id ? `#${encodeURIComponent(id)}` : "";
     return {
       text: `[${label ?? title}](/articles/${slug}${fragment})`,
       internal: true,
@@ -206,8 +221,8 @@ function renderRawDoc(
  * `apps/blog/mdx-components.tsx` resolves `/articles/*` hrefs to the
  * preview-aware InternalLink at render time.
  *
- * Anchor URL fragments are URL-encoded so that spaces and other reserved
- * characters in heading anchors round-trip safely through markdown.
+ * Heading anchors become the heading's github-slugger id (what `rehype-slug`
+ * assigns on the blog), URL-encoded so non-ASCII ids survive as an href.
  *
  * When `rawIndex` is provided, `[[raw/<slug>]]` references upgrade from
  * plain humanised text to a clickable link if the corresponding raw doc

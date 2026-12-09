@@ -124,15 +124,36 @@ describe("rewriteWikilinks", () => {
     expect(unresolved).toEqual(["missing-page"]);
   });
 
-  it("treats a same-page anchor link as plain text and flags nothing", () => {
+  it("links a same-page anchor to the heading's rehype-slug id", () => {
     const map = new Map<string, string>();
     const { body, unresolved, hasInternalLink } = rewriteWikilinks(
       "Defined under [[#AlphaProof (the tool)|AlphaProof]] above.",
       map
     );
-    expect(body).toBe("Defined under AlphaProof above.");
+    expect(body).toBe(
+      "Defined under [AlphaProof](#alphaproof-the-tool) above."
+    );
     expect(unresolved).toEqual([]);
     expect(hasInternalLink).toBe(false);
+  });
+
+  it("labels an unlabelled same-page anchor with the heading text", () => {
+    const { body } = rewriteWikilinks("See [[#Key Ideas]].", new Map());
+    expect(body).toBe("See [Key Ideas](#key-ideas).");
+  });
+
+  it("targets the last heading of an Obsidian subheading path", () => {
+    const map = new Map([["agents", "Agents"]]);
+    const { body } = rewriteWikilinks(
+      "See [[agents#Design#Tool Use|tools]].",
+      map
+    );
+    expect(body).toBe("See [tools](/articles/agents#tool-use).");
+  });
+
+  it("keeps non-ASCII heading ids and percent-encodes them in the href", () => {
+    const { body } = rewriteWikilinks("見 [[#設計 原則|原則]]。", new Map());
+    expect(body).toBe(`見 [原則](#${encodeURIComponent("設計-原則")})。`);
   });
 
   it("resolves [[home]] to the blog root instead of flagging it", () => {
@@ -160,7 +181,7 @@ describe("rewriteWikilinks", () => {
     expect(hasInternalLink).toBe(true);
   });
 
-  it("url-encodes the anchor suffix in the href", () => {
+  it("slugs the anchor suffix the way rehype-slug ids the heading", () => {
     const map = new Map([
       ["claude-code-best-practices", "Claude Code Best Practices"],
     ]);
@@ -169,7 +190,7 @@ describe("rewriteWikilinks", () => {
       map
     );
     expect(body).toBe(
-      "See [Claude Code Best Practices](/articles/claude-code-best-practices#Scaling%20Patterns)."
+      "See [Claude Code Best Practices](/articles/claude-code-best-practices#scaling-patterns)."
     );
   });
 
