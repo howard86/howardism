@@ -11,8 +11,10 @@ import { InternalLink } from "@/components/internal-link";
 import {
   ARTICLES_PREFIX,
   extractArticleSlug,
+  isMissingArticleHref,
   PREVIEW_DESCRIPTION_MAX,
 } from "@/components/internal-link-shared";
+import { isPagesExport } from "@/config/deploy-target";
 import { truncate } from "@/utils/text";
 
 interface MdxLinkLikeProps
@@ -66,6 +68,17 @@ async function ArticleLinkResolver({
         {children}
       </InternalLink>
     );
+  }
+
+  const { entities } = await getArticles();
+  if (
+    isMissingArticleHref(
+      href,
+      (target) => entities[target] !== undefined,
+      isPagesExport
+    )
+  ) {
+    return <span>{children}</span>;
   }
 
   const slug = extractArticleSlug(href);

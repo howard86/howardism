@@ -10,6 +10,7 @@ import {
 import {
   getTranslatedSlugs,
   hasTranslation,
+  isHiddenArticleSlug,
   PREFIXED_LOCALES,
 } from "../../../articles/service";
 import {
@@ -67,6 +68,10 @@ export async function generateMetadata({
       types: feedAlternates,
       languages: { en: enUrl, "zh-TW": url, "x-default": enUrl },
     },
+    // A translation is indexed only when its English source is.
+    ...(isHiddenArticleSlug(slug) && {
+      robots: { index: false, follow: false },
+    }),
     openGraph: {
       ...baseOpenGraph,
       type: "article",

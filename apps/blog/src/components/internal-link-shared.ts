@@ -25,3 +25,43 @@ export function extractArticleSlug(href: string): string | null {
   const [slug] = remainder.split(SLUG_TERMINATOR_RE);
   return slug.length > 0 ? slug : null;
 }
+
+/** Segments under `/articles/` that are listing routes, not article slugs. */
+const ARTICLE_LISTING_SEGMENTS: ReadonlySet<string> = new Set([
+  "domain",
+  "tag",
+  "tagged",
+]);
+
+/** `/articles/<slug>`, then an optional trailing slash, query or hash. */
+const ARTICLE_PAGE_RE = /^\/articles\/(?<slug>[^/?#]+)\/?(?:[?#].*)?$/u;
+
+/**
+ * The slug of an href that is exactly one article page, or `null` for anything
+ * else — including the listing routes under `/articles/` and deeper paths.
+ * Narrower than {@link extractArticleSlug}, which takes the first segment of
+ * any `/articles/` href.
+ */
+export function articlePageSlug(href: string): string | null {
+  const slug = ARTICLE_PAGE_RE.exec(href)?.groups?.slug;
+  return slug === undefined || ARTICLE_LISTING_SEGMENTS.has(slug) ? null : slug;
+}
+
+/**
+ * Whether `href` links to an article page this build does not contain, so the
+ * caller renders the link text without a link. Only the production export
+ * (`production`) degrades: content preparation drops `local` articles from it,
+ * and a link to one would 404. Every other build keeps the link — the public
+ * sample profile deliberately links to articles it does not ship.
+ */
+export function isMissingArticleHref(
+  href: string,
+  isKnownSlug: (slug: string) => boolean,
+  production: boolean
+): boolean {
+  if (!production) {
+    return false;
+  }
+  const slug = articlePageSlug(href);
+  return slug !== null && !isKnownSlug(slug);
+}
