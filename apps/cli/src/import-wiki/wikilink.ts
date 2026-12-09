@@ -88,11 +88,14 @@ function classifyTarget(rawTarget: string): WikiTarget {
   if (rawTarget.startsWith("raw/")) {
     return { kind: "raw", rawSlug: rawTarget.slice("raw/".length) };
   }
-  const bare = rawTarget.split("/").pop() ?? rawTarget;
-  const hash = bare.indexOf("#");
-  const slugPart = hash >= 0 ? bare.slice(0, hash) : bare;
-  const anchor = hash >= 0 ? bare.slice(hash + 1) : null;
-  return { kind: "internal", slug: slugPart.trim().toLowerCase(), anchor };
+  const hash = rawTarget.indexOf("#");
+  const path = hash < 0 ? rawTarget : rawTarget.slice(0, hash);
+  const anchor = hash < 0 ? null : rawTarget.slice(hash + 1);
+  const slug = path
+    .slice(path.lastIndexOf("/") + 1)
+    .trim()
+    .toLowerCase();
+  return { kind: "internal", slug, anchor };
 }
 
 /** Humanise a raw slug: replace punctuation with spaces, collapse whitespace. */
@@ -137,17 +140,14 @@ function internalSlugsIn(
   for (const segment of segments) {
     for (const match of segment.matchAll(WIKILINK_RE)) {
       const [, target] = match;
-      if (target.startsWith("raw/")) {
+      const classified = classifyTarget(target);
+      if (classified.kind === "raw") {
         continue;
       }
-      const bare = target.split("/").pop();
-      if (!bare) {
+      const { slug } = classified;
+      if (slug === "" && classified.anchor === null) {
         continue;
       }
-      const hash = bare.indexOf("#");
-      const slug = (hash >= 0 ? bare.slice(0, hash) : bare)
-        .trim()
-        .toLowerCase();
       if (seen) {
         if (seen.has(slug)) {
           continue;
@@ -292,12 +292,13 @@ function toDisplayText(segment: string): string {
     if (label) {
       return String(label).trim();
     }
-    const path = String(target);
-    const slug = path.split("/").pop() ?? path;
-    if (path.startsWith("raw/")) {
-      return humanize(slug);
+    const classified = classifyTarget(String(target));
+    if (classified.kind === "raw") {
+      return humanize(classified.rawSlug.split("/").at(-1) ?? "");
     }
-    return titleFromSlug(slug);
+    return classified.slug
+      ? titleFromSlug(classified.slug)
+      : humanize(classified.anchor ?? "");
   });
 }
 

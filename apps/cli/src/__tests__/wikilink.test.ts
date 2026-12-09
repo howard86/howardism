@@ -123,6 +123,15 @@ describe("extractInternalSlugs", () => {
     ]);
   });
 
+  it("separates folder paths from slashes in heading anchors", () => {
+    const source = "[[#Input/Output]] [[wiki/concepts/agents#Input/Output]]";
+    expect(extractInternalSlugs(source)).toEqual(["", "agents"]);
+    expect(extractLinkOccurrences(source).map(({ slug }) => slug)).toEqual([
+      "",
+      "agents",
+    ]);
+  });
+
   it("skips raw/ targets", () => {
     expect(extractInternalSlugs("[[raw/foo]]")).toEqual([]);
   });

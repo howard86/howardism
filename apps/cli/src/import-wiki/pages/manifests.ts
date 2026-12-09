@@ -1,5 +1,6 @@
 import type { WikiDomain } from "@howardism/article-contract";
 
+import type { ResolveHeading } from "../headings.ts";
 import type { ParsedWikiFile } from "../parse.ts";
 import type { ArticleGraph } from "./graph.ts";
 import { buildArticleGraph, emitArticleGraph } from "./graph.ts";
@@ -20,13 +21,21 @@ export interface BuildManifestsArgs {
   membership: ReadonlyMap<string, WikiDomain>;
   parsed: ParsedWikiFile[];
   rawRoot: string;
+  resolveHeading?: ResolveHeading;
   slugTitleMap: ReadonlyMap<string, string>;
 }
 
 export async function buildManifests(
   args: BuildManifestsArgs
 ): Promise<ManifestSet> {
-  const { parsed, rawRoot, generatedOn, membership, slugTitleMap } = args;
+  const {
+    parsed,
+    rawRoot,
+    generatedOn,
+    membership,
+    resolveHeading,
+    slugTitleMap,
+  } = args;
 
   const graph = buildArticleGraph({
     parsed,
@@ -46,6 +55,7 @@ export async function buildManifests(
     membership,
     slugTitleMap,
     generatedOn,
+    resolveHeading,
   });
 
   return { graph, sources, openQuestions };

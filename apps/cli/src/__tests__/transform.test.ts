@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
+import { headingResolver, indexHeadings } from "../import-wiki/headings.ts";
 import type { RawDoc } from "../import-wiki/parse.ts";
 import {
   buildSourcesSection,
@@ -124,15 +125,81 @@ describe("rewriteWikilinks", () => {
     expect(unresolved).toEqual(["missing-page"]);
   });
 
-  it("treats a same-page anchor link as plain text and flags nothing", () => {
+  it("links a same-page anchor to the heading's rehype-slug id", () => {
     const map = new Map<string, string>();
     const { body, unresolved, hasInternalLink } = rewriteWikilinks(
       "Defined under [[#AlphaProof (the tool)|AlphaProof]] above.",
       map
     );
-    expect(body).toBe("Defined under AlphaProof above.");
+    expect(body).toBe(
+      "Defined under [AlphaProof](#alphaproof-the-tool) above."
+    );
     expect(unresolved).toEqual([]);
     expect(hasInternalLink).toBe(false);
+  });
+
+  it("labels an unlabelled same-page anchor with the heading text", () => {
+    const { body } = rewriteWikilinks("See [[#Key Ideas]].", new Map());
+    expect(body).toBe("See [Key Ideas](#key-ideas).");
+  });
+
+  it("resolves repeated child headings in the destination article's TOC order", () => {
+    const map = new Map([["agents", "Agents"]]);
+    const source = [
+      "## Setup",
+      "### Tool Use",
+      "## Design",
+      "~~~",
+      "### Tool Use",
+      "~~~",
+      "### **Tool** Use ###",
+      "",
+      "See [[#Design#Tool Use|local tools]] and [[agents#Design#Tool Use|tools]].",
+      "See [[agents#Unknown#Tool Use|unknown]].",
+    ].join("\n");
+    const resolve = headingResolver(
+      new Map([["agents", indexHeadings(source)]])
+    );
+    const { body } = rewriteWikilinks(source, map, undefined, {
+      resolve,
+      sourceSlug: "agents",
+    });
+    expect(body).toContain(
+      "See [local tools](#tool-use-1) and [tools](/articles/agents#tool-use-1)."
+    );
+    expect(body).toContain("See [unknown](/articles/agents).");
+    expect(resolve("agents", "Setup#Tool Use")).toBe("tool-use");
+  });
+
+  it("preserves slashes in heading targets, including folder-qualified links", () => {
+    const map = new Map([["agents", "Agents"]]);
+    const resolve = headingResolver(
+      new Map([["agents", indexHeadings("## Input/Output")]])
+    );
+    const { body, unresolved } = rewriteWikilinks(
+      "See [[#Input/Output|I/O]] and [[wiki/concepts/agents#Input/Output|details]].",
+      map,
+      undefined,
+      { resolve, sourceSlug: "agents" }
+    );
+    expect(body).toBe(
+      "See [I/O](#inputoutput) and [details](/articles/agents#inputoutput)."
+    );
+    expect(unresolved).toEqual([]);
+  });
+
+  it("does not turn a block ID into a heading fragment", () => {
+    const { body, unresolved } = rewriteWikilinks(
+      "See [[#^example|the block]] and [[agents#^example|the note]].",
+      new Map([["agents", "Agents"]])
+    );
+    expect(body).toBe("See the block and [the note](/articles/agents).");
+    expect(unresolved).toEqual([]);
+  });
+
+  it("keeps non-ASCII heading ids and percent-encodes them in the href", () => {
+    const { body } = rewriteWikilinks("見 [[#設計 原則|原則]]。", new Map());
+    expect(body).toBe(`見 [原則](#${encodeURIComponent("設計-原則")})。`);
   });
 
   it("resolves [[home]] to the blog root instead of flagging it", () => {
@@ -160,7 +227,7 @@ describe("rewriteWikilinks", () => {
     expect(hasInternalLink).toBe(true);
   });
 
-  it("url-encodes the anchor suffix in the href", () => {
+  it("slugs the anchor suffix the way rehype-slug ids the heading", () => {
     const map = new Map([
       ["claude-code-best-practices", "Claude Code Best Practices"],
     ]);
@@ -169,7 +236,7 @@ describe("rewriteWikilinks", () => {
       map
     );
     expect(body).toBe(
-      "See [Claude Code Best Practices](/articles/claude-code-best-practices#Scaling%20Patterns)."
+      "See [Claude Code Best Practices](/articles/claude-code-best-practices#scaling-patterns)."
     );
   });
 

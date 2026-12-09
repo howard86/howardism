@@ -1,6 +1,8 @@
 import type { SourceRef } from "@howardism/article-contract";
 import { titleFromSlug } from "@howardism/article-contract/markup";
+import { slug as slugifyHeading } from "github-slugger";
 
+import type { ResolveHeading } from "./headings.ts";
 import type { RawDoc } from "./parse.ts";
 import type { WikiResolver } from "./wikilink.ts";
 import { humanize, rewriteToMarkdown } from "./wikilink.ts";
@@ -122,6 +124,27 @@ interface InternalResolution {
   unresolvedSlug: string | null;
 }
 
+interface HeadingLinks {
+  /** Excerpts are rendered outside the article that contains the heading. */
+  fromExcerpt?: boolean;
+  resolve: ResolveHeading;
+  sourceSlug: string;
+}
+
+function headingFragment(
+  anchor: string | null,
+  slug: string,
+  headingLinks: HeadingLinks | undefined
+): string {
+  if (!anchor || anchor.trimStart().startsWith("^")) {
+    return "";
+  }
+  const id = headingLinks
+    ? headingLinks.resolve(slug || headingLinks.sourceSlug, anchor)
+    : slugifyHeading(anchor.trim());
+  return id ? `#${encodeURIComponent(id)}` : "";
+}
+
 /**
  * Resolve a non-raw (`internal`) wikilink target to its emitted markdown. Pure:
  * the caller applies the `internal`/`unresolvedSlug` side-effects so the
@@ -131,16 +154,22 @@ interface InternalResolution {
  */
 function resolveInternalTarget(args: {
   anchor: string | null;
+  headingLinks: HeadingLinks | undefined;
   label: string | null;
   rawIndex: ReadonlyMap<string, RawDoc> | undefined;
   slug: string;
   slugTitleMap: ReadonlyMap<string, string>;
 }): InternalResolution {
-  const { anchor, label, rawIndex, slug, slugTitleMap } = args;
+  const { anchor, headingLinks, label, rawIndex, slug, slugTitleMap } = args;
 
   if (slug === "") {
+    const text = label ?? (anchor ? humanize(anchor) : "");
+    const fragment = headingFragment(anchor, slug, headingLinks);
+    const page = headingLinks?.fromExcerpt
+      ? `/articles/${headingLinks.sourceSlug}`
+      : "";
     return {
-      text: label ?? (anchor ? humanize(anchor) : ""),
+      text: fragment ? `[${text}](${page}${fragment})` : text,
       internal: false,
       unresolvedSlug: null,
     };
@@ -157,7 +186,7 @@ function resolveInternalTarget(args: {
 
   const title = slugTitleMap.get(slug);
   if (title) {
-    const fragment = anchor ? `#${encodeURIComponent(anchor)}` : "";
+    const fragment = headingFragment(anchor, slug, headingLinks);
     return {
       text: `[${label ?? title}](/articles/${slug}${fragment})`,
       internal: true,
@@ -206,8 +235,7 @@ function renderRawDoc(
  * `apps/blog/mdx-components.tsx` resolves `/articles/*` hrefs to the
  * preview-aware InternalLink at render time.
  *
- * Anchor URL fragments are URL-encoded so that spaces and other reserved
- * characters in heading anchors round-trip safely through markdown.
+ * Heading links use the indexed ID when the destination article is available.
  *
  * When `rawIndex` is provided, `[[raw/<slug>]]` references upgrade from
  * plain humanised text to a clickable link if the corresponding raw doc
@@ -217,7 +245,8 @@ function renderRawDoc(
 export function rewriteWikilinks(
   body: string,
   slugTitleMap: ReadonlyMap<string, string>,
-  rawIndex?: Map<string, RawDoc>
+  rawIndex?: Map<string, RawDoc>,
+  headingLinks?: HeadingLinks
 ): WikilinkTransformResult {
   let hasInternalLink = false;
   const unresolved: string[] = [];
@@ -229,6 +258,7 @@ export function rewriteWikilinks(
 
     const res = resolveInternalTarget({
       rawIndex,
+      headingLinks,
       slug: target.slug,
       anchor: target.anchor,
       label,
