@@ -85,6 +85,12 @@ export type EngineRunner = (
 export interface BuildEngineArgvArgs {
   /** Model passed to `cursor --model`; defaults to {@link DEFAULT_CURSOR_MODEL}. */
   cursorModel?: string;
+  /**
+   * claude `--json-schema`: a JSON Schema string. When set, claude runs as a
+   * tool-less single-turn structured call and the result is the `structured_output`
+   * field of its stdout JSON. Ignored by every other engine.
+   */
+  jsonSchema?: string;
   /** Absolute path to the kiro-acp.py client; required only for `kiro`. */
   kiroClient?: string;
   /** Model passed to `codex exec -m`; defaults to {@link DEFAULT_CODEX_MODEL}. */
@@ -97,6 +103,13 @@ export interface BuildEngineArgvArgs {
   /** codex `model_reasoning_effort`; defaults to {@link DEFAULT_CODEX_REASONING_EFFORT}. */
   reasoningEffort?: string;
   scopeDir: string;
+  /**
+   * codex `--skip-git-repo-check`: allow a `scopeDir` outside any git repo.
+   * `codex exec` otherwise refuses to start there ("Not inside a trusted
+   * directory"); the curate grader runs in a fresh temp dir. Ignored by every
+   * other engine.
+   */
+  skipGitRepoCheck?: boolean;
 }
 
 export interface RunEngineArgs {
@@ -104,6 +117,8 @@ export interface RunEngineArgs {
   cursorModel?: string;
   /** Extra env vars merged over the inherited environment for the subprocess. */
   env?: Record<string, string>;
+  /** claude `--json-schema` (see {@link BuildEngineArgvArgs.jsonSchema}). */
+  jsonSchema?: string;
   kiroClient?: string;
   /** Model passed to `codex exec -m`; defaults to {@link DEFAULT_CODEX_MODEL}. */
   model?: string;
@@ -118,6 +133,8 @@ export interface RunEngineArgs {
   reasoningEffort?: string;
   runner?: EngineRunner;
   scopeDir: string;
+  /** codex `--skip-git-repo-check` (see {@link BuildEngineArgvArgs.skipGitRepoCheck}). */
+  skipGitRepoCheck?: boolean;
   /** Kill the subprocess after this many ms (0/undefined = no timeout). */
   timeoutMs?: number;
 }
@@ -158,6 +175,9 @@ export function parseEngine(value: string | undefined): Engine {
  *   (`--output-schema` + `-o`), where the model returns the whole translation
  *   as one schema-constrained JSON message instead of writing files — so the
  *   sandbox drops to `read-only`.
+ * - claude with `jsonSchema` runs a tool-less structured turn
+ *   (`--tools "" --no-session-persistence --json-schema <schema>`, plus
+ *   `--model` when one is given); without it the argv is unchanged.
  * - agy uses `--add-dir <scope>` and `--print-timeout 1800s` plus
  *   `--dangerously-skip-permissions` so it runs unattended.
  * - cursor runs `cursor-agent -p` headlessly with `--output-format json` (for
@@ -177,10 +197,12 @@ export function buildEngineArgv(
     scopeDir,
     kiroClient,
     cursorModel,
+    jsonSchema,
     model,
     outputLastMessagePath,
     outputSchemaPath,
     reasoningEffort,
+    skipGitRepoCheck,
   } = args;
   if (engine === "codex") {
     const structuredArgs =
@@ -190,6 +212,7 @@ export function buildEngineArgv(
     return [
       "codex",
       "exec",
+      ...(skipGitRepoCheck ? ["--skip-git-repo-check"] : []),
       "--json",
       "--ignore-user-config",
       "-m",
@@ -207,6 +230,23 @@ export function buildEngineArgv(
     ];
   }
   if (engine === "claude") {
+    if (jsonSchema) {
+      // Structured single turn: no tools, no session on disk, and the model's
+      // answer arrives schema-validated as `structured_output` in the stdout JSON.
+      return [
+        "claude",
+        "-p",
+        "--output-format",
+        "json",
+        "--tools",
+        "",
+        "--no-session-persistence",
+        "--json-schema",
+        jsonSchema,
+        ...(model ? ["--model", model] : []),
+        prompt,
+      ];
+    }
     // `--output-format json` makes the final stdout a single JSON object with
     // total_cost_usd / usage / modelUsage — the agent still writes the output
     // file via its tools, so the file-based workflow is unchanged.
@@ -612,6 +652,7 @@ export async function runEngine(
 ): Promise<EngineRunResult> {
   const argv = buildEngineArgv(engine, {
     cursorModel: args.cursorModel,
+    jsonSchema: args.jsonSchema,
     kiroClient: args.kiroClient,
     model: args.model,
     outputLastMessagePath: args.outputLastMessagePath,
@@ -619,6 +660,7 @@ export async function runEngine(
     prompt: args.prompt,
     reasoningEffort: args.reasoningEffort,
     scopeDir: args.scopeDir,
+    skipGitRepoCheck: args.skipGitRepoCheck,
   });
   const exec = args.runner ?? defaultEngineRunner;
   const result = await exec(argv, {
