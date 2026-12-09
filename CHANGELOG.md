@@ -1,3 +1,9 @@
+# [v2.43.1](https://github.com/howard86/howardism/compare/v2.43.0...v2.43.1) (2026-12-09)
+
+## 🐛 Bug Fixes
+
+- [`48522060`](https://github.com/howard86/howardism/commit/48522060) fix(cli): link wikilink heading anchors to their rehype-slug ids (Issues: [`#833`](https://github.com/howard86/howardism/issues/833))
+
 # [v2.43.0](https://github.com/howard86/howardism/compare/v2.42.0...v2.43.0) (2026-12-09)
 
 ## ✨ New Features
