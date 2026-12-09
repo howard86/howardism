@@ -15,6 +15,7 @@ import {
   baseTwitter,
   feedAlternates,
 } from "../../shared-metadata";
+import { plainDescription } from "./plain-description";
 
 const EN_ARTICLES_URL = `${env.NEXT_PUBLIC_DOMAIN_NAME}/articles`;
 const ZH_ARTICLES_URL = `${env.NEXT_PUBLIC_DOMAIN_NAME}/zh-TW/articles`;
@@ -73,15 +74,6 @@ const KIND_LABEL: Record<string, string> = {
 const META_CLASS =
   "font-mono text-[10.5px] text-foreground-subtle tracking-[0.08em] tabular-nums";
 
-/**
- * Translated descriptions keep the source's inline markdown as literal
- * characters — `code`, *emphasis*, and a fully italicised _sentence_. The
- * index renders plain text, so drop the markers. Underscores are stripped only
- * at the ends, where they wrap the sentence, so snake_case identifiers survive.
- */
-const plainDescription = (text: string) =>
-  text.replaceAll("`", "").replaceAll("*", "").trim().replace(/^_|_$/gu, "");
-
 interface MonthGroup {
   key: string;
   label: string;
@@ -110,9 +102,11 @@ function groupByMonth(links: LocalizedArticleLink[]): MonthGroup[] {
 function ArticleRow({
   article,
   ordinal,
+  first,
 }: {
   article: LocalizedArticleLink;
   ordinal: number;
+  first: boolean;
 }) {
   const accent = article.domain
     ? DOMAIN_META[article.domain].color
@@ -120,7 +114,12 @@ function ArticleRow({
   const kind = KIND_LABEL[(article.tag ?? "").toLowerCase()];
 
   return (
-    <li className="border-border grid grid-cols-[2.25rem_1fr] items-baseline gap-x-3 border-t py-4 first:border-t-0 sm:grid-cols-[2.75rem_1fr]">
+    <li
+      className="border-border grid grid-cols-[2.25rem_minmax(0,1fr)] items-baseline gap-x-4 py-4 sm:grid-cols-[2.75rem_minmax(0,1fr)_auto]"
+      style={{
+        borderTop: `${first ? 2 : 1}px solid ${first ? accent : "var(--border)"}`,
+      }}
+    >
       <span
         className="font-display text-[22px] leading-[0.9] font-light tracking-[-0.03em] tabular-nums sm:text-[26px]"
         style={{ color: accent }}
@@ -136,33 +135,35 @@ function ArticleRow({
           {article.title}
         </InternalLink>
         {article.description ? (
-          <p className="font-body text-muted-foreground mt-1.5 line-clamp-2 text-sm leading-[1.65]">
+          <p className="font-body text-muted-foreground mt-1.5 line-clamp-2 max-w-[40em] text-[15px] leading-[1.8]">
             {plainDescription(article.description)}
           </p>
         ) : null}
-        <p className={`${META_CLASS} mt-2 flex flex-wrap items-center gap-x-2`}>
-          {kind ? (
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="inline-block size-1.5 rounded-full"
-                style={{ background: accent }}
-              />
-              {kind}
-            </span>
-          ) : null}
-          {kind ? <span aria-hidden="true">·</span> : null}
-          <time dateTime={article.date}>
-            {DATE_FORMAT.format(toUtc(article.date))}
-          </time>
-          {article.readingTime ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>約 {article.readingTime} 分鐘</span>
-            </>
-          ) : null}
-        </p>
       </div>
+      <p
+        className={`${META_CLASS} col-start-2 mt-2 flex flex-wrap items-center gap-x-2 sm:col-start-3 sm:row-start-1 sm:mt-0 sm:justify-end`}
+      >
+        {kind ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block size-1.5 rounded-full"
+              style={{ background: accent }}
+            />
+            {kind}
+          </span>
+        ) : null}
+        {kind ? <span aria-hidden="true">·</span> : null}
+        <time dateTime={article.date}>
+          {DATE_FORMAT.format(toUtc(article.date))}
+        </time>
+        {article.readingTime ? (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>約 {article.readingTime} 分鐘</span>
+          </>
+        ) : null}
+      </p>
     </li>
   );
 }
@@ -182,11 +183,12 @@ export default async function ZhArticlesIndex() {
 
   return (
     <PlatePage
+      bleed
       headerChildren={
         <p className="font-body text-muted-foreground mt-6 max-w-[680px] text-[clamp(16px,2.2vw,18px)] leading-[1.55]">
           以下文章由 AI 從英文原文翻譯，內容會隨原文更新而重新翻譯。
           <InternalLink
-            className="text-foreground hover:text-brand ml-1.5 whitespace-nowrap underline underline-offset-4 transition-colors"
+            className="text-foreground hover:text-brand underline underline-offset-4 transition-colors"
             href="/articles"
           >
             查看英文版 →
@@ -197,32 +199,50 @@ export default async function ZhArticlesIndex() {
       plate="articles"
       title="文章，"
       titleAccent="繁體中文。"
-      width="read"
+      titleJoiner=""
+      width="wide"
     >
-      {groups.map((group) => (
+      {groups.map((group, groupIndex) => (
         <section
           aria-labelledby={`month-${group.key}`}
-          className="mt-12 first:mt-8"
+          className="border-border px-gutter border-b py-10"
           key={group.key}
+          style={
+            groupIndex % 2 === 1 ? { background: "var(--card)" } : undefined
+          }
         >
-          <h2
-            className="border-brand flex items-baseline justify-between border-b-2 pb-2"
-            id={`month-${group.key}`}
-          >
-            <span className="font-display text-foreground text-[22px] font-medium tracking-[-0.01em]">
-              {group.label}
-            </span>
-            <span className={META_CLASS}>{group.links.length} 篇</span>
-          </h2>
-          <ol className="m-0 list-none p-0">
-            {group.links.map((article, i) => (
-              <ArticleRow
-                article={article}
-                key={article.slug}
-                ordinal={i + 1}
-              />
-            ))}
-          </ol>
+          <div className="grid grid-cols-1 gap-x-11 gap-y-7 lg:grid-cols-[180px_1fr]">
+            <div>
+              <div className="text-brand font-mono text-[10.5px] font-medium tracking-[0.22em]">
+                第 {String(groupIndex + 1).padStart(2, "0")} /{" "}
+                {String(groups.length).padStart(2, "0")} 期
+              </div>
+              <div className="font-display text-brand mt-2 text-[56px] leading-[0.86] font-light tracking-[-0.045em] lg:text-[96px]">
+                {group.links.length}
+              </div>
+              <div className="text-foreground-subtle mt-1 font-mono text-[10.5px] tracking-[0.14em]">
+                篇文章
+              </div>
+            </div>
+            <div>
+              <h2
+                className="font-display text-foreground m-0 text-[clamp(30px,4vw,40px)] leading-[1.04] font-normal tracking-[-0.022em]"
+                id={`month-${group.key}`}
+              >
+                {group.label}
+              </h2>
+              <ol className="m-0 mt-5 list-none p-0">
+                {group.links.map((article, i) => (
+                  <ArticleRow
+                    article={article}
+                    first={i === 0}
+                    key={article.slug}
+                    ordinal={i + 1}
+                  />
+                ))}
+              </ol>
+            </div>
+          </div>
         </section>
       ))}
     </PlatePage>

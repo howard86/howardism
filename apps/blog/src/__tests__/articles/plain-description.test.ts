@@ -1,0 +1,11 @@
+import { describe, expect, it } from "bun:test";
+
+import { plainDescription } from "../../app/(blog)/[locale]/articles/plain-description";
+
+describe("plainDescription", () => {
+  it("removes inline markdown and heading tokens while preserving snake case", () => {
+    expect(
+      plainDescription("_`snake_case` *text* 的 ## Open Questions 區段")
+    ).toBe("snake_case text 的 Open Questions 區段");
+  });
+});

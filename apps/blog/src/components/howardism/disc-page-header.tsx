@@ -18,6 +18,7 @@ interface DiscPageHeaderProps {
   stackData?: boolean;
   title: string;
   titleAccent?: ReactNode;
+  titleJoiner?: string;
   /** "full" — masthead double-rule + large title; "compact" — reading/shelf. */
   variant?: "full" | "compact";
 }
@@ -28,6 +29,7 @@ export function DiscPageHeader({
   eyebrowEnd,
   title,
   titleAccent,
+  titleJoiner = " ",
   accent,
   data,
   stackData = false,
@@ -64,7 +66,7 @@ export function DiscPageHeader({
             {title}
             {titleAccent ? (
               <>
-                {" "}
+                {titleJoiner}
                 <em
                   className="italic"
                   style={{ color: accent ?? "var(--brand)" }}
@@ -98,7 +100,8 @@ export function DiscPageHeader({
 
       <div className="py-8">
         <h1 className="font-display text-foreground m-0 text-[clamp(40px,6vw,72px)] leading-[1.05] font-normal tracking-[-0.03em]">
-          {title}{" "}
+          {title}
+          {titleAccent ? titleJoiner : null}
           {titleAccent ? (
             <em className="text-brand italic">{titleAccent}</em>
           ) : null}

@@ -42,6 +42,7 @@ interface PlatePageProps {
   /** Defaults to the plate's canonical title. */
   title?: string;
   titleAccent?: ReactNode;
+  titleJoiner?: string;
   /** Semantic content width; ignored when `rail` is set. */
   width: "read" | "index" | "wide";
 }
@@ -64,6 +65,7 @@ export function PlatePage({
   header = "full",
   title,
   titleAccent,
+  titleJoiner,
   accent,
   headerData,
   headerChildren,
@@ -102,6 +104,7 @@ export function PlatePage({
         stackData={stackData}
         title={title ?? meta.title}
         titleAccent={titleAccent}
+        titleJoiner={titleJoiner}
         variant={header}
       >
         {headerChildren}
