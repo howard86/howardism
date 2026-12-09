@@ -1,6 +1,5 @@
 import "@/styles/globals.css";
 
-import { Analytics } from "@vercel/analytics/react";
 import type { Metadata, Viewport } from "next";
 import { Fraunces, JetBrains_Mono, Newsreader } from "next/font/google";
 import type { ChildrenProps } from "react";
@@ -10,7 +9,7 @@ import GoogleAnalytics from "@/components/google-analytics";
 import { SearchProvider } from "@/components/search/search-provider";
 import { InitTweaksScript } from "@/components/tweaks/init-tweaks-script";
 import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
-import { isPagesExport, isVercelStatic } from "@/config/deploy-target";
+import { isPagesExport } from "@/config/deploy-target";
 import { env } from "@/config/env";
 import {
   BLOG_CSP_DIRECTIVES,
@@ -92,14 +91,12 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     emails: AUTHOR_EMAIL,
   },
-  robots: isVercelStatic
-    ? { index: false, follow: false }
-    : {
-        index: true,
-        follow: true,
-        nocache: false,
-        googleBot: { "max-image-preview": "large" },
-      },
+  robots: {
+    index: true,
+    follow: true,
+    nocache: false,
+    googleBot: { "max-image-preview": "large" },
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "16x16", type: "image/x-icon" },
@@ -160,7 +157,6 @@ export default function RootLayout({ children }: ChildrenProps) {
               </div>
             </SearchProvider>
           </ArticleNavProvider>
-          {isPagesExport ? null : <Analytics />}
           {env.NEXT_PUBLIC_GA_MEASUREMENT_ID ? (
             <GoogleAnalytics
               measurementId={env.NEXT_PUBLIC_GA_MEASUREMENT_ID}

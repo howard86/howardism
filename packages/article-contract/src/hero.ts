@@ -1,8 +1,8 @@
 /**
  * Responsive hero variants. The full hero is a 1600px `<slug>.webp`; the CLI
  * writes a downscaled `<slug>-<width>.webp` beside it for each width here, and
- * the blog offers them in the hero's `srcset`. Vercel serves the static export
- * with image optimization off, so these are the only smaller sizes there are.
+ * the blog offers them in the hero's `srcset`. GitHub Pages serves the static
+ * export with image optimization off, so these are the only smaller sizes there are.
  *
  * Measured: the hero renders at `100vw - ~48px` on phones and at most 644px on
  * desktop. 800 covers every 2x phone (<=~764 device px) and 1x desktops; 1200

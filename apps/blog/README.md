@@ -30,4 +30,4 @@ Env vars are validated at boot in `src/config/env.ts`; only
 
 ## Deploy
 
-Deployed on [Vercel](https://vercel.com).
+Deployed on [GitHub Pages](https://www.howard86.com).
