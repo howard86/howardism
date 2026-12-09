@@ -31,6 +31,9 @@ export function buildArticleSource(
     ...(meta.tags && meta.tags.length > 0 ? { tags: meta.tags } : {}),
     readingTime: meta.readingTime,
     imageAlt,
+    // Always emitted, so a re-import never leaves an article without a
+    // visibility. `undefined` is dropped by YAML.stringify.
+    visibility: meta.visibility,
     ...(meta.sources && meta.sources.length > 0
       ? { sources: meta.sources }
       : {}),

@@ -2,8 +2,9 @@ import { describe, expect, it } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ARTICLE_VISIBILITIES } from "@howardism/article-contract";
 import type { ArticleMeta } from "../import-wiki/emit.ts";
-import { emitArticle } from "../import-wiki/emit.ts";
+import { buildArticleSource, emitArticle } from "../import-wiki/emit.ts";
 
 const META: ArticleMeta = {
   date: "2026-01-01",
@@ -53,5 +54,47 @@ describe("emitArticle directory handling (O5)", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("buildArticleSource visibility", () => {
+  const ARGS = {
+    imageFile: "test-article.webp",
+    imageAlt: "alt text",
+    body: "Body text.",
+  };
+
+  it("emits visibility after imageAlt and before sources", () => {
+    const source = buildArticleSource({
+      ...ARGS,
+      meta: {
+        ...META,
+        visibility: "unlisted",
+        sources: [{ title: "A source" }],
+      },
+    });
+    const keys = [...source.matchAll(/^(?<key>[A-Za-z]+):/gmu)].map(
+      (m) => m.groups?.key
+    );
+    expect(keys).toEqual([
+      "date",
+      "title",
+      "description",
+      "tag",
+      "domain",
+      "readingTime",
+      "imageAlt",
+      "visibility",
+      "sources",
+    ]);
+    expect(source).toContain("visibility: unlisted\n");
+  });
+
+  it.each(ARTICLE_VISIBILITIES)("emits %s verbatim", (visibility) => {
+    const source = buildArticleSource({
+      ...ARGS,
+      meta: { ...META, visibility },
+    });
+    expect(source).toContain(`\nvisibility: ${visibility}\n`);
   });
 });
