@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { ENTITY_TYPES, WIKI_DOMAINS, WIKI_TAGS } from "./index";
+import {
+  ARTICLE_VISIBILITIES,
+  ENTITY_TYPES,
+  WIKI_DOMAINS,
+  WIKI_TAGS,
+} from "./index";
 
 export const SourceRefSchema = z.object({
   title: z.string(),
@@ -17,4 +22,5 @@ export const ArticleContractSchema = z.object({
   title: z.string(),
   domain: z.enum(WIKI_DOMAINS).optional(),
   entityType: z.enum(ENTITY_TYPES).optional(),
+  visibility: z.enum(ARTICLE_VISIBILITIES).optional(),
 });
