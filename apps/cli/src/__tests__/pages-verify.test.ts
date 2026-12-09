@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 
-import { checkExport } from "../pages-export/verify";
+import {
+  brokenLinks,
+  checkExport,
+  internalLinks,
+} from "../pages-export/verify";
 
 const REQUIRED = [
   "index.html",
@@ -122,5 +126,43 @@ describe("checkExport", () => {
     const { paths, contents } = good();
     contents.set("compare/index.html", `${PAGE}${NOINDEX}`);
     expect(checkExport(paths, contents, ["/old"])).toEqual([]);
+  });
+});
+
+describe("internal link check", () => {
+  it("collects site-internal anchors only", () => {
+    const html =
+      '<a href="/articles/a/">A</a><a class="x" href="/articles/b#h">B</a>' +
+      '<a href="https://x.test/">X</a><a href="//cdn.test/y">Y</a>' +
+      '<a href="/_next/static/z.js">Z</a><link href="/feed.xml">';
+    expect(internalLinks(html)).toEqual(["/articles/a/", "/articles/b#h"]);
+  });
+
+  it("resolves directory, extension and root links against the export", () => {
+    const present = new Set([
+      "index.html",
+      "articles/a/index.html",
+      "rss/feed.xml",
+      "articles/tagged/a b/index.html",
+    ]);
+    const links = new Map([
+      [
+        "articles/a/index.html",
+        [
+          "/",
+          "/articles/a/",
+          "/articles/a",
+          "/articles/a#top",
+          "/rss/feed.xml",
+          "/articles/tagged/a%20b/",
+          "/compare?ids=a",
+          "/articles/gone/",
+        ],
+      ],
+    ]);
+    expect(brokenLinks(present, links)).toEqual([
+      "articles/a/index.html -> /articles/gone/",
+      "articles/a/index.html -> /compare?ids=a",
+    ]);
   });
 });
