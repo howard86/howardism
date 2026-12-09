@@ -1,3 +1,9 @@
+# [v2.43.0](https://github.com/howard86/howardism/compare/v2.42.0...v2.43.0) (2026-12-09)
+
+## ✨ New Features
+
+- [`f6032410`](https://github.com/howard86/howardism/commit/f6032410) feat(blog): move the language switch into the Aa menu
+
 # [v2.42.0](https://github.com/howard86/howardism/compare/v2.41.4...v2.42.0) (2026-12-08)
 
 ## ✨ New Features
