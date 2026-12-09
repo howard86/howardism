@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { WikiDomain } from "@howardism/article-contract";
+import { headingResolver, indexHeadings } from "../import-wiki/headings.ts";
 import {
   buildManifests,
   writeManifests,
@@ -116,6 +117,30 @@ describe("buildManifests", () => {
       slug: "agent-loop-pattern",
       questions: [{ kind: "source", text: "Who owns the budget?" }],
     });
+  });
+
+  it("points a same-note heading link in an excerpt to the original article", async () => {
+    const concept = makeParsed(
+      "agents",
+      [
+        "## Setup",
+        "### Tools",
+        "## Design",
+        "### Tools",
+        "## Open Questions",
+        "- What changes in [[#Design#Tools|this section]]?",
+      ].join("\n")
+    );
+    const set = await buildManifests({
+      ...buildArgs([concept], "/unused"),
+      slugTitleMap: new Map([["agents", "Agents"]]),
+      resolveHeading: headingResolver(
+        new Map([["agents", indexHeadings(concept.body)]])
+      ),
+    });
+    expect(set.openQuestions.byConcept[0].questions[0].text).toBe(
+      "What changes in [this section](/articles/agents#tools-1)?"
+    );
   });
 
   it("excludes archived articles from graph and sources", async () => {

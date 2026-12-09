@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
+import { headingResolver, indexHeadings } from "../import-wiki/headings.ts";
 import type { RawDoc } from "../import-wiki/parse.ts";
 import {
   buildSourcesSection,
@@ -142,13 +143,58 @@ describe("rewriteWikilinks", () => {
     expect(body).toBe("See [Key Ideas](#key-ideas).");
   });
 
-  it("targets the last heading of an Obsidian subheading path", () => {
+  it("resolves repeated child headings in the destination article's TOC order", () => {
     const map = new Map([["agents", "Agents"]]);
-    const { body } = rewriteWikilinks(
-      "See [[agents#Design#Tool Use|tools]].",
-      map
+    const source = [
+      "## Setup",
+      "### Tool Use",
+      "## Design",
+      "~~~",
+      "### Tool Use",
+      "~~~",
+      "### **Tool** Use ###",
+      "",
+      "See [[#Design#Tool Use|local tools]] and [[agents#Design#Tool Use|tools]].",
+      "See [[agents#Unknown#Tool Use|unknown]].",
+    ].join("\n");
+    const resolve = headingResolver(
+      new Map([["agents", indexHeadings(source)]])
     );
-    expect(body).toBe("See [tools](/articles/agents#tool-use).");
+    const { body } = rewriteWikilinks(source, map, undefined, {
+      resolve,
+      sourceSlug: "agents",
+    });
+    expect(body).toContain(
+      "See [local tools](#tool-use-1) and [tools](/articles/agents#tool-use-1)."
+    );
+    expect(body).toContain("See [unknown](/articles/agents).");
+    expect(resolve("agents", "Setup#Tool Use")).toBe("tool-use");
+  });
+
+  it("preserves slashes in heading targets, including folder-qualified links", () => {
+    const map = new Map([["agents", "Agents"]]);
+    const resolve = headingResolver(
+      new Map([["agents", indexHeadings("## Input/Output")]])
+    );
+    const { body, unresolved } = rewriteWikilinks(
+      "See [[#Input/Output|I/O]] and [[wiki/concepts/agents#Input/Output|details]].",
+      map,
+      undefined,
+      { resolve, sourceSlug: "agents" }
+    );
+    expect(body).toBe(
+      "See [I/O](#inputoutput) and [details](/articles/agents#inputoutput)."
+    );
+    expect(unresolved).toEqual([]);
+  });
+
+  it("does not turn a block ID into a heading fragment", () => {
+    const { body, unresolved } = rewriteWikilinks(
+      "See [[#^example|the block]] and [[agents#^example|the note]].",
+      new Map([["agents", "Agents"]])
+    );
+    expect(body).toBe("See the block and [the note](/articles/agents).");
+    expect(unresolved).toEqual([]);
   });
 
   it("keeps non-ASCII heading ids and percent-encodes them in the href", () => {

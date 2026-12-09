@@ -24,6 +24,8 @@ import {
   isEntityNote,
   resolveEntityType,
 } from "./entity-types.ts";
+import type { ResolveHeading } from "./headings.ts";
+import { headingResolver, indexHeadings } from "./headings.ts";
 import { buildManifests, writeManifests } from "./pages/manifests.ts";
 import type { ParsedWikiFile, RawDoc } from "./parse.ts";
 import {
@@ -52,6 +54,7 @@ import {
   stripDuplicateLeadingHeading,
   stripHtmlComments,
 } from "./transform.ts";
+import { tokenizeWikilinks } from "./wikilink.ts";
 
 interface RunOptions {
   blogArticlesPath: string;
@@ -148,8 +151,14 @@ async function main(): Promise<void> {
     (parsed) => parsed.frontmatter.archived !== true
   );
 
-  await runWithConcurrency(toEmit, IMAGE_CONCURRENCY, (parsed) =>
-    processArticle(parsed, ctx, opts, summary)
+  const prepared = await runWithConcurrency(
+    toEmit,
+    PARSE_CONCURRENCY,
+    (parsed) => prepareArticle(parsed, ctx, opts, summary)
+  );
+  const resolveHeading = await indexArticleHeadings(prepared, ctx, opts);
+  await runWithConcurrency(prepared, IMAGE_CONCURRENCY, (article) =>
+    processArticle(article, ctx, opts, summary, resolveHeading)
   );
 
   if (!opts.onlySlug) {
@@ -160,6 +169,7 @@ async function main(): Promise<void> {
       generatedOn,
       membership: ctx.domainMembership,
       slugTitleMap: ctx.slugTitleMap,
+      resolveHeading,
     });
     const { graphPath } = await writeManifests({
       set,
@@ -291,12 +301,12 @@ function createSummary(): ImportSummary {
   };
 }
 
-async function processArticle(
+async function prepareArticle(
   parsed: ParsedWikiFile,
   ctx: ImportContext,
   opts: RunOptions,
   summary: ImportSummary
-): Promise<void> {
+) {
   const { source, frontmatter } = parsed;
   const { slug } = source;
 
@@ -322,14 +332,83 @@ async function processArticle(
     summary,
   });
 
+  return {
+    escapedBody,
+    parsed,
+    rawIndex,
+    sources,
+    sourcesSection: buildSourcesSection(sources),
+    title,
+  };
+}
+
+type PreparedArticle = Awaited<ReturnType<typeof prepareArticle>>;
+
+function articleBody(sourcesSection: string, linkedBody: string): string {
+  return sourcesSection + redactLocalPaths(linkedBody);
+}
+
+async function indexArticleHeadings(
+  prepared: PreparedArticle[],
+  ctx: ImportContext,
+  opts: RunOptions
+): Promise<ResolveHeading> {
+  const index = new Map(
+    prepared.map(({ escapedBody, parsed, rawIndex, sourcesSection }) => {
+      const { body } = rewriteWikilinks(
+        escapedBody,
+        ctx.slugTitleMap,
+        rawIndex
+      );
+      // Match the emitted MDX, where the body follows an export statement.
+      const markdown = `export {};\n\n${articleBody(sourcesSection, body)}`;
+      return [parsed.source.slug, indexHeadings(markdown)] as const;
+    })
+  );
+  if (opts.onlySlug) {
+    // A targeted re-import leaves other MDX files in place. Use their actual
+    // headings and preserve the raw-source validation scope of --only.
+    const targets = new Set<string>();
+    for (const { escapedBody } of prepared) {
+      for (const { target } of tokenizeWikilinks(escapedBody)) {
+        if (
+          target.kind === "internal" &&
+          target.anchor &&
+          ctx.slugTitleMap.has(target.slug) &&
+          !index.has(target.slug)
+        ) {
+          targets.add(target.slug);
+        }
+      }
+    }
+    await runWithConcurrency([...targets], PARSE_CONCURRENCY, async (slug) => {
+      const file = Bun.file(join(opts.blogArticlesPath, `${slug}.mdx`));
+      if (await file.exists()) {
+        index.set(slug, indexHeadings(await file.text()));
+      }
+    });
+  }
+  return headingResolver(index);
+}
+
+async function processArticle(
+  article: PreparedArticle,
+  ctx: ImportContext,
+  opts: RunOptions,
+  summary: ImportSummary,
+  resolveHeading: ResolveHeading
+): Promise<void> {
+  const { escapedBody, parsed, rawIndex, sources, sourcesSection, title } =
+    article;
+  const { source, frontmatter } = parsed;
+  const { slug } = source;
   const { body: linkedBody, unresolved } = rewriteWikilinks(
     escapedBody,
     ctx.slugTitleMap,
-    rawIndex
+    rawIndex,
+    { resolve: resolveHeading, sourceSlug: slug }
   );
-  const redacted = redactLocalPaths(linkedBody);
-  const sourcesSection = buildSourcesSection(sources);
-  const body = sourcesSection ? `${sourcesSection}${redacted}` : redacted;
+  const body = articleBody(sourcesSection, linkedBody);
   if (unresolved.length > 0) {
     summary.unresolvedWikilinks.set(slug, new Set(unresolved));
   }

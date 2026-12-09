@@ -2,6 +2,7 @@ import type { SourceRef } from "@howardism/article-contract";
 import { titleFromSlug } from "@howardism/article-contract/markup";
 import { slug as slugifyHeading } from "github-slugger";
 
+import type { ResolveHeading } from "./headings.ts";
 import type { RawDoc } from "./parse.ts";
 import type { WikiResolver } from "./wikilink.ts";
 import { humanize, rewriteToMarkdown } from "./wikilink.ts";
@@ -123,15 +124,25 @@ interface InternalResolution {
   unresolvedSlug: string | null;
 }
 
-/**
- * Turn an Obsidian heading anchor into the id the blog gives that heading.
- * The blog runs `rehype-slug`, which ids headings with github-slugger, so the
- * fragment must come from the same function. Obsidian's `#Parent#Child`
- * subheading path targets the last heading. Returns "" when nothing survives.
- */
-function headingFragment(anchor: string): string {
-  const heading = anchor.split("#").at(-1) ?? "";
-  return slugifyHeading(heading.trim());
+interface HeadingLinks {
+  /** Excerpts are rendered outside the article that contains the heading. */
+  fromExcerpt?: boolean;
+  resolve: ResolveHeading;
+  sourceSlug: string;
+}
+
+function headingFragment(
+  anchor: string | null,
+  slug: string,
+  headingLinks: HeadingLinks | undefined
+): string {
+  if (!anchor || anchor.trimStart().startsWith("^")) {
+    return "";
+  }
+  const id = headingLinks
+    ? headingLinks.resolve(slug || headingLinks.sourceSlug, anchor)
+    : slugifyHeading(anchor.trim());
+  return id ? `#${encodeURIComponent(id)}` : "";
 }
 
 /**
@@ -143,18 +154,22 @@ function headingFragment(anchor: string): string {
  */
 function resolveInternalTarget(args: {
   anchor: string | null;
+  headingLinks: HeadingLinks | undefined;
   label: string | null;
   rawIndex: ReadonlyMap<string, RawDoc> | undefined;
   slug: string;
   slugTitleMap: ReadonlyMap<string, string>;
 }): InternalResolution {
-  const { anchor, label, rawIndex, slug, slugTitleMap } = args;
+  const { anchor, headingLinks, label, rawIndex, slug, slugTitleMap } = args;
 
   if (slug === "") {
     const text = label ?? (anchor ? humanize(anchor) : "");
-    const fragment = anchor ? headingFragment(anchor) : "";
+    const fragment = headingFragment(anchor, slug, headingLinks);
+    const page = headingLinks?.fromExcerpt
+      ? `/articles/${headingLinks.sourceSlug}`
+      : "";
     return {
-      text: fragment ? `[${text}](#${encodeURIComponent(fragment)})` : text,
+      text: fragment ? `[${text}](${page}${fragment})` : text,
       internal: false,
       unresolvedSlug: null,
     };
@@ -171,8 +186,7 @@ function resolveInternalTarget(args: {
 
   const title = slugTitleMap.get(slug);
   if (title) {
-    const id = anchor ? headingFragment(anchor) : "";
-    const fragment = id ? `#${encodeURIComponent(id)}` : "";
+    const fragment = headingFragment(anchor, slug, headingLinks);
     return {
       text: `[${label ?? title}](/articles/${slug}${fragment})`,
       internal: true,
@@ -221,8 +235,7 @@ function renderRawDoc(
  * `apps/blog/mdx-components.tsx` resolves `/articles/*` hrefs to the
  * preview-aware InternalLink at render time.
  *
- * Heading anchors become the heading's github-slugger id (what `rehype-slug`
- * assigns on the blog), URL-encoded so non-ASCII ids survive as an href.
+ * Heading links use the indexed ID when the destination article is available.
  *
  * When `rawIndex` is provided, `[[raw/<slug>]]` references upgrade from
  * plain humanised text to a clickable link if the corresponding raw doc
@@ -232,7 +245,8 @@ function renderRawDoc(
 export function rewriteWikilinks(
   body: string,
   slugTitleMap: ReadonlyMap<string, string>,
-  rawIndex?: Map<string, RawDoc>
+  rawIndex?: Map<string, RawDoc>,
+  headingLinks?: HeadingLinks
 ): WikilinkTransformResult {
   let hasInternalLink = false;
   const unresolved: string[] = [];
@@ -244,6 +258,7 @@ export function rewriteWikilinks(
 
     const res = resolveInternalTarget({
       rawIndex,
+      headingLinks,
       slug: target.slug,
       anchor: target.anchor,
       label,

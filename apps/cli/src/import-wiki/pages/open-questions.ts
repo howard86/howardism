@@ -11,6 +11,7 @@ import {
 import { titleFromSlug } from "@howardism/article-contract/markup";
 
 import { resolveDomain } from "../domains.ts";
+import type { ResolveHeading } from "../headings.ts";
 import type { ParsedWikiFile } from "../parse.ts";
 import { rewriteWikilinks, stripAuthoringTags } from "../transform.ts";
 
@@ -143,9 +144,11 @@ export function buildOpenQuestions(args: {
   generatedOn: string;
   membership: ReadonlyMap<string, WikiDomain>;
   parsed: readonly ParsedWikiFile[];
+  resolveHeading?: ResolveHeading | undefined;
   slugTitleMap: ReadonlyMap<string, string>;
 }): OpenQuestionsManifest {
-  const { parsed, membership, slugTitleMap, generatedOn } = args;
+  const { parsed, membership, resolveHeading, slugTitleMap, generatedOn } =
+    args;
 
   const { open, resolved: resolvedBySlug } = collectQuestionSections(parsed);
 
@@ -154,8 +157,12 @@ export function buildOpenQuestions(args: {
   // article bodies use: a published slug becomes a markdown link to its
   // article, an unpublished one becomes its plain title. Without this the blog
   // has no way to tell a link from literal brackets, and renders neither.
-  const resolveLinks = (text: string): string =>
-    rewriteWikilinks(text, slugTitleMap).body;
+  const resolveLinks = (text: string, slug: string): string =>
+    rewriteWikilinks(text, slugTitleMap, undefined, {
+      resolve: resolveHeading ?? (() => undefined),
+      sourceSlug: slug,
+      fromExcerpt: true,
+    }).body;
 
   // A concept earns an entry if it has open questions *or* settled ones — a
   // page whose questions have all been answered is the most useful thing the
@@ -175,9 +182,11 @@ export function buildOpenQuestions(args: {
       domain: resolveDomain(slug, membership),
       questions: questions.map((raw) => {
         const question = toQuestion(raw);
-        return { ...question, text: resolveLinks(question.text) };
+        return { ...question, text: resolveLinks(question.text, slug) };
       }),
-      resolved: resolved.map((raw) => resolveLinks(stripAuthoringTags(raw))),
+      resolved: resolved.map((raw) =>
+        resolveLinks(stripAuthoringTags(raw), slug)
+      ),
     });
   }
 
