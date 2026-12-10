@@ -1,11 +1,14 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import { InternalLink } from "@/components/internal-link";
-import type { ReadingEntry } from "@/lib/reading-store";
-import { getHistory } from "@/lib/reading-store";
+import {
+  getHistory,
+  getServerReadingSnapshot,
+  subscribeReadingStore,
+} from "@/lib/reading-store";
 import { useShelfManifest } from "@/lib/shelf-manifest";
 import type { LinkedShelfRow } from "@/lib/shelf-rows";
 import { buildShelfRows } from "@/lib/shelf-rows";
@@ -62,25 +65,24 @@ function ResumeCard({ row }: { row: LinkedShelfRow }) {
 
 /**
  * "Continue reading" — a horizontal snap-scroll rail of the newest in-progress
- * reads, resolved from the browser-local history on mount. Renders nothing
+ * reads, resolved from the browser-local history. Renders nothing
  * server-side, while loading, or when everything on the shelf is finished.
  * Opening a card resumes via the article's own resume chip. The article
  * manifest is fetched only once there's history to resolve against it.
  */
 export function ContinueReading() {
-  const [history, setHistory] = useState<ReadingEntry[] | null>(null);
-
-  useEffect(() => {
-    setHistory(getHistory());
-  }, []);
-
+  const history = useSyncExternalStore(
+    subscribeReadingStore,
+    getHistory,
+    getServerReadingSnapshot
+  );
   const manifest = useShelfManifest((history?.length ?? 0) > 0);
 
   const rows = useMemo(() => {
-    if (!history || history.length === 0 || !manifest) {
+    if (!history?.length || manifest.status !== "ready") {
       return null;
     }
-    return buildShelfRows(history, manifest)
+    return buildShelfRows(history, manifest.entries)
       .filter(
         (row): row is LinkedShelfRow =>
           row.kind === "resolved" && isInProgress(row.pct)

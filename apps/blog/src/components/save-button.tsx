@@ -7,16 +7,17 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Toggle, ToggleIcon } from "@ui-sdk/react/toggle";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
-import { isSaved, toggleSave } from "@/lib/reading-store";
+import {
+  isSaved,
+  subscribeReadingStore,
+  toggleSave,
+} from "@/lib/reading-store";
 
 interface SaveButtonProps {
   className?: string;
-  /**
-   * Pre-known saved state — skips the self-check when the caller already
-   * has it (e.g. a Shelf saved-tab row is saved by definition).
-   */
+  /** Saved state to use in the server and initial hydration markup. */
   initialSaved?: boolean;
   /** Notified with the new saved state after a toggle. */
   onToggle?: (saved: boolean) => void;
@@ -26,10 +27,7 @@ interface SaveButtonProps {
 }
 
 /**
- * Reusable save-for-later toggle. Reflects the persisted saved state (read on
- * mount to avoid a hydration mismatch — the server always renders the unsaved
- * state — unless the caller already knows it via `initialSaved`) and flips it
- * on click. Used on the article page, listing rows, and the Shelf.
+ * Reusable save-for-later toggle for article pages, listings, and the Shelf.
  */
 export function SaveButton({
   slug,
@@ -38,18 +36,17 @@ export function SaveButton({
   onToggle,
   initialSaved,
 }: SaveButtonProps) {
-  const [saved, setSaved] = useState(initialSaved ?? false);
-
-  useEffect(() => {
-    setSaved(initialSaved ?? isSaved(slug));
-  }, [slug, initialSaved]);
+  const saved = useSyncExternalStore(
+    subscribeReadingStore,
+    useCallback(() => isSaved(slug), [slug]),
+    useCallback(() => initialSaved ?? false, [initialSaved])
+  );
 
   const handlePressedChange = useCallback(
     (next: boolean) => {
       if (isSaved(slug) !== next) {
         toggleSave(slug);
       }
-      setSaved(next);
       onToggle?.(next);
     },
     [slug, onToggle]

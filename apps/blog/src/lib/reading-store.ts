@@ -76,40 +76,77 @@ function isSavedEntry(value: unknown): value is SavedEntry {
  * re-parses what the writer just produced. A `storage` listener invalidates
  * them on a cross-tab change, since another tab's writes bypass these.
  */
-let historyCache: ReadingEntry[] | null = null;
-let savedCache: SavedEntry[] | null = null;
-let savedSlugSetCache: ReadonlySet<string> | null = null;
+const EMPTY_HISTORY: readonly ReadingEntry[] = [];
+const EMPTY_SAVED: readonly SavedEntry[] = [];
+const EMPTY_SAVED_SLUGS: ReadonlySet<string> = new Set();
 
-function invalidateCaches(): void {
+let historyCache: readonly ReadingEntry[] | null = null;
+let savedCache: readonly SavedEntry[] | null = null;
+let savedSlugSetCache: ReadonlySet<string> | null = null;
+const listeners = new Set<() => void>();
+
+function notifyReadingStore(): void {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+export function subscribeReadingStore(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function getServerReadingSnapshot(): null {
+  return null;
+}
+
+function handleStorage({ key, storageArea }: StorageEvent): void {
+  if (
+    (key !== null && key !== HISTORY_KEY && key !== SAVED_KEY) ||
+    (storageArea && storageArea !== window.localStorage)
+  ) {
+    return;
+  }
+  if (key !== SAVED_KEY) {
+    historyCache = null;
+  }
+  if (key !== HISTORY_KEY) {
+    savedCache = null;
+    savedSlugSetCache = null;
+  }
+  notifyReadingStore();
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", handleStorage);
+}
+
+/** Test-only: clears the module-level caches so the next read re-parses. */
+export function resetReadingStoreCache(): void {
   historyCache = null;
   savedCache = null;
   savedSlugSetCache = null;
 }
 
-if (typeof window !== "undefined") {
-  window.addEventListener("storage", invalidateCaches);
-}
-
-/** Test-only: clears the module-level caches so the next read re-parses. */
-export const resetReadingStoreCache = invalidateCaches;
-
 /**
  * Reading history, most-recent-first. Returns `[]` when storage is
  * unavailable (private browsing) or the stored value is missing/corrupt.
  */
-export function getHistory(): ReadingEntry[] {
+export function getHistory(): readonly ReadingEntry[] {
   if (historyCache) {
     return historyCache;
   }
   try {
     const raw = localStorage.getItem(HISTORY_KEY);
     if (!raw) {
-      historyCache = [];
+      historyCache = EMPTY_HISTORY;
       return historyCache;
     }
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) {
-      historyCache = [];
+      historyCache = EMPTY_HISTORY;
       return historyCache;
     }
     historyCache = parsed.filter(isReadingEntry).map((entry) => ({
@@ -117,7 +154,7 @@ export function getHistory(): ReadingEntry[] {
       firstReadAt: entry.firstReadAt ?? entry.lastReadAt,
     }));
   } catch {
-    historyCache = [];
+    historyCache = EMPTY_HISTORY;
   }
   return historyCache;
 }
@@ -157,6 +194,7 @@ export function recordProgress(slug: string, pct: number): void {
   } catch {
     // ignore storage errors (quota / private mode)
   }
+  notifyReadingStore();
 }
 
 /**
@@ -173,6 +211,7 @@ export function removeFromHistory(slug: string): void {
   } catch {
     // ignore storage errors (quota / private mode)
   }
+  notifyReadingStore();
 }
 
 /* ── save-for-later (deliberate, uncapped, separate from history) ── */
@@ -181,31 +220,37 @@ export function removeFromHistory(slug: string): void {
  * The save-for-later list, newest-saved first. Uncapped — only the reader
  * trims it by unsaving. Returns `[]` when storage is unavailable or corrupt.
  */
-export function getSaved(): SavedEntry[] {
+export function getSaved(): readonly SavedEntry[] {
   if (savedCache) {
     return savedCache;
   }
   try {
     const raw = localStorage.getItem(SAVED_KEY);
     if (!raw) {
-      savedCache = [];
+      savedCache = EMPTY_SAVED;
       return savedCache;
     }
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) {
-      savedCache = [];
+      savedCache = EMPTY_SAVED;
       return savedCache;
     }
     savedCache = parsed.filter(isSavedEntry);
   } catch {
-    savedCache = [];
+    savedCache = EMPTY_SAVED;
   }
   return savedCache;
 }
 
 /** `getSaved()`'s slugs as a Set, for O(1) membership checks (`isSaved`). */
 export function getSavedSlugSet(): ReadonlySet<string> {
-  savedSlugSetCache ??= new Set(getSaved().map((entry) => entry.slug));
+  if (!savedSlugSetCache) {
+    const saved = getSaved();
+    savedSlugSetCache =
+      saved.length > 0
+        ? new Set(saved.map((entry) => entry.slug))
+        : EMPTY_SAVED_SLUGS;
+  }
   return savedSlugSetCache;
 }
 
@@ -233,6 +278,7 @@ export function toggleSave(slug: string): boolean {
   } catch {
     // ignore storage errors (quota / private mode)
   }
+  notifyReadingStore();
   return !wasSaved;
 }
 
@@ -245,9 +291,9 @@ export function toggleSave(slug: string): boolean {
  * Storage errors are silently ignored.
  */
 export function clearReadingData(): void {
-  historyCache = [];
-  savedCache = [];
-  savedSlugSetCache = new Set();
+  historyCache = EMPTY_HISTORY;
+  savedCache = EMPTY_SAVED;
+  savedSlugSetCache = EMPTY_SAVED_SLUGS;
   try {
     localStorage.removeItem(HISTORY_KEY);
     localStorage.removeItem(SAVED_KEY);
@@ -265,4 +311,5 @@ export function clearReadingData(): void {
   } catch {
     // ignore storage errors (quota / private mode)
   }
+  notifyReadingStore();
 }

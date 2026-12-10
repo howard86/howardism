@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 
 import {
   clearReadingData,
@@ -10,6 +10,7 @@ import {
   recordProgress,
   removeFromHistory,
   resetReadingStoreCache,
+  subscribeReadingStore,
   toggleSave,
 } from "@/lib/reading-store";
 
@@ -19,6 +20,7 @@ afterEach(() => {
 });
 
 const HISTORY_KEY = "howardism:reading-history";
+const SAVED_KEY = "howardism:reading-saved";
 const CAP = 50;
 
 describe("reading-store", () => {
@@ -126,12 +128,52 @@ describe("reading-store save-for-later", () => {
 
   it("returns an empty saved list when storage is empty or corrupt", () => {
     expect(getSaved()).toEqual([]);
-    localStorage.setItem("howardism:reading-saved", "{not-json");
+    localStorage.setItem(SAVED_KEY, "{not-json");
     expect(getSaved()).toEqual([]);
   });
 });
 
 describe("reading-store caching", () => {
+  it("keeps snapshots stable and notifies subscribers after every mutation", () => {
+    const history = getHistory();
+    const saved = getSaved();
+    const observations: string[] = [];
+    const listener = mock(() => {
+      observations.push(
+        `${getHistory()[0]?.slug ?? ""}/${getSaved()[0]?.slug ?? ""}`
+      );
+    });
+    const unsubscribe = subscribeReadingStore(listener);
+
+    try {
+      expect(getHistory()).toBe(history);
+      expect(getSaved()).toBe(saved);
+      recordProgress("ignored", 0.1);
+      expect(listener).not.toHaveBeenCalled();
+
+      recordProgress("alpha", 0.5);
+      expect(getHistory()).not.toBe(history);
+      expect(getSaved()).toBe(saved);
+      recordProgress("alpha", 0.6);
+      toggleSave("beta");
+      removeFromHistory("alpha");
+      clearReadingData();
+
+      expect(observations).toEqual([
+        "alpha/",
+        "alpha/",
+        "alpha/beta",
+        "/beta",
+        "/",
+      ]);
+    } finally {
+      unsubscribe();
+    }
+
+    toggleSave("gamma");
+    expect(listener).toHaveBeenCalledTimes(5);
+  });
+
   it("keeps getHistory in sync with a write instead of returning a stale cache", () => {
     expect(getHistory()).toEqual([]); // populates the cache as empty
     recordProgress("alpha", 0.3);
@@ -157,6 +199,35 @@ describe("reading-store caching", () => {
     );
     window.dispatchEvent(new StorageEvent("storage", { key: HISTORY_KEY }));
     expect(getHistory().map((entry) => entry.slug)).toEqual(["alpha"]);
+  });
+
+  it("publishes cross-tab changes and preserves unaffected snapshots", () => {
+    recordProgress("alpha", 0.5);
+    const history = getHistory();
+    const listener = mock();
+    const unsubscribe = subscribeReadingStore(listener);
+
+    try {
+      window.dispatchEvent(new StorageEvent("storage", { key: "unrelated" }));
+      expect(listener).not.toHaveBeenCalled();
+
+      localStorage.setItem(
+        SAVED_KEY,
+        JSON.stringify([{ slug: "beta", savedAt: 1 }])
+      );
+      window.dispatchEvent(new StorageEvent("storage", { key: SAVED_KEY }));
+      expect(getHistory()).toBe(history);
+      expect(isSaved("beta")).toBe(true);
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      localStorage.clear();
+      window.dispatchEvent(new StorageEvent("storage", { key: null }));
+      expect(getHistory()).toHaveLength(0);
+      expect(getSaved()).toHaveLength(0);
+      expect(listener).toHaveBeenCalledTimes(2);
+    } finally {
+      unsubscribe();
+    }
   });
 });
 

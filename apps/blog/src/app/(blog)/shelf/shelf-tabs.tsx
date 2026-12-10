@@ -15,16 +15,22 @@ import {
 } from "@ui-sdk/react/segmented-control";
 import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle";
 import { useRouter } from "next/navigation";
-import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 
 import { InternalLink } from "@/components/internal-link";
 
 import { SaveButton } from "@/components/save-button";
 import { buildCompareHref, MAX_COMPARE } from "@/lib/compare-ids";
 import type { ReadingEntry, SavedEntry } from "@/lib/reading-store";
-import { getHistory, getSaved, removeFromHistory } from "@/lib/reading-store";
-import { useShelfManifest } from "@/lib/shelf-manifest";
+import {
+  getHistory,
+  getSaved,
+  getServerReadingSnapshot,
+  removeFromHistory,
+  subscribeReadingStore,
+} from "@/lib/reading-store";
+import { requestShelfManifest, useShelfManifest } from "@/lib/shelf-manifest";
 import type { ShelfManifestEntry, ShelfRow } from "@/lib/shelf-rows";
 import { buildShelfRows } from "@/lib/shelf-rows";
 import type { ShelfRead, ShelfSort } from "@/lib/shelf-view";
@@ -37,7 +43,6 @@ import {
 import { formatRelativeTime } from "@/utils/time";
 
 import { DOMAIN_META } from "../articles/domain-meta";
-import { READING_DATA_CLEARED_EVENT } from "./clear-reading-data";
 import type { ListSelection } from "./shelf-article-row";
 import {
   ArchivedBadge,
@@ -114,18 +119,19 @@ const accentOf = (domain: WikiDomain | undefined): string =>
 
 /** Join raw history + saved entries against the manifest into `ShelfData`. */
 function buildShelfData(
-  raw: { history: ReadingEntry[]; saved: SavedEntry[] },
+  reads: readonly ReadingEntry[],
+  saves: readonly SavedEntry[],
   manifest: ReadonlyMap<string, ShelfManifestEntry>
 ): ShelfData {
-  const history = buildShelfRows(raw.history, manifest);
+  const history = buildShelfRows(reads, manifest);
   const pctBySlug = new Map(history.map((row) => [row.slug, row.pct] as const));
   const savedAccessions = new Map(
-    [...raw.saved]
+    [...saves]
       .sort((a, b) => a.savedAt - b.savedAt)
       .map((entry, index) => [entry.slug, index + 1] as const)
   );
   const saved: SavedRow[] = [];
-  for (const entry of raw.saved) {
+  for (const entry of saves) {
     const meta = manifest.get(entry.slug);
     if (meta) {
       saved.push({
@@ -137,55 +143,6 @@ function buildShelfData(
     }
   }
   return { history, saved };
-}
-
-/**
- * Reading history + saved list, read from browser storage once on mount and
- * resolved against the manifest as soon as it's fetched (or immediately, as
- * empty, when there's no activity to resolve — see `useShelfManifest`).
- * Returned as a `useState` tuple so the caller can still apply optimistic
- * updates (remove / unsave) directly.
- */
-function useShelfData(): [
-  ShelfData | null,
-  Dispatch<SetStateAction<ShelfData | null>>,
-] {
-  const [raw, setRaw] = useState<{
-    history: ReadingEntry[];
-    saved: SavedEntry[];
-  } | null>(null);
-  const [data, setData] = useState<ShelfData | null>(null);
-
-  useEffect(() => {
-    setRaw({ history: getHistory(), saved: getSaved() });
-  }, []);
-
-  useEffect(() => {
-    const refresh = () => setRaw({ history: getHistory(), saved: getSaved() });
-    window.addEventListener(READING_DATA_CLEARED_EVENT, refresh);
-    return () =>
-      window.removeEventListener(READING_DATA_CLEARED_EVENT, refresh);
-  }, []);
-
-  const hasActivity =
-    raw !== null && (raw.history.length > 0 || raw.saved.length > 0);
-  const manifest = useShelfManifest(hasActivity);
-
-  useEffect(() => {
-    if (!raw) {
-      return;
-    }
-    if (!hasActivity) {
-      setData({ history: [], saved: [] });
-      return;
-    }
-    if (!manifest) {
-      return;
-    }
-    setData(buildShelfData(raw, manifest));
-  }, [raw, hasActivity, manifest]);
-
-  return [data, setData];
 }
 
 function RemoveButton({
@@ -257,9 +214,18 @@ function GroupHeader({ count, label }: { count: number; label: string }) {
   );
 }
 
-function EmptyState({ children }: { children: ReactNode }) {
+function EmptyState({
+  children,
+  role,
+}: {
+  children: ReactNode;
+  role?: "alert" | "status";
+}) {
   return (
-    <p className="font-body text-muted-foreground mt-6 max-w-[56ch] text-[15px] leading-[1.6]">
+    <p
+      className="font-body text-muted-foreground mt-6 max-w-[56ch] text-[15px] leading-[1.6]"
+      role={role}
+    >
       {children}
     </p>
   );
@@ -415,36 +381,70 @@ function DomainChip({
   );
 }
 
-/** A saved row's bookmark control, wired to drop the row when it unsaves. */
-function SavedRowControl({
-  onUnsave,
-  slug,
-}: {
-  onUnsave: (slug: string, nowSaved: boolean) => void;
-  slug: string;
-}) {
-  const handleToggle = useCallback(
-    (nowSaved: boolean) => onUnsave(slug, nowSaved),
-    [onUnsave, slug]
-  );
-  return <SaveButton initialSaved onToggle={handleToggle} slug={slug} />;
-}
-
 const TAB_TRIGGER_CLASS =
   "rounded-full px-3.5 font-mono text-[11px] uppercase tracking-[0.16em]";
 
-/**
- * The Shelf's tabbed shell: automatic reading History and deliberate Saved
- * lists, both read from browser storage on mount and resolved against the same
- * build-time article manifest. Owns every view control — tab, sort order,
- * domain filter, and the compare mode whose cross-tab selection (a History
- * pick and a Saved pick combine, capped at three) launches the comparison.
- * With nothing read and nothing saved there is nothing to control, so the
- * whole shell collapses to an invitation into the article index.
- */
 export function ShelfTabs() {
+  const history = useSyncExternalStore(
+    subscribeReadingStore,
+    getHistory,
+    getServerReadingSnapshot
+  );
+  const saved = useSyncExternalStore(
+    subscribeReadingStore,
+    getSaved,
+    getServerReadingSnapshot
+  );
+  const hasActivity = Boolean(history?.length || saved?.length);
+  const manifest = useShelfManifest(hasActivity);
+  const data = useMemo(
+    () =>
+      history && saved && manifest.status === "ready"
+        ? buildShelfData(history, saved, manifest.entries)
+        : null,
+    [history, saved, manifest]
+  );
+
+  if (history === null || saved === null) {
+    return null;
+  }
+  if (!hasActivity || (data && !data.history.length && !data.saved.length)) {
+    return (
+      <div className="border-border mt-9 border-t">
+        <EmptyState>
+          Your shelf fills itself as you read — get past the opening of any
+          article and it lands here. Start anywhere in the index, and come back
+          when you want to pick something up again.
+        </EmptyState>
+        <InternalLink className={INVITE_LINK_CLASS} href="/articles">
+          Browse all articles →
+        </InternalLink>
+      </div>
+    );
+  }
+  if (manifest.status === "error") {
+    return (
+      <div className="border-border mt-9 border-t">
+        <EmptyState role="alert">Could not load your shelf.</EmptyState>
+        <Button
+          className={INVITE_LINK_CLASS}
+          data-appearance="editorial"
+          onClick={requestShelfManifest}
+        >
+          Try again
+        </Button>
+      </div>
+    );
+  }
+  if (!data) {
+    return <EmptyState role="status">Loading your shelf…</EmptyState>;
+  }
+
+  return <ShelfLists data={data} />;
+}
+
+function ShelfLists({ data }: { data: ShelfData }) {
   const router = useRouter();
-  const [data, setData] = useShelfData();
   const [tab, setTab] = useState<ShelfTab>("history");
   const [sort, setSort] = useState<ShelfSort>("recent");
   const [domain, setDomain] = useState<WikiDomain | null>(null);
@@ -470,43 +470,32 @@ export function ShelfTabs() {
   );
   const rowSelection = compareMode ? selection : undefined;
 
-  const handleRemove = useCallback(
-    (slug: string) => {
-      removeFromHistory(slug);
-      setData((current) =>
-        current
-          ? {
-              ...current,
-              history: current.history.filter((row) => row.slug !== slug),
-            }
-          : current
-      );
-      setSelected((current) => current.filter((entry) => entry !== slug));
-    },
-    [setData]
-  );
+  const handleRemove = useCallback((slug: string) => {
+    removeFromHistory(slug);
+    setSelected((current) => current.filter((entry) => entry !== slug));
+  }, []);
 
   const historyRows = useMemo(
     () =>
       sortByRead(
-        (data?.history ?? []).filter(
+        data.history.filter(
           (row) => domain === null || domainOf(row) === domain
         ),
         sort,
         readOf
       ),
-    [data, domain, sort]
+    [data.history, domain, sort]
   );
   const savedRows = useMemo(
     () =>
       sortByRead(
-        (data?.saved ?? []).filter(
+        data.saved.filter(
           (row) => domain === null || row.meta.domain === domain
         ),
         sort,
         savedReadOf
       ),
-    [data, domain, sort]
+    [data.saved, domain, sort]
   );
   const grouped = tab === "history" && sort === "recent";
   const historyItems = useMemo(
@@ -519,22 +508,6 @@ export function ShelfTabs() {
         onRemove: handleRemove,
       }),
     [historyRows, grouped, rowSelection, handleRemove]
-  );
-
-  const handleUnsave = useCallback(
-    (slug: string, nowSaved: boolean) => {
-      if (!nowSaved) {
-        setData((current) =>
-          current
-            ? {
-                ...current,
-                saved: current.saved.filter((row) => row.meta.slug !== slug),
-              }
-            : current
-        );
-      }
-    },
-    [setData]
   );
 
   const startCompare = useCallback(() => {
@@ -562,27 +535,6 @@ export function ShelfTabs() {
       setTab(value);
     }
   }, []);
-
-  if (data === null) {
-    return null;
-  }
-
-  // Nothing read and nothing saved: no view controls to offer, so the whole
-  // shell collapses to an invitation.
-  if (data.history.length === 0 && data.saved.length === 0) {
-    return (
-      <div className="border-border mt-9 border-t">
-        <EmptyState>
-          Your shelf fills itself as you read — get past the opening of any
-          article and it lands here. Start anywhere in the index, and come back
-          when you want to pick something up again.
-        </EmptyState>
-        <InternalLink className={INVITE_LINK_CLASS} href="/articles">
-          Browse all articles →
-        </InternalLink>
-      </div>
-    );
-  }
 
   const activeDomains =
     tab === "history"
@@ -701,12 +653,7 @@ export function ShelfTabs() {
                 <ShelfArticleRow
                   accent={accentOf(row.meta.domain)}
                   badge={row.meta.archived ? <ArchivedBadge /> : undefined}
-                  control={
-                    <SavedRowControl
-                      onUnsave={handleUnsave}
-                      slug={row.meta.slug}
-                    />
-                  }
+                  control={<SaveButton slug={row.meta.slug} />}
                   href={row.meta.href}
                   key={row.meta.slug}
                   label={row.meta.label}
