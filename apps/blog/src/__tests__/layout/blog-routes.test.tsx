@@ -24,6 +24,8 @@ import Compare from "@/app/(blog)/compare/page";
 import Home from "@/app/(blog)/page";
 import Questions from "@/app/(blog)/questions/page";
 import Shelf from "@/app/(blog)/shelf/page";
+import RouteError from "@/app/error";
+import NotFound from "@/app/not-found";
 
 function getShellProps(page: ReactNode) {
   if (!isValidElement<ComponentProps<typeof BlogShell>>(page)) {
@@ -80,6 +82,17 @@ describe("blog route shells", () => {
     const shell = getShellProps(CompareLayout({ children: body }));
     expect(shell.children).toBe(body);
     expect(shell.articleNav).toBeUndefined();
+  });
+
+  it("keeps the shared shell around the not-found and error boundaries", () => {
+    for (const page of [
+      NotFound(),
+      RouteError({ error: new Error("boom"), reset: () => undefined }),
+    ]) {
+      const shell = getShellProps(page);
+      expect(shell.lang).toBeUndefined();
+      expect(shell.articleNav).toBeUndefined();
+    }
   });
 
   it("marks only the translated index content as zh-TW", async () => {
