@@ -1,3 +1,9 @@
+# [v2.45.0](https://github.com/howard86/howardism/compare/v2.44.0...v2.45.0) (2026-12-10)
+
+## ✨ New Features
+
+- [`69bb9e23`](https://github.com/howard86/howardism/commit/69bb9e23) feat(blog): migrate Questions and Compare controls to UI SDK
+
 # [v2.44.0](https://github.com/howard86/howardism/compare/v2.43.1...v2.44.0) (2026-12-10)
 
 ## ✨ New Features
