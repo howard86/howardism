@@ -137,12 +137,15 @@ describe("SearchPalette", () => {
     ).toBe(true);
   });
 
-  it("shows the search error and retries the index on reopening", async () => {
+  it("waits for the first open to load the index and retries on reopening", async () => {
     const load = spyOn(searchData, "loadSearchIndex").mockRejectedValueOnce(
       new Error("Couldn't fetch search index")
     );
     try {
-      render(<PaletteHarness />);
+      render(<PaletteHarness startOpen={false} />);
+      const trigger = screen.getByRole("button", { name: "Open search" });
+      expect(load).toHaveBeenCalledTimes(0);
+      fireEvent.click(trigger);
       await screen.findByText("Couldn't load search. Close and try again.");
 
       const input = screen.getByRole("combobox", { name: "Search articles" });
@@ -150,7 +153,7 @@ describe("SearchPalette", () => {
       await waitFor(() =>
         expect(screen.queryByRole("dialog") === null).toBe(true)
       );
-      fireEvent.click(screen.getByRole("button", { name: "Open search" }));
+      fireEvent.click(trigger);
       await screen.findByText("Type to search, or pick a filter above.");
       expect(load).toHaveBeenCalledTimes(2);
     } finally {
@@ -215,7 +218,7 @@ describe("SearchPalette", () => {
     expect(screen.queryByText("No matches in this article")).toBeNull();
   });
   it("prompts the user once the index has loaded", async () => {
-    render(<SearchPalette onOpenChange={() => undefined} open />);
+    render(<PaletteHarness />);
     await waitFor(() =>
       expect(
         screen.getByText("Type to search, or pick a filter above.")
@@ -224,7 +227,7 @@ describe("SearchPalette", () => {
   });
 
   it("offers the whole taxonomy as filters before anything is typed", async () => {
-    render(<SearchPalette onOpenChange={() => undefined} open />);
+    render(<PaletteHarness />);
     // An empty search box used to be a dead end; the chips are the way in.
     await waitFor(() =>
       expect(screen.getByRole("button", { name: AGENT_SYSTEMS })).toBeDefined()
@@ -233,7 +236,7 @@ describe("SearchPalette", () => {
   });
 
   it("browses a domain when a filter is picked with no query", async () => {
-    render(<SearchPalette onOpenChange={() => undefined} open />);
+    render(<PaletteHarness />);
     const chip = await screen.findByRole("button", { name: AGENT_SYSTEMS });
     fireEvent.click(chip);
 
@@ -245,7 +248,7 @@ describe("SearchPalette", () => {
   });
 
   it("clears the filter when its chip is clicked again", async () => {
-    render(<SearchPalette onOpenChange={() => undefined} open />);
+    render(<PaletteHarness />);
     const chip = await screen.findByRole("button", { name: AGENT_SYSTEMS });
     fireEvent.click(chip);
     await waitFor(() =>
@@ -261,7 +264,7 @@ describe("SearchPalette", () => {
   });
 
   it("narrows a query's results to the picked filter", async () => {
-    render(<SearchPalette onOpenChange={() => undefined} open />);
+    render(<PaletteHarness />);
     const input = await screen.findByPlaceholderText("Search articles…");
     // A query broad enough to match both articles' kind.
     fireEvent.change(input, { target: { value: "concept" } });
@@ -273,7 +276,7 @@ describe("SearchPalette", () => {
   });
 
   it("filters to matching articles as the user types", async () => {
-    render(<SearchPalette onOpenChange={() => undefined} open />);
+    render(<PaletteHarness />);
     const input = await screen.findByPlaceholderText("Search articles…");
     fireEvent.change(input, { target: { value: "loop" } });
 
@@ -287,7 +290,7 @@ describe("SearchPalette", () => {
   });
 
   it("navigates to the selected article on Enter", async () => {
-    render(<SearchPalette onOpenChange={() => undefined} open />);
+    render(<PaletteHarness />);
     const input = await screen.findByPlaceholderText("Search articles…");
     fireEvent.change(input, { target: { value: "agent loop" } });
     await waitFor(() =>

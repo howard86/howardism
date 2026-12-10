@@ -25,6 +25,35 @@ describe("ArticleFind", () => {
     expect(screen.getByLabelText("Find text in article")).toBeDefined();
   });
 
+  it("focuses the input when it first appears and when the bar reopens", () => {
+    const { rerender } = render(
+      <ArticleNavProvider nav={null}>
+        <ArticleFindBar onClose={() => undefined} query="loop" />
+      </ArticleNavProvider>
+    );
+    expect(screen.queryByLabelText("Find text in article")).toBeNull();
+
+    rerender(
+      <ArticleNavProvider nav={nav}>
+        <ArticleFindBar onClose={() => undefined} query="loop" />
+      </ArticleNavProvider>
+    );
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("Find text in article")
+    );
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    expect(screen.queryByLabelText("Find text in article")).toBeNull();
+
+    rerender(
+      <ArticleNavProvider nav={nav}>
+        <ArticleFindBar key="reopened" onClose={() => undefined} query="loop" />
+      </ArticleNavProvider>
+    );
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("Find text in article")
+    );
+  });
+
   it("shows 0/0 and disables navigation when there are no matches", () => {
     // happy-dom lacks the CSS Custom Highlight API, so the hook stays inert.
     renderFind();

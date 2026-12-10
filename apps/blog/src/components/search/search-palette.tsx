@@ -22,8 +22,8 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useDeferredValue,
-  useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -87,37 +87,40 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
   );
   const [articleScope, setArticleScope] = useState(false);
   const [findBarOpen, setFindBarOpen] = useState(false);
+  const findBarRequested = useRef(false);
   const find = useFindHighlights(
     query,
     open && articleScope && !findBarOpen,
     nav?.slug ?? null
   );
 
-  // Lazy-load the index the first time the palette opens.
-  useEffect(() => {
-    if (!(open && entries === null)) {
-      return;
-    }
-    let active = true;
-    setIndexStatus("loading");
-    loadSearchIndex()
-      .then((loaded) => {
-        if (active) {
-          setEntries(loaded);
-          setIndexStatus("idle");
-        }
-      })
-      .catch(() => {
-        // `entries` stays null so reopening retries (loadSearchIndex cleared
-        // its cached rejection); surface a message instead of hanging.
-        if (active) {
-          setIndexStatus("error");
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [open, entries]);
+  const loadIndexOnOpen = useCallback(
+    (node: HTMLSpanElement | null) => {
+      if (!(node && open && entries === null)) {
+        return;
+      }
+      let active = true;
+      setIndexStatus("loading");
+      loadSearchIndex()
+        .then((loaded) => {
+          if (active) {
+            setEntries(loaded);
+            setIndexStatus("idle");
+          }
+        })
+        .catch(() => {
+          // `entries` stays null so reopening retries (loadSearchIndex cleared
+          // its cached rejection); surface a message instead of hanging.
+          if (active) {
+            setIndexStatus("error");
+          }
+        });
+      return () => {
+        active = false;
+      };
+    },
+    [open, entries]
+  );
 
   const fuse = useMemo(() => (entries ? createFuse(entries) : null), [entries]);
   // Ranking is synchronous and the corpus is large enough to be felt (tens of
@@ -168,6 +171,7 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
 
   const handleOpenChange = useCallback(
     (next: boolean) => {
+      findBarRequested.current = false;
       onOpenChange(next);
       if (!next) {
         setQuery("");
@@ -194,9 +198,15 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
   // copy always describe the result set actually on screen.
   const emptyMessage = emptyLabel(indexStatus, deferredQuery, scope !== null);
   const openFindBar = useCallback(() => {
-    setFindBarOpen(true);
+    findBarRequested.current = true;
     onOpenChange(false);
   }, [onOpenChange]);
+  const handleOpenChangeComplete = useCallback((next: boolean) => {
+    if (!next && findBarRequested.current) {
+      setFindBarOpen(true);
+    }
+    findBarRequested.current = false;
+  }, []);
   const handleAction = useCallback(
     (slug: string) => {
       if (articleScope) {
@@ -270,10 +280,15 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
 
   return (
     <>
+      <span hidden ref={loadIndexOnOpen} />
       {findBarOpen && nav ? (
         <ArticleFindBar onClose={closeFindBar} query={query} />
       ) : null}
-      <Dialog onOpenChange={handleOpenChange} open={open}>
+      <Dialog
+        onOpenChange={handleOpenChange}
+        onOpenChangeComplete={handleOpenChangeComplete}
+        open={open}
+      >
         <DialogBackdrop />
         <DialogContent
           className="top-[calc(var(--visual-viewport-top,0px)+var(--search-inset))] right-0 bottom-auto left-0 mx-auto my-0 h-auto max-h-[calc(var(--search-height)-var(--search-inset)-1rem)] translate-x-0 translate-y-0 gap-0 overflow-hidden p-0 [--search-height:var(--visual-viewport-height,100dvh)] [--search-inset:calc(var(--search-height)*0.12)]"
