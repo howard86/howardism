@@ -34,6 +34,7 @@ export function buildArticleSource(
     // Always emitted, so a re-import never leaves an article without a
     // visibility. `undefined` is dropped by YAML.stringify.
     visibility: meta.visibility,
+    ...(meta.retiredLocales?.length && { retiredLocales: meta.retiredLocales }),
     ...(meta.sources && meta.sources.length > 0
       ? { sources: meta.sources }
       : {}),

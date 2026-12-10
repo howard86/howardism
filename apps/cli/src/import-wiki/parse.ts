@@ -34,6 +34,7 @@ export interface WikiFrontmatter {
   generated?: string;
   kind?: string;
   question?: string;
+  retiredLocales?: unknown;
   sources?: string[];
   summary?: string;
   tags?: string[];

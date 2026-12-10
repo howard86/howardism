@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { redirects } from "../../../blog/src/config/redirects";
+import { sha256 } from "../content/release";
 import {
   expandRedirects,
   renderRedirectStub,
@@ -69,15 +70,17 @@ describe("retiredArticleRules", () => {
     const blogRoot = await mkdtemp(join(tmpdir(), "retired-"));
     try {
       expect(await retiredArticleRules(blogRoot)).toEqual([]);
+      const text = JSON.stringify({
+        schemaVersion: 1,
+        articles: [
+          { slug: "gone", domain: "agent-systems", locales: ["en", "zh-TW"] },
+          { slug: "orphan", domain: null, locales: ["en"] },
+        ],
+      });
+      await writeFile(join(blogRoot, ".content-retired.json"), text);
       await writeFile(
-        join(blogRoot, ".content-retired.json"),
-        JSON.stringify({
-          schemaVersion: 1,
-          articles: [
-            { slug: "gone", domain: "agent-systems" },
-            { slug: "orphan", domain: null },
-          ],
-        })
+        join(blogRoot, ".content-state.json"),
+        JSON.stringify({ scope: "production", retiredSha256: sha256(text) })
       );
       expect(await retiredArticleRules(blogRoot)).toEqual([
         {
@@ -95,12 +98,22 @@ describe("retiredArticleRules", () => {
           destination: "/articles",
           permanent: true,
         },
-        {
-          source: "/zh-TW/articles/orphan",
-          destination: "/articles",
-          permanent: true,
-        },
       ]);
+    } finally {
+      await rm(blogRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("requires the retirement sidecar for a prepared production tree", async () => {
+    const blogRoot = await mkdtemp(join(tmpdir(), "retired-"));
+    try {
+      await writeFile(
+        join(blogRoot, ".content-state.json"),
+        JSON.stringify({ scope: "production" })
+      );
+      await expect(retiredArticleRules(blogRoot)).rejects.toThrow(
+        "Missing retired article list"
+      );
     } finally {
       await rm(blogRoot, { recursive: true, force: true });
     }

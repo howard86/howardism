@@ -1,5 +1,6 @@
 import type { ArticleVisibility } from "@howardism/article-contract";
 import { ARTICLE_VISIBILITIES } from "@howardism/article-contract";
+import { RetiredLocalesSchema } from "@howardism/article-contract/schema";
 
 /**
  * What a vault page with no `visibility:` frontmatter is emitted as. New pages
@@ -23,10 +24,23 @@ function isArticleVisibility(value: unknown): value is ArticleVisibility {
  */
 export function assertValidVisibilities(
   pages: readonly {
+    retiredLocales?: unknown;
     slug: string;
     visibility: unknown;
   }[]
 ): void {
+  const invalidLocales = pages
+    .filter(
+      ({ retiredLocales }) =>
+        retiredLocales !== undefined &&
+        !RetiredLocalesSchema.safeParse(retiredLocales).success
+    )
+    .map(({ slug }) => slug);
+  if (invalidLocales.length > 0) {
+    throw new Error(
+      `Invalid retiredLocales for ${invalidLocales.join(", ")}. Use a list of previously published locales (en, zh-TW). Nothing was written.`
+    );
+  }
   const offenders = pages.filter(
     ({ visibility }) =>
       visibility !== undefined && !isArticleVisibility(visibility)

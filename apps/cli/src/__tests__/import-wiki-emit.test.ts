@@ -97,4 +97,12 @@ describe("buildArticleSource visibility", () => {
     });
     expect(source).toContain(`\nvisibility: ${visibility}\n`);
   });
+
+  it("emits explicitly retired locale URLs", () => {
+    const source = buildArticleSource({
+      ...ARGS,
+      meta: { ...META, visibility: "local", retiredLocales: ["en", "zh-TW"] },
+    });
+    expect(source).toContain("\nretiredLocales:\n  - en\n  - zh-TW\n");
+  });
 });

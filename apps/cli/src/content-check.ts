@@ -74,10 +74,12 @@ export interface ArticleRecord {
   /** hero filename from the import line (e.g. `foo.webp`), or null if absent. */
   heroImage: string | null;
   imageAlt: string;
+  retiredLocales?: unknown;
   slug: string;
   /** Hash of the article's translatable surface — see `articles-meta.json`. */
   sourceHash: string;
   title: string;
+  visibility?: unknown;
 }
 
 /** Extract the hero-image filename from raw MDX, or null when no import line. */
@@ -97,6 +99,10 @@ export function parseArticle(raw: string, slug: string): ArticleRecord {
     description: String(data.description ?? "").trim(),
     imageAlt: String(data.imageAlt ?? "").trim(),
     domain: data.domain ? String(data.domain) : null,
+    ...(data.retiredLocales !== undefined && {
+      retiredLocales: data.retiredLocales,
+    }),
+    ...(data.visibility !== undefined && { visibility: data.visibility }),
     heroImage: extractHeroImage(raw),
     // Hand the parse over rather than let surfaceHash redo it. Same
     // gray-matter defaults on both sides, so the digest is unchanged.
@@ -238,7 +244,14 @@ export function checkArticlesMeta(
       continue;
     }
     entries.delete(article.slug);
-    if (entry.sourceHash !== article.sourceHash) {
+    if (
+      entry.sourceHash !== article.sourceHash ||
+      (article.visibility === undefined ? "public" : article.visibility) !==
+        (entry.meta.visibility ?? "public") ||
+      JSON.stringify(
+        article.retiredLocales === undefined ? [] : article.retiredLocales
+      ) !== JSON.stringify(entry.meta.retiredLocales ?? [])
+    ) {
       failures.push(
         `${article.slug}: articles-meta.json is stale — run bun run build:articles-meta`
       );
@@ -459,7 +472,8 @@ function emitWarningAnnotations(results: CheckResult[]): void {
 
 export async function validateContent(
   root = contentPaths().root,
-  profile: "full" | "sample" = "full"
+  profile: "full" | "sample" = "full",
+  projected = false
 ): Promise<string[]> {
   const paths = contentPaths(root);
   const [
@@ -503,11 +517,13 @@ export async function validateContent(
     },
     {
       name: "domain-fallback-ceiling",
-      messages: profile === "full" ? checkFallbackCeiling(articles) : [],
+      messages:
+        profile === "full" && !projected ? checkFallbackCeiling(articles) : [],
     },
     {
       name: "empty-domains",
-      messages: profile === "full" ? checkEmptyDomains(articles) : [],
+      messages:
+        profile === "full" && !projected ? checkEmptyDomains(articles) : [],
     },
   ];
   const warnings: CheckResult[] = [

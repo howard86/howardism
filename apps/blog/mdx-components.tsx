@@ -1,15 +1,21 @@
 import type { MDXComponents } from "mdx/types";
 import type {
   AnchorHTMLAttributes,
+  ComponentPropsWithoutRef,
   ReactNode,
   TableHTMLAttributes,
 } from "react";
+import { Children, isValidElement } from "react";
 
-import { getArticles } from "@/app/(blog)/articles/service";
+import {
+  getArticles,
+  isHiddenArticleSlug,
+} from "@/app/(blog)/articles/service";
 import type { ArticlePreview } from "@/components/internal-link";
 import { InternalLink } from "@/components/internal-link";
 import {
   ARTICLES_PREFIX,
+  articlePageSlug,
   extractArticleSlug,
   isMissingArticleHref,
   PREVIEW_DESCRIPTION_MAX,
@@ -111,5 +117,51 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     ...components,
     a: ArticleLinkResolver,
     table: MdxTable,
+  };
+}
+
+function mocArticleSlug(href: string): string | null {
+  const localePrefix = "/zh-TW";
+  return articlePageSlug(
+    href.startsWith(`${localePrefix}/`) ? href.slice(localePrefix.length) : href
+  );
+}
+
+function firstMocArticle(children: ReactNode): string | null {
+  for (const child of Children.toArray(children)) {
+    if (
+      !isValidElement<{ children?: ReactNode; href?: string }>(child) ||
+      child.type === "ul" ||
+      child.type === "ol"
+    ) {
+      continue;
+    }
+    const slug =
+      (child.props.href && mocArticleSlug(child.props.href)) ||
+      firstMocArticle(child.props.children);
+    if (slug) {
+      return slug;
+    }
+  }
+  return null;
+}
+
+/** Domain MOCs are public listings. Keep ordinary article-body links intact. */
+export function mocListingComponents(
+  production = isPagesExport,
+  isHidden = (slug: string) => isHiddenArticleSlug(slug, true)
+): MDXComponents {
+  if (!production) {
+    return {};
+  }
+  return {
+    a: (props: MdxLinkLikeProps) => {
+      const slug = props.href ? mocArticleSlug(props.href) : null;
+      return slug && isHidden(slug) ? null : <ArticleLinkResolver {...props} />;
+    },
+    li: ({ children, ...props }: ComponentPropsWithoutRef<"li">) => {
+      const slug = firstMocArticle(children);
+      return slug && isHidden(slug) ? null : <li {...props}>{children}</li>;
+    },
   };
 }

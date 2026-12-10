@@ -63,6 +63,9 @@ export const ARTICLE_VISIBILITIES = ["public", "unlisted", "local"] as const;
 
 export type ArticleVisibility = (typeof ARTICLE_VISIBILITIES)[number];
 
+export const ARTICLE_LOCALES = ["en", "zh-TW"] as const;
+export type ArticleLocale = (typeof ARTICLE_LOCALES)[number];
+
 /** An article's visibility, with a pre-visibility release read as `public`. */
 export const articleVisibility = (meta: {
   visibility?: ArticleVisibility;
@@ -94,6 +97,8 @@ export interface ArticleContract {
    */
   entityType?: EntityType;
   readingTime: number;
+  /** Previously published locale URLs to redirect while this article is local. */
+  retiredLocales?: ArticleLocale[];
   /**
    * Audit trail of external source documents the article was synthesised from.
    * Set by the wiki importer from `raw/<slug>.md` frontmatter; the rendered

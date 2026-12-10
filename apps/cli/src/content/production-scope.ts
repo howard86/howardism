@@ -1,7 +1,11 @@
 /** biome-ignore-all lint/performance/noAwaitInLoops: Removals are serialized so the removed-path list stays in a deterministic order. */
 import { readdir, rm } from "node:fs/promises";
 import { basename, resolve } from "node:path";
-import type { ArticleVisibility } from "@howardism/article-contract";
+import type {
+  ArticleLocale,
+  ArticleVisibility,
+  WikiDomain,
+} from "@howardism/article-contract";
 import { articleVisibility } from "@howardism/article-contract";
 import {
   HERO_VARIANT_WIDTHS,
@@ -14,14 +18,10 @@ import type { ContentPaths } from "./paths";
 import { contentPaths } from "./paths";
 import { sha256 } from "./release";
 
-/**
- * What projecting a full release down to production changed, so `prepare` can
- * keep its per-path digests exact: `digests` holds every rewritten manifest,
- * `removed` every deleted file (content-root-relative paths).
- */
-/** A `local` article production dropped, with the domain its old URL redirects to. */
+/** A local article with author-confirmed former public URLs. */
 export interface RetiredArticle {
-  domain: string | null;
+  domain: WikiDomain | null;
+  locales: ArticleLocale[];
   slug: string;
 }
 
@@ -29,7 +29,7 @@ export interface ProductionProjection {
   counts: Record<ArticleVisibility, number>;
   digests: Map<string, string>;
   removed: string[];
-  /** Every dropped `local` article, so the Pages export can redirect its URL. */
+  /** Dropped articles that have old public URLs to redirect. */
   retired: RetiredArticle[];
 }
 
@@ -120,10 +120,14 @@ export async function projectProductionScope(
     digests: new Map(),
     removed: [],
     retired: meta.articles
-      .filter((article) => local.has(article.slug))
+      .filter(
+        ({ slug, meta: article }) =>
+          local.has(slug) && article.retiredLocales?.length
+      )
       .map((article) => ({
         slug: article.slug,
         domain: article.meta.domain ?? null,
+        locales: [...new Set(article.meta.retiredLocales)],
       }))
       .sort((a, b) => a.slug.localeCompare(b.slug)),
   };

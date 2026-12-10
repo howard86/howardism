@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import { redirects } from "../../../blog/src/config/redirects";
 import { runWithConcurrency } from "../concurrency.ts";
 import { BLOG_ROOT } from "../content/paths";
-import { expandRedirects } from "./redirects";
+import { expandRedirects, retiredArticleRules } from "./redirects";
 
 const REQUIRED_FILES = [
   "index.html",
@@ -44,6 +44,10 @@ const VERIFY_REFRESH = /http-equiv="refresh"/iu;
 const VERIFY_SITEMAP = /^\s*Sitemap:/imu;
 const VERIFY_CSP_META = /http-equiv="Content-Security-Policy"/iu;
 const VERIFY_ARTICLE_BODY = "data-article-body";
+
+const isNotFoundRender = (html: string): boolean =>
+  !(CSP_META.test(html) || VERIFY_REFRESH.test(html)) &&
+  ROBOTS_NOINDEX_ONLY.test(html);
 
 const QUERY_OR_HASH = /[?#]/u;
 const ANCHOR_HREF = /<a\b[^>]*?\shref="(?<href>\/[^"]*)"/giu;
@@ -86,12 +90,17 @@ function targetFiles(href: string): string[] {
  */
 export function brokenLinks(
   present: ReadonlySet<string>,
-  linksByPage: ReadonlyMap<string, readonly string[]>
+  linksByPage: ReadonlyMap<string, readonly string[]>,
+  contents: ReadonlyMap<string, string>
 ): string[] {
   const broken: string[] = [];
   for (const [page, hrefs] of linksByPage) {
     for (const href of hrefs) {
-      if (!targetFiles(href).some((file) => present.has(file))) {
+      const target = targetFiles(href).find((file) => present.has(file));
+      if (
+        target === undefined ||
+        isNotFoundRender(contents.get(target) ?? "")
+      ) {
         broken.push(`${page} -> ${href}`);
       }
     }
@@ -176,7 +185,7 @@ export function checkExport(
       noindexed.push(path);
     }
     if (!CSP_META.test(html)) {
-      if (ROBOTS_NOINDEX_ONLY.test(html)) {
+      if (isNotFoundRender(html)) {
         if (!EXPECTED_NOT_FOUND.has(path)) {
           notFound.push(path);
         }
@@ -263,13 +272,14 @@ async function main() {
   });
 
   const warnings: string[] = [];
+  const retired = await retiredArticleRules();
   const failures = checkExport(
     paths,
     contents,
-    expandRedirects(redirects).map(({ source }) => source),
+    expandRedirects([...redirects, ...retired]).map(({ source }) => source),
     warnings
   );
-  const broken = brokenLinks(new Set(paths), linksByPage);
+  const broken = brokenLinks(new Set(paths), linksByPage, contents);
   if (broken.length) {
     failures.push(
       `${broken.length} internal link(s) point at no page: ${capped(broken)}`

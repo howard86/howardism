@@ -475,12 +475,16 @@ describe("--retire", () => {
 });
 
 describe("--apply", () => {
-  const tsv = (rows: [string, string][]) =>
+  type Row = [slug: string, proposed: string, current?: string];
+  const tsv = (rows: Row[]) =>
     `slug\ttitle\ttag\tdomain\tcitations\ttranslated\tcurrent\tproposed\treason\n${rows
-      .map(([s, p]) => `${s}\tT\tConcept\tagent-systems\t0\tno\t\t${p}\tx`)
+      .map(
+        ([s, p, current = ""]) =>
+          `${s}\tT\tConcept\tagent-systems\t0\tno\t${current}\t${p}\tx`
+      )
       .join("\n")}\n`;
 
-  const writeTsv = async (rows: [string, string][]) => {
+  const writeTsv = async (rows: Row[]) => {
     const path = join(dir, "p.tsv");
     await writeFile(path, tsv(rows));
     return path;
@@ -502,7 +506,7 @@ describe("--apply", () => {
     const result = await applyTsv({
       tsvPath: await writeTsv([
         ["ins", "public"],
-        ["rep", "public"],
+        ["rep", "public", "unlisted"],
         ["same", "public"],
       ]),
       wikiPath,
@@ -557,8 +561,8 @@ describe("--apply", () => {
       { slug: "u", tag: "Concept", frontmatter: ["visibility: unlisted"] },
     ]);
     const tsvPath = await writeTsv([
-      ["p", "local"],
-      ["u", "local"],
+      ["p", "local", "public"],
+      ["u", "local", "unlisted"],
     ]);
     const refused = await applyTsv({ tsvPath, wikiPath, force: false });
     expect(refused.changed).toBe(0);
@@ -569,5 +573,27 @@ describe("--apply", () => {
     const forced = await applyTsv({ tsvPath, wikiPath, force: true });
     expect(forced).toEqual({ changed: 2, unchanged: 0, errors: [] });
     expect(await read("p")).toContain("visibility: local");
+    expect(await applyTsv({ tsvPath, wikiPath, force: false })).toEqual({
+      changed: 0,
+      unchanged: 2,
+      errors: [],
+    });
+  });
+
+  it("rejects a stale proposal without changing any vault page", async () => {
+    await seed([
+      { slug: "fresh", tag: "Concept" },
+      { slug: "changed", tag: "Concept", frontmatter: ["visibility: local"] },
+    ]);
+    const tsvPath = await writeTsv([
+      ["fresh", "public"],
+      ["changed", "public"],
+    ]);
+    const result = await applyTsv({ tsvPath, wikiPath, force: false });
+    expect(result.errors).toEqual([
+      "changed: visibility changed since this proposal was generated",
+    ]);
+    expect(await read("fresh")).not.toContain("visibility:");
+    expect(await read("changed")).toContain("visibility: local");
   });
 });

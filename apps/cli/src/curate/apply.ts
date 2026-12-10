@@ -3,6 +3,7 @@ import { ARTICLE_VISIBILITIES } from "@howardism/article-contract";
 import matter from "gray-matter";
 
 export interface ProposalRow {
+  current: string;
   proposed: string;
   slug: string;
 }
@@ -19,16 +20,21 @@ export const isVisibility = (value: unknown): value is ArticleVisibility =>
 export function parseProposalTsv(text: string): ProposalRow[] {
   const lines = text.split(EOL).filter((line) => line.length > 0);
   const header = (lines[0] ?? "").split("\t");
+  const currentAt = header.indexOf("current");
   const slugAt = header.indexOf("slug");
   const proposedAt = header.indexOf("proposed");
-  if (slugAt < 0 || proposedAt < 0) {
+  if (slugAt < 0 || proposedAt < 0 || currentAt < 0) {
     throw new Error(
-      'Proposal TSV needs a header with "slug" and "proposed" columns.'
+      'Proposal TSV needs "slug", "current" and "proposed" columns.'
     );
   }
   return lines.slice(1).map((line) => {
     const cells = line.split("\t");
+    if (cells[currentAt] === undefined) {
+      throw new Error(`${cells[slugAt] ?? ""}: missing current value column`);
+    }
     return {
+      current: cells[currentAt].trim(),
       slug: cells[slugAt] ?? "",
       proposed: (cells[proposedAt] ?? "").trim(),
     };
@@ -89,6 +95,35 @@ export interface ApplyPlan {
   unchanged: number;
 }
 
+function applyRow(
+  { current: expected, proposed }: ProposalRow,
+  page: PageState,
+  force: boolean
+): string | undefined {
+  if (proposed === "") {
+    return;
+  }
+  if (!isVisibility(proposed)) {
+    throw new Error(`invalid proposed value "${proposed}"`);
+  }
+  if (expected !== "" && !isVisibility(expected)) {
+    throw new Error(`invalid current value "${expected}"`);
+  }
+  const current = readVisibility(page.text);
+  if (current === proposed) {
+    return;
+  }
+  if ((current ?? "") !== expected) {
+    throw new Error("visibility changed since this proposal was generated");
+  }
+  if (current === "public" && proposed === "local" && !force) {
+    throw new Error(
+      "public -> local refused; go through unlisted for one release (or pass --force)"
+    );
+  }
+  return setVisibility(page.text, proposed);
+}
+
 /**
  * Validate every row against the vault before any write. `pages` maps slug to
  * the page as it is on disk now. Public -> local is refused without `force`:
@@ -101,7 +136,8 @@ export function planApply(
 ): ApplyPlan {
   const plan: ApplyPlan = { changes: [], errors: [], unchanged: 0 };
   const seen = new Set<string>();
-  for (const { slug, proposed } of rows) {
+  for (const row of rows) {
+    const { slug } = row;
     if (seen.has(slug)) {
       plan.errors.push(`${slug}: listed more than once`);
       continue;
@@ -112,37 +148,13 @@ export function planApply(
       plan.errors.push(`${slug}: unknown slug (no vault page)`);
       continue;
     }
-    if (proposed === "") {
-      plan.unchanged += 1;
-      continue;
-    }
-    if (!isVisibility(proposed)) {
-      plan.errors.push(`${slug}: invalid proposed value "${proposed}"`);
-      continue;
-    }
-    let current: ArticleVisibility | undefined;
     try {
-      current = readVisibility(page.text);
-    } catch (err) {
-      plan.errors.push(`${slug}: ${(err as Error).message}`);
-      continue;
-    }
-    if (current === proposed) {
-      plan.unchanged += 1;
-      continue;
-    }
-    if (current === "public" && proposed === "local" && !force) {
-      plan.errors.push(
-        `${slug}: public -> local refused; go through unlisted for one release (or pass --force)`
-      );
-      continue;
-    }
-    try {
-      plan.changes.push({
-        slug,
-        path: page.path,
-        text: setVisibility(page.text, proposed),
-      });
+      const text = applyRow(row, page, force);
+      if (text === undefined) {
+        plan.unchanged += 1;
+      } else {
+        plan.changes.push({ slug, path: page.path, text });
+      }
     } catch (err) {
       plan.errors.push(`${slug}: ${(err as Error).message}`);
     }

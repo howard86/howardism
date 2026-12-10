@@ -67,7 +67,7 @@ const json = async (root: string, name: string) =>
 async function createScopedContent(root: string): Promise<void> {
   await createTestContent(root);
   const article = (slug: string, hero: string, visibility: string): string =>
-    `---\ndate: "2026-02-01"\ntitle: ${slug}\ndescription: Scoped ${slug}\ntag: ${WIKI_TAGS[0]}\ndomain: ${DOMAIN}\nreadingTime: 1\nimageAlt: Test illustration\nvisibility: ${visibility}\n---\nexport { default as heroImage } from "../assets/${hero}";\n\nBody.\n`;
+    `---\ndate: "2026-02-01"\ntitle: ${slug}\ndescription: Scoped ${slug}\ntag: ${WIKI_TAGS[0]}\ndomain: ${DOMAIN}\nreadingTime: 1\nimageAlt: Test illustration\nvisibility: ${visibility}\n${slug === "zz-local-own" ? "retiredLocales: [en, zh-TW]\n" : ""}---\nexport { default as heroImage } from "../assets/${hero}";\n\nBody.\n`;
   const extras = [
     ["zz-local-own", "zz-local-own.webp", "local", true],
     ["zz-local-shared", `${KEPT}.webp`, "local", false],
@@ -231,8 +231,7 @@ test("local articles leave production entirely; unlisted ones leave the browser-
     local: 2,
   });
   expect(projection.retired).toEqual([
-    { slug: "zz-local-own", domain: DOMAIN },
-    { slug: "zz-local-shared", domain: DOMAIN },
+    { slug: "zz-local-own", domain: DOMAIN, locales: ["en", "zh-TW"] },
   ]);
   expect(projection.removed.sort()).toEqual([
     "content/articles-zh-TW/zz-local-own.mdx",
@@ -340,9 +339,22 @@ test("scope follows DEPLOY_TARGET and applies only to full content", () => {
   expect(preparedScope("sample", "production")).toBe("all");
 });
 
-test("a prepared tree is reused only under the scope it was projected for", async () => {
+test("prepare allows empty projected domains and repairs an invalid retirement sidecar", async () => {
   const source = await temp();
   await createScopedContent(source);
+  const [, emptyDomain] = WIKI_DOMAINS;
+  const articles = resolve(source, "content/articles");
+  const localOnly = Bun.file(resolve(articles, `test-${emptyDomain}.mdx`));
+  await localOnly.write(
+    (await localOnly.text()).replace(
+      "\n---\nexport",
+      "\nvisibility: local\n---\nexport"
+    )
+  );
+  await Bun.write(
+    resolve(source, "data/articles-meta.json"),
+    JSON.stringify(await buildArticlesMeta("2026-01-01", articles))
+  );
   const packaged = await packageRelease(source);
   const objects = new Map<string, Uint8Array>([
     [releaseKey(packaged.digest), packaged.bytes],
@@ -397,22 +409,35 @@ test("a prepared tree is reused only under the scope it was projected for", asyn
   expect((await prepare("production")).requiredObjects).toBeGreaterThan(0);
   expect((await state()).scope).toBe("production");
   expect(await localPage()).toBe(false);
-  expect(await retiredList()).toEqual({
+  const emptyDomainPage = Bun.file(
+    resolve(active, `content/articles/test-${emptyDomain}.mdx`)
+  );
+  expect(await emptyDomainPage.exists()).toBe(false);
+  const expectedRetired = {
     schemaVersion: 1,
     articles: [
-      { slug: "zz-local-own", domain: DOMAIN },
-      { slug: "zz-local-shared", domain: DOMAIN },
+      { slug: "zz-local-own", domain: DOMAIN, locales: ["en", "zh-TW"] },
     ],
-  });
+  };
+  expect(await retiredList()).toEqual(expectedRetired);
   expect(
     await Bun.file(resolve(active, "content/articles/zz-unlisted.mdx")).exists()
   ).toBe(true);
   // Same scope: the projected tree passes the integrity check and is reused.
   expect((await prepare("production")).requiredObjects).toBe(0);
 
+  const retirementPath = resolve(blogRoot, ".content-retired.json");
+  await rm(retirementPath);
+  expect((await prepare("production")).requiredObjects).toBeGreaterThan(0);
+  expect(await retiredList()).toEqual(expectedRetired);
+  await Bun.write(retirementPath, '{"schemaVersion":1,"articles":[]}');
+  expect((await prepare("production")).requiredObjects).toBeGreaterThan(0);
+  expect(await retiredList()).toEqual(expectedRetired);
+
   expect((await prepare("all")).requiredObjects).toBeGreaterThan(0);
   expect((await state()).scope).toBe("all");
   expect(await localPage()).toBe(true);
+  expect(await emptyDomainPage.exists()).toBe(true);
   // A full tree drops nothing, so no stale list survives for pages:redirects.
   expect(await retiredList()).toBeNull();
   expect((await prepare("all")).requiredObjects).toBe(0);

@@ -160,9 +160,27 @@ describe("internal link check", () => {
         ],
       ],
     ]);
-    expect(brokenLinks(present, links)).toEqual([
+    expect(brokenLinks(present, links, new Map())).toEqual([
       "articles/a/index.html -> /articles/gone/",
       "articles/a/index.html -> /compare?ids=a",
+    ]);
+  });
+
+  it("rejects links to not-found renders but accepts noindex articles and redirects", () => {
+    const links = new Map([
+      ["index.html", ["/missing/", "/unlisted/", "/redirect/"]],
+    ]);
+    const noindex = '<meta name="robots" content="noindex">';
+    const contents = new Map([
+      ["missing/index.html", noindex],
+      [
+        "unlisted/index.html",
+        `${noindex}<meta http-equiv="Content-Security-Policy">`,
+      ],
+      ["redirect/index.html", `${noindex}<meta http-equiv="refresh">`],
+    ]);
+    expect(brokenLinks(new Set(contents.keys()), links, contents)).toEqual([
+      "index.html -> /missing/",
     ]);
   });
 });

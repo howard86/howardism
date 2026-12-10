@@ -8,6 +8,7 @@ import type {
 } from "@howardism/article-contract";
 import { WIKI_TAGS } from "@howardism/article-contract";
 import { titleFromSlug } from "@howardism/article-contract/markup";
+import { RetiredLocalesSchema } from "@howardism/article-contract/schema";
 import { runWithConcurrency } from "../concurrency.ts";
 import { contentPaths } from "../content/paths";
 import { writeSearchIndex } from "../search-index.ts";
@@ -273,6 +274,7 @@ async function buildImportContext(opts: RunOptions): Promise<ImportContext> {
           : frontmatter.archived !== true
       )
       .map(({ source, frontmatter }) => ({
+        retiredLocales: frontmatter.retiredLocales,
         slug: source.slug,
         visibility: frontmatter.visibility,
       }))
@@ -538,6 +540,9 @@ async function processArticle(
     tag,
     domain,
     visibility,
+    retiredLocales: RetiredLocalesSchema.optional().parse(
+      frontmatter.retiredLocales
+    ),
   };
   if (entityType) {
     meta.entityType = entityType;

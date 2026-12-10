@@ -19,9 +19,10 @@ const MDX_SUFFIX = /\.mdx$/u;
 
 export async function validateSnapshot(
   root: string,
-  profile: "full" | "sample"
+  profile: "full" | "sample",
+  projected = false
 ): Promise<void> {
-  const failures = await validateContent(root, profile);
+  const failures = await validateContent(root, profile, projected);
   const paths = contentPaths(root);
   const json = async (name: string): Promise<unknown> =>
     JSON.parse(await Bun.file(paths.manifest(name)).text());

@@ -321,10 +321,12 @@ export async function prepareContent<T = void>(
           hashes: materializedHashes,
         } = materialized);
         await fillMissingOptionalManifests(temp, materializedHashes);
+        // Validate the source before discarding any MDX or rewriting its manifest.
+        await validateSnapshot(temp, options.profile);
         if (scope === "production") {
           retired = await projectCandidate(temp, materializedHashes);
+          await validateSnapshot(temp, options.profile, true);
         }
-        await validateSnapshot(temp, options.profile);
         const treePaths = [
           ...(await inventory(temp)),
           ...(options.profile === "sample" ? ["coverage.json"] : []),
@@ -362,11 +364,16 @@ export async function prepareContent<T = void>(
             budget
           );
         }
+        const retiredSha256 = await writeRetiredList(
+          blogRoot,
+          temp,
+          scope,
+          retired
+        );
         await Bun.write(
           resolve(blogRoot, ".content-state.json"),
-          `${JSON.stringify({ schemaVersion: 1, profile: options.profile, scope, ...(releaseSha256 ? { releaseSha256 } : {}), materializedTreeSha256: sha256(JSON.stringify(tree)), materializedFiles: await fileSizes(active.root, options.profile) })}\n`
+          `${JSON.stringify({ schemaVersion: 1, profile: options.profile, scope, ...(releaseSha256 ? { releaseSha256 } : {}), retiredSha256, materializedTreeSha256: sha256(JSON.stringify(tree)), materializedFiles: await fileSizes(active.root, options.profile) })}\n`
         );
-        await writeRetiredList(blogRoot, scope, retired);
         metrics.elapsedMs = Math.round(performance.now() - started);
         reportPreparation(options, metrics, releaseSha256);
         reported = true;
@@ -582,6 +589,14 @@ async function isMaterializedStateIntact(
     ) {
       return false;
     }
+    const retiredPath = resolve(blogRoot, RETIRED_ARTICLES_FILE);
+    if (
+      scope === "production"
+        ? state.retiredSha256 !== sha256(await Bun.file(retiredPath).text())
+        : await Bun.file(retiredPath).exists()
+    ) {
+      return false;
+    }
     const expected = state.materializedFiles as [string, number][];
     const actual = [
       ...(await activeGeneratedFiles(activeRoot)),
@@ -747,30 +762,25 @@ async function copyFixtures(
   return hashes;
 }
 
-/**
- * Narrow a full candidate to production and keep its recorded digests exact:
- * the materialized-tree check rehashes every file the projection rewrote.
- */
-/**
- * `pages:redirects` turns each article a production prepare dropped into a
- * redirect; a non-production tree drops nothing, so it leaves no list behind.
- */
+/** Write the redirect input before recording a reusable prepared state. */
 async function writeRetiredList(
   blogRoot: string,
+  candidateRoot: string,
   scope: ContentScope,
   retired: readonly RetiredArticle[]
-): Promise<void> {
+): Promise<string | undefined> {
   const path = resolve(blogRoot, RETIRED_ARTICLES_FILE);
   if (scope === "production") {
-    await Bun.write(
-      path,
-      `${JSON.stringify({ schemaVersion: 1, articles: retired }, null, 2)}\n`
-    );
-  } else {
-    await rm(path, { force: true });
+    const text = `${JSON.stringify({ schemaVersion: 1, articles: retired }, null, 2)}\n`;
+    const candidate = resolve(candidateRoot, RETIRED_ARTICLES_FILE);
+    await Bun.write(candidate, text);
+    await rename(candidate, path);
+    return sha256(text);
   }
+  await rm(path, { force: true });
 }
 
+/** Keep the recorded digests exact after rewriting or removing files. */
 async function projectCandidate(
   temp: string,
   hashes: Map<string, string>
@@ -813,8 +823,7 @@ async function checkDestination(
 ): Promise<void> {
   try {
     const info = await lstat(path);
-    const valid = kind === "file" ? info.isFile() : info.isDirectory();
-    if (!valid || info.isSymbolicLink()) {
+    if (kind === "file" ? !info.isFile() : !info.isDirectory()) {
       throw new Error(`Unsafe active destination: ${path}`);
     }
   } catch (error) {

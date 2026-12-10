@@ -43,6 +43,19 @@ describe("assertValidVisibilities", () => {
     ).not.toThrow();
   });
 
+  it("validates the explicit list of former public locale URLs", () => {
+    expect(() =>
+      assertValidVisibilities([
+        { slug: "retired", visibility: "local", retiredLocales: ["en"] },
+      ])
+    ).not.toThrow();
+    expect(() =>
+      assertValidVisibilities([
+        { slug: "retired", visibility: "local", retiredLocales: ["fr"] },
+      ])
+    ).toThrow("Invalid retiredLocales");
+  });
+
   it("names every offending slug and the allowed values in one error", () => {
     let thrown: unknown;
     try {

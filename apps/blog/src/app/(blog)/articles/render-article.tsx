@@ -1,6 +1,7 @@
 import "server-only";
 
 import { HERO_VARIANT_WIDTHS } from "@howardism/article-contract/hero";
+import type { MDXComponents } from "mdx/types";
 import type { StaticImageData } from "next/image";
 import { notFound } from "next/navigation";
 import type { FC } from "react";
@@ -22,7 +23,7 @@ import {
 import { buildArticleBreadcrumbs, buildBlogPosting } from "./structured-data";
 
 export interface ArticleModule {
-  default: FC;
+  default: FC<{ components?: MDXComponents }>;
   headings: ArticleHeading[];
   heroImage: StaticImageData;
   meta: ArticleMeta;

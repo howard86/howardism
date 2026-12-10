@@ -15,7 +15,10 @@ import {
   unlinkMissingArticles,
 } from "@/components/internal-link-shared";
 import { isPagesExport } from "@/config/deploy-target";
-import { useMDXComponents } from "../../../mdx-components";
+import {
+  mocListingComponents,
+  useMDXComponents,
+} from "../../../mdx-components";
 
 // The predicate takes the deploy target as an argument so both values are
 // tested in one run. The cases that use the build's own target read it when
@@ -197,5 +200,40 @@ describe("MDX article links", () => {
       children: "Concepts",
     });
     expect(element.type).toBe(InternalLink);
+  });
+});
+
+describe("domain MOC listings", () => {
+  it("drops the whole list entry for a hidden article and preserves public entries", () => {
+    const components = mocListingComponents(true, (slug) => slug === "hidden");
+    const ListItem = components.li as (props: {
+      children: ReactNode;
+    }) => ReactElement | null;
+    const Link = components.a as (props: {
+      href: string;
+      children: ReactNode;
+    }) => ReactElement | null;
+    expect(
+      ListItem({
+        children: (
+          <p>
+            <strong>
+              <a href="/articles/hidden/#heading">Hidden</a>
+            </strong>{" "}
+            — summary
+          </p>
+        ),
+      })
+    ).toBeNull();
+    expect(
+      Link({ href: "/zh-TW/articles/hidden/", children: "Hidden" })
+    ).toBeNull();
+    expect(
+      ListItem({ children: <a href="/articles/visible">Public</a> })?.type
+    ).toBe("li");
+    expect(
+      Link({ href: "/articles/domain/entities", children: "Entities" })
+    ).not.toBeNull();
+    expect(mocListingComponents(false, () => true)).toEqual({});
   });
 });
