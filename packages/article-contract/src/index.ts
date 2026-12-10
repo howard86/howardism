@@ -45,6 +45,32 @@ export const WIKI_DOMAINS = [
 
 export type WikiDomain = (typeof WIKI_DOMAINS)[number];
 
+/**
+ * Where an article may appear, set per page by the vault's `visibility:`
+ * frontmatter and always written by the importer. A vault page without one is
+ * `local`, so a new page stays off production until the author decides.
+ *
+ * - `public`: listed, searchable and indexed in the production build.
+ * - `unlisted`: built in production but hidden from lists, search and the
+ *   sitemap, and noindex. The one-release step between `public` and `local`,
+ *   so an indexed URL is retired before it disappears.
+ * - `local`: dropped from the production build; full local builds keep it.
+ *
+ * A release imported before the field existed carries none on any article:
+ * read a missing value as `public` (see {@link articleVisibility}).
+ */
+export const ARTICLE_VISIBILITIES = ["public", "unlisted", "local"] as const;
+
+export type ArticleVisibility = (typeof ARTICLE_VISIBILITIES)[number];
+
+export const ARTICLE_LOCALES = ["en", "zh-TW"] as const;
+export type ArticleLocale = (typeof ARTICLE_LOCALES)[number];
+
+/** An article's visibility, with a pre-visibility release read as `public`. */
+export const articleVisibility = (meta: {
+  visibility?: ArticleVisibility;
+}): ArticleVisibility => meta.visibility ?? "public";
+
 export interface SourceRef {
   title: string;
   url?: string;
@@ -71,6 +97,8 @@ export interface ArticleContract {
    */
   entityType?: EntityType;
   readingTime: number;
+  /** Previously published locale URLs to redirect while this article is local. */
+  retiredLocales?: ArticleLocale[];
   /**
    * Audit trail of external source documents the article was synthesised from.
    * Set by the wiki importer from `raw/<slug>.md` frontmatter; the rendered
@@ -87,4 +115,6 @@ export interface ArticleContract {
    */
   tags?: string[];
   title: string;
+  /** Production visibility; see {@link ARTICLE_VISIBILITIES}. */
+  visibility?: ArticleVisibility;
 }

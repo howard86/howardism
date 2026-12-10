@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import { redirects } from "../../../blog/src/config/redirects";
 import { runWithConcurrency } from "../concurrency.ts";
 import { BLOG_ROOT } from "../content/paths";
-import { expandRedirects } from "./redirects";
+import { expandRedirects, retiredArticleRules } from "./redirects";
 
 const REQUIRED_FILES = [
   "index.html",
@@ -44,6 +44,69 @@ const VERIFY_REFRESH = /http-equiv="refresh"/iu;
 const VERIFY_SITEMAP = /^\s*Sitemap:/imu;
 const VERIFY_CSP_META = /http-equiv="Content-Security-Policy"/iu;
 const VERIFY_ARTICLE_BODY = "data-article-body";
+
+const isNotFoundRender = (html: string): boolean =>
+  !(CSP_META.test(html) || VERIFY_REFRESH.test(html)) &&
+  ROBOTS_NOINDEX_ONLY.test(html);
+
+const QUERY_OR_HASH = /[?#]/u;
+const ANCHOR_HREF = /<a\b[^>]*?\shref="(?<href>\/[^"]*)"/giu;
+
+/** Every site-internal `<a href>` in a page, as written (`/x/`, `/x#y`, …). */
+export function internalLinks(html: string): string[] {
+  const hrefs = new Set<string>();
+  for (const match of html.matchAll(ANCHOR_HREF)) {
+    const href = match.groups?.href ?? "";
+    if (!(href.startsWith("//") || href.startsWith("/_next/"))) {
+      hrefs.add(href);
+    }
+  }
+  return [...hrefs];
+}
+
+/** The export file an internal href is served from, as candidates in order. */
+function targetFiles(href: string): string[] {
+  const raw = href.split(QUERY_OR_HASH)[0] ?? "";
+  let path = raw;
+  try {
+    path = decodeURIComponent(raw);
+  } catch {
+    // A malformed escape is checked as written.
+  }
+  const bare = path.replace(EDGE_SLASHES, "");
+  if (bare === "") {
+    return ["index.html"];
+  }
+  if (path.endsWith("/")) {
+    return [`${bare}/index.html`];
+  }
+  return EXTENSION.test(bare) ? [bare] : [`${bare}/index.html`, `${bare}.html`];
+}
+
+/**
+ * Links whose target the export does not contain: on GitHub Pages each is a
+ * 404. A page that drops an article (a `local` one leaving production) must
+ * not leave links to it behind, and nothing else catches one.
+ */
+export function brokenLinks(
+  present: ReadonlySet<string>,
+  linksByPage: ReadonlyMap<string, readonly string[]>,
+  contents: ReadonlyMap<string, string>
+): string[] {
+  const broken: string[] = [];
+  for (const [page, hrefs] of linksByPage) {
+    for (const href of hrefs) {
+      const target = targetFiles(href).find((file) => present.has(file));
+      if (
+        target === undefined ||
+        isNotFoundRender(contents.get(target) ?? "")
+      ) {
+        broken.push(`${page} -> ${href}`);
+      }
+    }
+  }
+  return broken.sort();
+}
 
 const capped = (paths: readonly string[]) =>
   paths.length > SAMPLE_CAP
@@ -122,7 +185,7 @@ export function checkExport(
       noindexed.push(path);
     }
     if (!CSP_META.test(html)) {
-      if (ROBOTS_NOINDEX_ONLY.test(html)) {
+      if (isNotFoundRender(html)) {
         if (!EXPECTED_NOT_FOUND.has(path)) {
           notFound.push(path);
         }
@@ -189,6 +252,7 @@ async function main() {
     (path) => path.endsWith(".html") || path === "robots.txt"
   );
   const contents = new Map<string, string>();
+  const linksByPage = new Map<string, string[]>();
   let hasArticleBody = false;
   await runWithConcurrency(contentPaths, IO_CONCURRENCY, async (path) => {
     const text = await Bun.file(join(outDir, path)).text();
@@ -199,6 +263,7 @@ async function main() {
       );
       return;
     }
+    linksByPage.set(path, internalLinks(text));
     const summary = pageCheckFlags(path, text, !hasArticleBody);
     if (summary.articleBody) {
       hasArticleBody = true;
@@ -207,12 +272,19 @@ async function main() {
   });
 
   const warnings: string[] = [];
+  const retired = await retiredArticleRules();
   const failures = checkExport(
     paths,
     contents,
-    expandRedirects(redirects).map(({ source }) => source),
+    expandRedirects([...redirects, ...retired]).map(({ source }) => source),
     warnings
   );
+  const broken = brokenLinks(new Set(paths), linksByPage, contents);
+  if (broken.length) {
+    failures.push(
+      `${broken.length} internal link(s) point at no page: ${capped(broken)}`
+    );
+  }
   for (const warning of warnings) {
     console.warn(`verify-export: warning: ${warning}`);
   }

@@ -380,6 +380,24 @@ describe("checkArticlesMeta", () => {
     ]);
   });
 
+  it("rejects stale publication metadata even when the translation surface matches", () => {
+    const old = mdx("title: T\nvisibility: public");
+    const local = mdx("title: T\nvisibility: local\nretiredLocales: [en]");
+    const hash = surfaceHash(old);
+    expect(surfaceHash(local)).toBe(hash);
+    const stale = entry("a", hash);
+    const current = parseArticle(local, "a");
+    expect(checkArticlesMeta([current], manifest(stale))).toHaveLength(1);
+    const meta = { ...stale.meta, visibility: "local" };
+    expect(
+      checkArticlesMeta([current], manifest({ ...stale, meta }))
+    ).toHaveLength(1);
+    const retiredMeta = { ...meta, retiredLocales: ["en"] };
+    expect(
+      checkArticlesMeta([current], manifest({ ...stale, meta: retiredMeta }))
+    ).toEqual([]);
+  });
+
   it("reports duplicate slug entries", () => {
     const articles = [article({ slug: "a", sourceHash: "h1" })];
     const messages = checkArticlesMeta(

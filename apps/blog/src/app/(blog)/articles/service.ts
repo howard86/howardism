@@ -1,6 +1,10 @@
 import "server-only";
 import type { WikiDomain, WikiTag } from "@howardism/article-contract";
-import { WIKI_DOMAINS, WIKI_TAGS } from "@howardism/article-contract";
+import {
+  articleVisibility,
+  WIKI_DOMAINS,
+  WIKI_TAGS,
+} from "@howardism/article-contract";
 import type { ArticleMeta } from "@howardism/article-contract/manifests/articles-meta";
 import {
   parseArticlesMeta,
@@ -22,6 +26,8 @@ import type { SourceRefSchema } from "@howardism/article-contract/schema";
 import { cache } from "react";
 import type { z } from "zod";
 
+import { unlinkMissingArticles } from "@/components/internal-link-shared";
+import { isPagesExport } from "@/config/deploy-target";
 import graphData from "@/data/article-graph.json";
 import articlesMetaData from "@/data/articles-meta.json";
 import openQuestionsData from "@/data/open-questions.json";
@@ -184,6 +190,36 @@ export const getArticles = (): Promise<Normalise<ArticleEntity>> =>
   Promise.resolve(allArticles);
 
 /**
+ * Whether an article stays off every listing — indexes, search, sitemap,
+ * feeds, related/backlinks and sibling navigation — while its page still
+ * builds, noindex. An `archived` article always is; in the production (Pages)
+ * build an `unlisted` one is too, and so would a `local` one be, though content
+ * preparation drops those before the build sees them. Local builds list every
+ * non-archived article, whatever its visibility.
+ *
+ * `production` defaults to the build's deploy target; tests pass it explicitly.
+ */
+export const isHiddenArticle = (
+  meta: ArticleMeta,
+  production: boolean = isPagesExport
+): boolean =>
+  meta.archived === true ||
+  (production && articleVisibility(meta) !== "public");
+
+/**
+ * {@link isHiddenArticle} by slug, for the article pages' robots metadata. A
+ * slug with no English article — a translation whose source the production
+ * build dropped — counts as hidden there, and as not hidden in a local build.
+ */
+export const isHiddenArticleSlug = (
+  slug: string,
+  production: boolean = isPagesExport
+): boolean => {
+  const meta = allArticles.entities[slug]?.meta;
+  return meta === undefined ? production : isHiddenArticle(meta, production);
+};
+
+/**
  * Whether `slug` is a known English article (all ids, archived included) — the
  * exact set the route used to prerender. On-demand rendering uses it to 404
  * unknown slugs instead of throwing on a missing MDX import.
@@ -196,7 +232,7 @@ export const articleExists = cache(async (slug: string): Promise<boolean> => {
 export const getVisibleArticles = once(
   async (): Promise<Normalise<ArticleEntity>> => {
     const all = await getArticles();
-    const ids = all.ids.filter((id) => !all.entities[id]?.meta.archived);
+    const ids = all.ids.filter((id) => !isHiddenArticleSlug(id));
     const entities: Record<string, ArticleEntity | undefined> = {};
     for (const id of ids) {
       entities[id] = all.entities[id];
@@ -588,7 +624,33 @@ async function computeDomainLeadSource(
 
 export type { OpenQuestionConcept } from "@howardism/article-contract/manifests/open-questions";
 
-const openQuestions = parseOpenQuestions(openQuestionsData);
+/**
+ * Question text links to other articles. In the production export a link to an
+ * article the build lacks keeps its text and loses its target, as in article
+ * bodies: content preparation already unlinks dropped articles, and this also
+ * covers a sample build, whose questions link to production-only articles.
+ */
+const unlinkMissing = (text: string): string =>
+  unlinkMissingArticles(
+    text,
+    (slug) => allArticles.entities[slug] !== undefined,
+    isPagesExport
+  );
+
+const openQuestions = (() => {
+  const parsed = parseOpenQuestions(openQuestionsData);
+  return {
+    ...parsed,
+    byConcept: parsed.byConcept.map((concept) => ({
+      ...concept,
+      questions: concept.questions.map((question) => ({
+        ...question,
+        text: unlinkMissing(question.text),
+      })),
+      resolved: concept.resolved.map(unlinkMissing),
+    })),
+  };
+})();
 
 /** Every concept that still has unanswered questions, title-sorted. */
 export const getOpenQuestions = (): OpenQuestionConcept[] =>
@@ -610,9 +672,10 @@ export const getOpenQuestionsByDomain = (
 ): OpenQuestionConcept[] => openQuestionsByDomain.get(domain) ?? [];
 
 /**
- * Returns prev/next slug for the article-page footer, partitioned by archive
- * state so a visible article never links to an archived sibling and vice
- * versa. Position is 1-based within the same partition.
+ * Returns prev/next slug for the article-page footer, partitioned by
+ * {@link isHiddenArticle} so a visible article never links to a hidden
+ * (archived, or unlisted in production) sibling and vice versa. Position is
+ * 1-based within the same partition.
  */
 interface ArchivePartition {
   indexBySlug: Map<string, number>;
@@ -620,25 +683,24 @@ interface ArchivePartition {
 }
 
 /**
- * The two archive partitions of `ids`, each with its slug positions. Every
- * article page asks for its siblings, and building the partition per page meant
- * filtering all 427 ids and then scanning for one of them.
+ * The hidden and visible partitions of `ids`, each with its slug positions.
+ * Every article page asks for its siblings, and building the partition per page
+ * meant filtering all 427 ids and then scanning for one of them.
  */
 const getArchivePartitions = once(
   async (): Promise<{
-    archived: ArchivePartition;
+    hidden: ArchivePartition;
     visible: ArchivePartition;
   }> => {
     const all = await getArticles();
-    const archived: ArchivePartition = { list: [], indexBySlug: new Map() };
+    const hidden: ArchivePartition = { list: [], indexBySlug: new Map() };
     const visible: ArchivePartition = { list: [], indexBySlug: new Map() };
     for (const id of all.ids) {
-      const partition =
-        all.entities[id]?.meta.archived === true ? archived : visible;
+      const partition = isHiddenArticleSlug(id) ? hidden : visible;
       partition.indexBySlug.set(id, partition.list.length);
       partition.list.push(id);
     }
-    return { archived, visible };
+    return { hidden, visible };
   }
 );
 
@@ -647,9 +709,8 @@ export const getSiblings = cache(async (slug: string): Promise<SiblingNav> => {
     getArticles(),
     getArchivePartitions(),
   ]);
-  const isArchived = all.entities[slug]?.meta.archived === true;
-  const { list, indexBySlug } = isArchived
-    ? partitions.archived
+  const { list, indexBySlug } = isHiddenArticleSlug(slug)
+    ? partitions.hidden
     : partitions.visible;
   const index = indexBySlug.get(slug) ?? -1;
   if (index < 0) {
@@ -706,7 +767,9 @@ export interface LocalizedArticleLink {
  * the `/zh-TW/articles` index. Restricted to the slugs that also carry a
  * translation record, so a committed translation the tracker has not recorded
  * (or a record with no committed file) stays off the index, exactly as the
- * module-import version's `.catch(() => null)` did.
+ * module-import version's `.catch(() => null)` did. A translation of a hidden
+ * article ({@link isHiddenArticleSlug}) stays off it too, as its English source
+ * stays off `/articles`.
  *
  * It used to recover these three fields by dynamically importing all 274
  * compiled translation modules — each pulling in its component tree and hero
@@ -725,7 +788,10 @@ export const getTranslatedArticleLinks = once(
   async (): Promise<LocalizedArticleLink[]> => {
     const data = await import("@/data/articles-meta.zh-TW.json");
     const links = parseLocalizedArticlesMeta(data.default)
-      .articles.filter((entry) => translatedSet.has(entry.slug))
+      .articles.filter(
+        (entry) =>
+          translatedSet.has(entry.slug) && !isHiddenArticleSlug(entry.slug)
+      )
       .map(({ slug, meta }) => {
         const source = allArticles.entities[slug]?.meta;
         return {

@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import JsonLd from "@/components/json-ld";
+import { isPagesExport } from "@/config/deploy-target";
 import { env } from "@/config/env";
 import { formatDateShort } from "@/utils/time";
+import { mocListingComponents } from "../../../../../../mdx-components";
 
 import { PlatePage } from "../../../_shell/plate-page";
 import {
@@ -20,6 +22,7 @@ import {
   getArticlesByDomain,
   getNavigableTagSet,
   getOpenQuestionsByDomain,
+  isHiddenArticleSlug,
 } from "../../service";
 import { buildDomainBreadcrumbs } from "../../structured-data";
 
@@ -74,9 +77,10 @@ export default async function DomainPage({ params }: DomainPageProps) {
   ]);
   // Render the curated Map of Content inline when one exists; the `syntheses`
   // domain has no MOC, so it falls back to the date-sorted notes table.
-  const Moc = hasMoc
-    ? (await importArticleModule(mocSlug, "en")).default
-    : null;
+  const Moc =
+    hasMoc && !(isPagesExport && isHiddenArticleSlug(mocSlug))
+      ? (await importArticleModule(mocSlug, "en")).default
+      : null;
   const newestDate = articles.at(0)?.meta.date;
   const oldestDate = articles.at(-1)?.meta.date;
   const openCount = openQuestions.reduce(
@@ -110,7 +114,7 @@ export default async function DomainPage({ params }: DomainPageProps) {
 
       {Moc ? (
         <div className="prose max-w-none">
-          <Moc />
+          <Moc components={mocListingComponents()} />
         </div>
       ) : (
         <ArticlesTable

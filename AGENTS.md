@@ -20,6 +20,14 @@ Article content is not in Git. `apps/blog/src/content/` and the generated manife
 
 `bun run content:check` is the content integrity gate and runs in CI.
 
+### Production visibility
+
+Production shows a curated subset; a local build shows every article. Each vault page's `visibility:` frontmatter (`public`, `unlisted`, `local`) is the decision, and the importer writes it into every article, defaulting to `local` so a new page stays off production until the author decides. Only the GitHub Pages build (`DEPLOY_TARGET=pages`) applies it: `content:prepare` drops `local` articles from the tree and `unlisted` ones from the search index, and the blog treats `unlisted` like `archived` (built, noindex, hidden from lists). A release imported before the field existed carries none and reads as all `public`. Prepare refuses to build production when no article is `public`, so an uncurated vault cannot empty the site.
+
+`bun run --cwd apps/cli content:curate` ranks articles into a TSV the author edits, proposing the top `--target` public with a `--domain-min` floor per domain. Edit `proposed` and keep `current` as generated. `--apply <tsv>` rejects stale decisions before writing. Raw citation counts alone bury essays and new articles, so the rank blends citations, as a percentile within the article's date quarter, with an AI grade. `--judge` has a local CLI (`--engine codex`, or `claude`) score each article, cached by `sourceHash` in `curate-judgments.json` beside `CONTENT_ROOT`, so a quota-exhausted run resumes and re-runs grade only new or changed articles. `--judge-limit N` grades a pilot batch.
+
+Retire an indexed article by deploying it as `unlisted`, then changing it to `local`. Use vault frontmatter `retiredLocales: [en, zh-TW]`, listing only locales that had published URLs. Production redirects those URLs to the article's domain page. Editing frontmatter makes `_system/catalog.tsv` stale, so run `_system/build.py` in the vault before re-importing. Rebuild the article metadata manifest after importing, including after visibility-only changes.
+
 ### Hero images are WebP
 
 `$imagegen` only emits PNG, and a 1600x900 lossless PNG of this flat-shaded art runs 1–8MB — the corpus reached 586MB before it was migrated. The importer transcodes each PNG to WebP and deletes the original. `bun run images:webp` does the same to any PNG it finds; it transcodes existing art rather than regenerating it, so it costs no image-generation quota. The `stray-pngs` warning in `content:check` is the tripwire for a PNG that escaped the transcode step.

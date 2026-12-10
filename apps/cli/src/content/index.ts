@@ -20,7 +20,7 @@ import { realR2Acceptance } from "./integration";
 import { packCandidate } from "./pack";
 import { BLOG_ROOT, contentPaths, REPO_ROOT } from "./paths";
 import { pinRelease } from "./pin";
-import { prepareContent, selectProfile } from "./prepare";
+import { prepareContent, selectProfile, selectScope } from "./prepare";
 import { publishContent } from "./publish";
 import { fixtureR2Store, r2Store } from "./r2";
 import { packageRelease, sha256 } from "./release";
@@ -226,6 +226,7 @@ const handlers: Record<string, (options: Options) => Promise<void>> = {
     });
     await prepareContent({
       profile,
+      scope: selectScope(),
       ...(profile === "full" ? { store: r2Store() } : {}),
       concurrency: Number(process.env.CONTENT_DOWNLOAD_CONCURRENCY ?? 16),
       cacheBudgetBytes: Number(

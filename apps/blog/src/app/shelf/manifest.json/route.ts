@@ -1,7 +1,7 @@
 import { DOMAIN_META } from "@/app/(blog)/articles/domain-meta";
 import { kindMetaFor } from "@/app/(blog)/articles/kind-meta";
 import type { ArticleEntity, Normalise } from "@/app/(blog)/articles/service";
-import { getArticles } from "@/app/(blog)/articles/service";
+import { getArticles, isHiddenArticle } from "@/app/(blog)/articles/service";
 import type { ShelfManifestEntry } from "@/lib/shelf-rows";
 
 export const dynamic = "force-static";
@@ -9,7 +9,8 @@ export const dynamic = "force-static";
 /**
  * Every article, archived included — not `getVisibleArticles()` — so a
  * previously-read-then-archived article still resolves to its archived
- * badge on the Shelf instead of a "no longer available" tombstone.
+ * badge on the Shelf instead of a "no longer available" tombstone. An article
+ * unlisted in production wears the same badge: it is just as hidden.
  */
 export function buildManifestEntries(
   articles: Normalise<ArticleEntity>
@@ -26,7 +27,7 @@ export function buildManifestEntries(
       title: meta.title,
       label: meta.domain ? DOMAIN_META[meta.domain].label : meta.tag,
       href: `/articles/${id}`,
-      archived: meta.archived === true,
+      archived: isHiddenArticle(meta),
       domain: meta.domain,
       kindPrefix: kindMetaFor(meta.tag).prefix,
       readingTime: meta.readingTime,

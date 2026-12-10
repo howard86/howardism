@@ -8,6 +8,7 @@ import type {
 } from "@howardism/article-contract";
 import { WIKI_TAGS } from "@howardism/article-contract";
 import { titleFromSlug } from "@howardism/article-contract/markup";
+import { RetiredLocalesSchema } from "@howardism/article-contract/schema";
 import { runWithConcurrency } from "../concurrency.ts";
 import { contentPaths } from "../content/paths";
 import { writeSearchIndex } from "../search-index.ts";
@@ -54,6 +55,11 @@ import {
   stripDuplicateLeadingHeading,
   stripHtmlComments,
 } from "./transform.ts";
+import {
+  assertValidVisibilities,
+  resolveVisibility,
+  visibilitySummaryLines,
+} from "./visibility.ts";
 import { tokenizeWikilinks } from "./wikilink.ts";
 
 interface RunOptions {
@@ -94,6 +100,8 @@ interface ImportSummary {
   /** Concept-folder notes not listed in any MOC; fell back to `syntheses`. */
   unmappedConcepts: Set<string>;
   unresolvedWikilinks: Map<string, Set<string>>;
+  /** Slugs with no vault `visibility:`, emitted as the `local` default. */
+  visibilityDefaulted: string[];
 }
 
 const HERE = dirname(new URL(import.meta.url).pathname);
@@ -254,6 +262,24 @@ async function buildImportContext(opts: RunOptions): Promise<ImportContext> {
   });
   const slugTitleMap = buildSlugTitleMap(allParsed);
 
+  // A mistyped `visibility:` would otherwise ship an article under a value no
+  // reader understands, so fail before anything is written. Same scope as the
+  // raw-source validation: the targeted page for `--only`, else every
+  // non-archived page.
+  assertValidVisibilities(
+    allParsed
+      .filter(({ source, frontmatter }) =>
+        opts.onlySlug
+          ? source.slug === opts.onlySlug
+          : frontmatter.archived !== true
+      )
+      .map(({ source, frontmatter }) => ({
+        retiredLocales: frontmatter.retiredLocales,
+        slug: source.slug,
+        visibility: frontmatter.visibility,
+      }))
+  );
+
   // The catalog is the domain + description source of truth (see catalog.ts),
   // so it must be fresh and cover the full corpus before any --only filter.
   await assertCatalogFresh(opts.catalogPath, allParsed);
@@ -298,6 +324,7 @@ function createSummary(): ImportSummary {
     searchIndex: null,
     unmappedConcepts: new Set(),
     unresolvedWikilinks: new Map(),
+    visibilityDefaulted: [],
   };
 }
 
@@ -498,6 +525,13 @@ async function processArticle(
     });
   }
 
+  const { visibility, defaulted: visibilityDefaulted } = resolveVisibility(
+    frontmatter.visibility
+  );
+  if (visibilityDefaulted) {
+    summary.visibilityDefaulted.push(slug);
+  }
+
   const meta: ArticleMeta = {
     date: resolveDate(parsed),
     title,
@@ -505,6 +539,10 @@ async function processArticle(
     readingTime: computeReadingTime(body),
     tag,
     domain,
+    visibility,
+    retiredLocales: RetiredLocalesSchema.optional().parse(
+      frontmatter.retiredLocales
+    ),
   };
   if (entityType) {
     meta.entityType = entityType;
@@ -803,12 +841,19 @@ async function assertExists(path: string, label: string): Promise<void> {
   }
 }
 
+function printVisibilitySummary(defaultedCount: number): void {
+  for (const line of visibilitySummaryLines(defaultedCount)) {
+    console.log(line);
+  }
+}
+
 function printSummary(summary: ImportSummary): void {
   console.log("\n=== Import summary ===");
   console.log(`Articles written: ${summary.articlesWritten.length}`);
   console.log(
     `Descriptions from first-paragraph fallback: ${summary.fallbackDescriptions.length}`
   );
+  printVisibilitySummary(summary.visibilityDefaulted.length);
   console.log(`Images generated: ${summary.imagesGenerated.length}`);
   console.log(`Images cached:    ${summary.imagesCached.length}`);
   if (summary.graphPath) {

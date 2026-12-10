@@ -34,12 +34,21 @@ export interface WikiFrontmatter {
   generated?: string;
   kind?: string;
   question?: string;
+  retiredLocales?: unknown;
   sources?: string[];
   summary?: string;
   tags?: string[];
   title?: string;
   type?: string;
   updated?: string;
+  /**
+   * Where the article may appear in production: `public` (listed and
+   * indexed), `unlisted` (built but hidden and noindex) or `local` (left out
+   * of the production build). Validated against `ARTICLE_VISIBILITIES` by the
+   * importer; absent means the author has not decided, and it is emitted as
+   * `local`.
+   */
+  visibility?: string;
 }
 
 export interface ParsedWikiFile {

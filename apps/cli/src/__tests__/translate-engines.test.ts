@@ -169,6 +169,8 @@ describe("buildEngineArgv", () => {
       "exec",
       "--json",
       "--ignore-user-config",
+      "-c",
+      'approval_policy="never"',
       "-m",
       "gpt-6-luna",
       "-c",
@@ -196,6 +198,8 @@ describe("buildEngineArgv", () => {
       "exec",
       "--json",
       "--ignore-user-config",
+      "-c",
+      'approval_policy="never"',
       "-m",
       "gpt-5.6-sol",
       "-c",
@@ -223,6 +227,8 @@ describe("buildEngineArgv", () => {
       "exec",
       "--json",
       "--ignore-user-config",
+      "-c",
+      'approval_policy="never"',
       "-m",
       "gpt-6-luna",
       "-c",
@@ -275,6 +281,56 @@ describe("buildEngineArgv", () => {
       "json",
       prompt,
     ]);
+  });
+
+  it("builds claude structured argv with --json-schema, no tools and an optional --model", () => {
+    const jsonSchema = '{"type":"object"}';
+    expect(buildEngineArgv("claude", { prompt, scopeDir, jsonSchema })).toEqual(
+      [
+        "claude",
+        "-p",
+        "--output-format",
+        "json",
+        "--tools",
+        "",
+        "--no-session-persistence",
+        "--json-schema",
+        jsonSchema,
+        prompt,
+      ]
+    );
+    expect(
+      buildEngineArgv("claude", {
+        prompt,
+        scopeDir,
+        jsonSchema,
+        model: "sonnet",
+      })
+    ).toEqual([
+      "claude",
+      "-p",
+      "--output-format",
+      "json",
+      "--tools",
+      "",
+      "--no-session-persistence",
+      "--json-schema",
+      jsonSchema,
+      "--model",
+      "sonnet",
+      prompt,
+    ]);
+  });
+
+  it("keeps the plain claude argv when jsonSchema is absent, and ignores jsonSchema for other engines", () => {
+    expect(
+      buildEngineArgv("claude", { prompt, scopeDir, model: "sonnet" })
+    ).toEqual(["claude", "-p", "--output-format", "json", prompt]);
+    for (const engine of ["codex", "agy", "cursor"] as const) {
+      expect(
+        buildEngineArgv(engine, { prompt, scopeDir, jsonSchema: "{}" })
+      ).toEqual(buildEngineArgv(engine, { prompt, scopeDir }));
+    }
   });
 
   it("builds agy argv with scope dir, timeout, and skip-permissions flag", () => {
@@ -564,4 +620,22 @@ describe("runEngine", () => {
     });
     expect(result.usage).toBeUndefined();
   });
+});
+
+it("codex skipGitRepoCheck adds the flag only when requested", () => {
+  const base = { prompt: "p", scopeDir: "/tmp/scope" };
+  const plain = buildEngineArgv("codex", base);
+  const skipped = buildEngineArgv("codex", { ...base, skipGitRepoCheck: true });
+  expect(plain).not.toContain("--skip-git-repo-check");
+  expect(skipped.slice(0, 3)).toEqual([
+    "codex",
+    "exec",
+    "--skip-git-repo-check",
+  ]);
+  expect(skipped.filter((arg) => arg !== "--skip-git-repo-check")).toEqual(
+    plain
+  );
+  expect(
+    buildEngineArgv("claude", { ...base, skipGitRepoCheck: true })
+  ).not.toContain("--skip-git-repo-check");
 });

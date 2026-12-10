@@ -4,11 +4,15 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { WIKI_DOMAINS } from "@howardism/article-contract";
+import { RetiredLocalesSchema } from "@howardism/article-contract/schema";
+import { z } from "zod";
 import type { RedirectRule } from "../../../blog/src/config/redirects";
 import { redirects } from "../../../blog/src/config/redirects";
-import { BLOG_ROOT } from "../content/paths";
+import { BLOG_ROOT, RETIRED_ARTICLES_FILE } from "../content/paths";
+import { sha256 } from "../content/release";
 
 const PARAM_PATTERN = /:(?<name>\w+)/u;
+const ARTICLE_SLUG = /^[a-z0-9][a-z0-9-]*$/u;
 const CANONICAL_ORIGIN = "https://www.howard86.com";
 const OUT_DIR = join(BLOG_ROOT, "out");
 
@@ -73,7 +77,13 @@ export async function writeStubs(
   outDir: string,
   rules: readonly RedirectRule[] = redirects
 ): Promise<{ written: number; replaced: number }> {
-  const stubs = expandRedirects(rules).map(({ source, destination }) => ({
+  const bySource = new Map(
+    expandRedirects(rules).map(({ source, destination }) => [
+      source,
+      destination,
+    ])
+  );
+  const stubs = [...bySource].map(([source, destination]) => ({
     file: join(outDir, source, "index.html"),
     destination,
   }));
@@ -86,14 +96,61 @@ export async function writeStubs(
   return { written: stubs.length, replaced };
 }
 
+const RetiredArticlesSchema = z.object({
+  schemaVersion: z.literal(1),
+  articles: z.array(
+    z.object({
+      domain: z.enum(WIKI_DOMAINS).nullable(),
+      locales: RetiredLocalesSchema,
+      slug: z.string().regex(ARTICLE_SLUG),
+    })
+  ),
+});
+
+/**
+ * Redirect only locale URLs the author marked as previously published.
+ */
+export async function retiredArticleRules(
+  blogRoot: string = BLOG_ROOT
+): Promise<RedirectRule[]> {
+  const file = Bun.file(join(blogRoot, RETIRED_ARTICLES_FILE));
+  const stateFile = Bun.file(join(blogRoot, ".content-state.json"));
+  const state = (await stateFile.exists()) ? await stateFile.json() : undefined;
+  if (!(await file.exists())) {
+    if (state?.scope === "production") {
+      throw new Error(
+        "Missing retired article list. Prepare production content again."
+      );
+    }
+    return [];
+  }
+  const text = await file.text();
+  if (state?.scope !== "production" || state.retiredSha256 !== sha256(text)) {
+    throw new Error("Retired article list does not match prepared content.");
+  }
+  const { articles } = RetiredArticlesSchema.parse(JSON.parse(text));
+  return articles.flatMap(({ slug, domain, locales }) => {
+    const destination = domain ? `/articles/domain/${domain}` : "/articles";
+    return locales.map((locale) => ({
+      source: `${locale === "en" ? "" : "/zh-TW"}/articles/${slug}`,
+      destination,
+      permanent: true,
+    }));
+  });
+}
+
 async function main() {
   if (!existsSync(OUT_DIR)) {
     console.error(`pages-redirects: ${OUT_DIR} not found; build first`);
     process.exit(1);
   }
-  const { written, replaced } = await writeStubs(OUT_DIR);
+  const retired = await retiredArticleRules();
+  const { written, replaced } = await writeStubs(OUT_DIR, [
+    ...redirects,
+    ...retired,
+  ]);
   console.log(
-    `pages-redirects: wrote ${written} stubs (${replaced} replaced pages)`
+    `pages-redirects: wrote ${written} stubs (${replaced} replaced pages, ${retired.length} retired URLs)`
   );
 }
 

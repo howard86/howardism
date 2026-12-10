@@ -17,7 +17,9 @@ import {
   SampleLockSchema,
 } from "@howardism/article-contract/manifests/sample-release";
 import { runWithConcurrency } from "../concurrency";
-import { BLOG_ROOT, contentPaths } from "./paths";
+import { BLOG_ROOT, contentPaths, RETIRED_ARTICLES_FILE } from "./paths";
+import type { RetiredArticle } from "./production-scope";
+import { projectProductionScope } from "./production-scope";
 import { loadRelease } from "./publish";
 import { decodeObject, inventory, objectKey, sha256 } from "./release";
 import { publicFixtureStore } from "./sample-public";
@@ -51,6 +53,24 @@ export function selectProfile(env = process.env): "full" | "sample" {
     );
   }
   return selected;
+}
+
+/**
+ * `production` projects the full release down to what the canonical Pages
+ * export may show (see `projectProductionScope`); every other build keeps it all.
+ */
+export type ContentScope = "all" | "production";
+
+export function selectScope(env = process.env): ContentScope {
+  return env.DEPLOY_TARGET === "pages" ? "production" : "all";
+}
+
+/** Only a full release is projected, so a sample tree is always recorded as `all`. */
+export function preparedScope(
+  profile: "full" | "sample",
+  scope: ContentScope = "all"
+): ContentScope {
+  return profile === "full" ? scope : "all";
 }
 
 async function assertSafeCachePath(
@@ -213,6 +233,8 @@ export interface PrepareOptions {
   profile: "full" | "sample";
   report?: (metrics: PreparationMetrics) => void;
   sampleStore?: ReadObjectStore;
+  /** Defaults to `all`; `production` applies only to the full profile. */
+  scope?: ContentScope;
   store?: ObjectStore;
 }
 
@@ -234,6 +256,7 @@ export async function prepareContent<T = void>(
     retries: 0,
   };
   const blogRoot = resolve(options.blogRoot ?? BLOG_ROOT);
+  const scope = preparedScope(options.profile, options.scope);
   const active = contentPaths(resolve(blogRoot, "src"));
   const cache = resolve(blogRoot, ".next/cache/howardism-content");
   const sampleCache = resolve(blogRoot, ".next/cache/howardism-fixtures");
@@ -274,6 +297,7 @@ export async function prepareContent<T = void>(
       let releaseSha256: string | undefined;
       let materializedHashes = new Map<string, string>();
       let reported = false;
+      let retired: RetiredArticle[] = [];
       try {
         await ensureDirectory(candidate.articles);
         await ensureDirectory(candidate.translated);
@@ -297,7 +321,12 @@ export async function prepareContent<T = void>(
           hashes: materializedHashes,
         } = materialized);
         await fillMissingOptionalManifests(temp, materializedHashes);
+        // Validate the source before discarding any MDX or rewriting its manifest.
         await validateSnapshot(temp, options.profile);
+        if (scope === "production") {
+          retired = await projectCandidate(temp, materializedHashes);
+          await validateSnapshot(temp, options.profile, true);
+        }
         const treePaths = [
           ...(await inventory(temp)),
           ...(options.profile === "sample" ? ["coverage.json"] : []),
@@ -335,9 +364,15 @@ export async function prepareContent<T = void>(
             budget
           );
         }
+        const retiredSha256 = await writeRetiredList(
+          blogRoot,
+          temp,
+          scope,
+          retired
+        );
         await Bun.write(
           resolve(blogRoot, ".content-state.json"),
-          `${JSON.stringify({ schemaVersion: 1, profile: options.profile, ...(releaseSha256 ? { releaseSha256 } : {}), materializedTreeSha256: sha256(JSON.stringify(tree)), materializedFiles: await fileSizes(active.root, options.profile) })}\n`
+          `${JSON.stringify({ schemaVersion: 1, profile: options.profile, scope, ...(releaseSha256 ? { releaseSha256 } : {}), retiredSha256, materializedTreeSha256: sha256(JSON.stringify(tree)), materializedFiles: await fileSizes(active.root, options.profile) })}\n`
         );
         metrics.elapsedMs = Math.round(performance.now() - started);
         reportPreparation(options, metrics, releaseSha256);
@@ -454,6 +489,7 @@ async function reuseMaterializedState<T>(
         blogRoot,
         activeRoot,
         options.profile,
+        preparedScope(options.profile, options.scope),
         lock.releaseSha256
       ))
     )
@@ -536,6 +572,7 @@ async function isMaterializedStateIntact(
   blogRoot: string,
   activeRoot: string,
   profile: "full" | "sample",
+  scope: ContentScope,
   releaseSha256?: string
 ): Promise<boolean> {
   try {
@@ -545,8 +582,18 @@ async function isMaterializedStateIntact(
     if (
       state.schemaVersion !== 1 ||
       state.profile !== profile ||
+      // A state written before scope existed was never projected.
+      (state.scope ?? "all") !== scope ||
       state.releaseSha256 !== releaseSha256 ||
       !Array.isArray(state.materializedFiles)
+    ) {
+      return false;
+    }
+    const retiredPath = resolve(blogRoot, RETIRED_ARTICLES_FILE);
+    if (
+      scope === "production"
+        ? state.retiredSha256 !== sha256(await Bun.file(retiredPath).text())
+        : await Bun.file(retiredPath).exists()
     ) {
       return false;
     }
@@ -715,6 +762,43 @@ async function copyFixtures(
   return hashes;
 }
 
+/** Write the redirect input before recording a reusable prepared state. */
+async function writeRetiredList(
+  blogRoot: string,
+  candidateRoot: string,
+  scope: ContentScope,
+  retired: readonly RetiredArticle[]
+): Promise<string | undefined> {
+  const path = resolve(blogRoot, RETIRED_ARTICLES_FILE);
+  if (scope === "production") {
+    const text = `${JSON.stringify({ schemaVersion: 1, articles: retired }, null, 2)}\n`;
+    const candidate = resolve(candidateRoot, RETIRED_ARTICLES_FILE);
+    await Bun.write(candidate, text);
+    await rename(candidate, path);
+    return sha256(text);
+  }
+  await rm(path, { force: true });
+}
+
+/** Keep the recorded digests exact after rewriting or removing files. */
+async function projectCandidate(
+  temp: string,
+  hashes: Map<string, string>
+): Promise<RetiredArticle[]> {
+  const { counts, digests, removed, retired } =
+    await projectProductionScope(temp);
+  for (const path of removed) {
+    hashes.delete(path);
+  }
+  for (const [path, digest] of digests) {
+    hashes.set(path, digest);
+  }
+  process.stderr.write(
+    `Production content scope: ${counts.public} public, ${counts.unlisted} unlisted (built, not searchable), ${counts.local} local removed (${removed.length} files)\n`
+  );
+  return retired;
+}
+
 function reportPreparation(
   options: PrepareOptions,
   metrics: PreparationMetrics,
@@ -739,8 +823,7 @@ async function checkDestination(
 ): Promise<void> {
   try {
     const info = await lstat(path);
-    const valid = kind === "file" ? info.isFile() : info.isDirectory();
-    if (!valid || info.isSymbolicLink()) {
+    if (kind === "file" ? !info.isFile() : !info.isDirectory()) {
       throw new Error(`Unsafe active destination: ${path}`);
     }
   } catch (error) {

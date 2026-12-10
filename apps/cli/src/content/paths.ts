@@ -6,6 +6,9 @@ export const REPO_ROOT = resolve(
 );
 export const BLOG_ROOT = resolve(REPO_ROOT, "apps/blog");
 
+/** Beside `.content-state.json`: the former locale URLs to redirect. */
+export const RETIRED_ARTICLES_FILE = ".content-retired.json";
+
 /** A content root owns both content/ and data/; never mix roots. */
 export function contentPaths(
   root = process.env.CONTENT_ROOT ?? resolve(BLOG_ROOT, "src")
