@@ -1,25 +1,26 @@
 "use client";
 
 import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@howardism/ui/components/sheet";
+  Drawer,
+  DrawerBackdrop,
+  DrawerClose,
+  DrawerContent,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@howardism/ui/components/drawer";
 import { cn } from "@howardism/ui/lib/utils";
 import { Menu01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { Button } from "@ui-sdk/react/button";
 import { usePathname } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 
 import type { ArticleHeading } from "@/app/(blog)/articles/service";
 import { useArticleNav } from "@/components/article-nav-context";
 import { ReadingProgress } from "@/components/howardism/reading-progress";
 import { InternalLink } from "@/components/internal-link";
 import { SearchTrigger } from "@/components/search/search-trigger";
-import { TocSheet } from "@/components/toc-sheet";
+import { TocDrawer } from "@/components/toc-drawer";
 import { ReaderSettings } from "@/components/tweaks/reader-settings";
 import { useTweaks } from "@/components/tweaks/tweaks-provider";
 import {
@@ -92,55 +93,68 @@ function MobileNav() {
 
   return (
     <div className="md:hidden">
-      <Sheet>
-        <SheetTrigger
+      <Drawer side="top">
+        <DrawerTrigger
           aria-label="Menu"
           className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 items-center justify-center rounded-full transition-colors"
+          data-appearance="editorial"
         >
           <HugeiconsIcon className="size-[18px]" icon={Menu01Icon} />
-        </SheetTrigger>
-        <SheetContent
-          className="mx-4 mt-4 rounded-3xl p-8"
-          showCloseButton={false}
-          side="top"
-        >
-          <SheetHeader className="flex-row items-center justify-between gap-3 p-0">
+        </DrawerTrigger>
+        <DrawerBackdrop />
+        <DrawerContent className="mx-auto mt-4 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] rounded-3xl border-b p-8">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <Avatar label="Home" size={36} />
+              <DrawerClose
+                data-appearance="editorial"
+                render={<Avatar label="Home" size={36} />}
+              />
               <div className="flex flex-col gap-px">
-                <SheetTitle className="font-display text-foreground text-[15px] leading-none font-medium tracking-[-0.015em]">
+                <DrawerTitle
+                  className="font-display text-foreground text-[15px] leading-none font-medium tracking-[-0.015em]"
+                  data-appearance="editorial"
+                >
                   Howardism
-                </SheetTitle>
+                </DrawerTitle>
               </div>
             </div>
-            <SheetClose className="border-border font-body rounded-full border px-3 py-1.5 text-sm">
+            <DrawerClose
+              className="border-border font-body rounded-full border px-3 py-1.5 text-sm"
+              data-appearance="editorial"
+            >
               Close
-            </SheetClose>
-          </SheetHeader>
-          <nav aria-label="Mobile primary" className="mt-6">
+            </DrawerClose>
+          </div>
+          <nav
+            aria-label="Mobile primary"
+            className="mt-6 min-h-0 overflow-y-auto"
+          >
             <ul className="border-border m-0 flex list-none flex-col gap-0 border-t p-0">
               {NAV_SECTION_KEYS.map((label) => {
                 const href = NavSection[label];
                 return (
                   <li className="border-border border-b" key={label}>
-                    <SheetClose asChild>
-                      <InternalLink
-                        aria-current={
-                          isRouteActive(pathname, href) ? "page" : undefined
-                        }
-                        className="font-body text-foreground aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand flex min-h-12 items-center justify-between rounded-lg px-2 text-[15px] transition-colors"
-                        href={href}
-                      >
-                        <span>{label}</span>
-                      </InternalLink>
-                    </SheetClose>
+                    <DrawerClose
+                      data-appearance="editorial"
+                      render={
+                        <InternalLink
+                          aria-current={
+                            isRouteActive(pathname, href) ? "page" : undefined
+                          }
+                          className="font-body text-foreground aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand flex min-h-12 items-center justify-between rounded-lg px-2 text-[15px] transition-colors"
+                          href={href}
+                        />
+                      }
+                    >
+                      <span>{label}</span>
+                    </DrawerClose>
                   </li>
                 );
               })}
             </ul>
           </nav>
-        </SheetContent>
-      </Sheet>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }
@@ -177,15 +191,16 @@ function FocusPlate({
           <span aria-hidden="true">·</span>
           <span className="tabular-nums">{progressPercent}%</span>
         </div>
-        <button
+        <Button
           aria-label="Exit focus mode"
           className="text-foreground-subtle hover:bg-accent hover:text-foreground flex items-center justify-center rounded-full px-2.5 py-1 font-mono text-[10px] font-medium transition-colors duration-[120ms] motion-reduce:transition-none"
+          data-appearance="editorial"
           onClick={onExit}
           title="Exit focus mode"
           type="button"
         >
           EXIT
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -194,11 +209,9 @@ function FocusPlate({
 function RunningHead({
   headings,
   readingTime,
-  onOpenContents,
 }: {
   headings: ArticleHeading[];
   readingTime?: number;
-  onOpenContents: () => void;
 }) {
   const { activeSection, progress } = useArticleReadingState(headings);
   const timeLeft = formatMinutesLeft(readingTime, progress / 100);
@@ -213,11 +226,10 @@ function RunningHead({
     );
   }
   return (
-    <button
+    <DrawerTrigger
       aria-label={activeSection ? `Contents: ${activeSection}` : "Contents"}
       className="rail:hidden border-border text-foreground-subtle flex h-7 w-full items-center justify-center gap-2 border-t px-4 font-mono text-[11px]"
-      onClick={onOpenContents}
-      type="button"
+      data-appearance="editorial"
     >
       {activeSection ? null : <span>Contents</span>}
       {activeSection ? (
@@ -231,7 +243,7 @@ function RunningHead({
           <span className="shrink-0 tabular-nums">{timeLeft}</span>
         </>
       ) : null}
-    </button>
+    </DrawerTrigger>
   );
 }
 
@@ -247,7 +259,6 @@ export function SiteBar() {
   const isScrolled = useHasScrolled({ offsetPx: 80 });
   const articleNav = useArticleNav();
   const isArticle = articleNav !== null;
-  const [contentsOpen, setContentsOpen] = useState(false);
   const { state, setFocusMode } = useTweaks();
   // focusMode is persisted, so scope it to article pages: elsewhere there is no
   // running head to carry EXIT, and collapsed chrome would be a dead end.
@@ -256,7 +267,6 @@ export function SiteBar() {
   const isHiddenOnScroll =
     isArticle && !isFocusMode && scrollDirection === "down";
   const exitFocusMode = useCallback(() => setFocusMode(false), [setFocusMode]);
-  const openContents = useCallback(() => setContentsOpen(true), []);
 
   let chromeClass = "py-4 opacity-100 duration-200";
   if (isFocusMode) {
@@ -318,15 +328,12 @@ export function SiteBar() {
       </div>
 
       {isArticle && !isFocusMode && (
-        <RunningHead
-          headings={articleNav.headings}
-          onOpenContents={openContents}
-          readingTime={articleNav.readingTime}
-        />
-      )}
-
-      {isArticle && (
-        <TocSheet onOpenChange={setContentsOpen} open={contentsOpen} />
+        <TocDrawer>
+          <RunningHead
+            headings={articleNav.headings}
+            readingTime={articleNav.readingTime}
+          />
+        </TocDrawer>
       )}
 
       {isArticle && <ReadingProgress headings={articleNav.headings} />}

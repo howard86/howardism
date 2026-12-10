@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, mock } from "bun:test";
 import {
   act,
   cleanup,
@@ -48,7 +48,46 @@ describe("ResumeReading offer chip", () => {
 
     render(<ResumeReading headings={headings} slug="my-slug" />);
 
-    expect(screen.getByText(RESUME_WITH_PCT)).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: RESUME_WITH_PCT })
+    ).not.toBeNull();
+  });
+
+  it("scrolls to the saved heading and closes the offer", () => {
+    const anchor = document.createElement("h2");
+    anchor.id = "middle";
+    anchor.scrollIntoView = mock();
+    document.body.appendChild(anchor);
+    localStorage.setItem(
+      "howardism:reading:my-slug",
+      JSON.stringify({ headingId: "middle", pct: 0.58 })
+    );
+
+    render(<ResumeReading headings={headings} slug="my-slug" />);
+    fireEvent.click(screen.getByRole("button", { name: RESUME_WITH_PCT }));
+
+    expect(anchor.scrollIntoView).toHaveBeenCalledWith({
+      behavior: "smooth",
+      block: "start",
+    });
+    expect(screen.queryByRole("button", { name: RESUME_WITH_PCT })).toBeNull();
+  });
+
+  it("dismisses the offer without scrolling", () => {
+    const anchor = document.createElement("h2");
+    anchor.id = "middle";
+    anchor.scrollIntoView = mock();
+    document.body.appendChild(anchor);
+    localStorage.setItem(
+      "howardism:reading:my-slug",
+      JSON.stringify({ headingId: "middle", pct: 0.58 })
+    );
+
+    render(<ResumeReading headings={headings} slug="my-slug" />);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss resume" }));
+
+    expect(anchor.scrollIntoView).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: RESUME_WITH_PCT })).toBeNull();
   });
 
   it("stays quiet when there is no saved progress", () => {

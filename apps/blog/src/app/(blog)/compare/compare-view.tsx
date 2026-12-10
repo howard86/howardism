@@ -1,8 +1,12 @@
 "use client";
 
 import { cn } from "@howardism/ui/lib/utils";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control";
 import type { ReactNode } from "react";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { InternalLink } from "@/components/internal-link";
 
@@ -26,39 +30,14 @@ const PANEL_CLASS =
 /**
  * Side-by-side reader for up to three article bodies. On wide screens the
  * panels sit in parallel, each scrolling on its own. Below `lg` they collapse
- * to a tab bar that flips one panel into view at a time; all panels stay
- * mounted, so each keeps its scroll position across tab switches.
+ * to a selector that shows one panel at a time. Keeping the panels mounted
+ * preserves each scroll position when the selection changes.
  */
-/**
- * One tab in the narrow-viewport panel switcher. A component rather than an
- * inline `() => setActive(index)` so the click handler is stable per tab.
- */
-function PanelTab({
-  index,
-  onSelect,
-  selected,
-  title,
-}: {
-  index: number;
-  onSelect: (index: number) => void;
-  selected: boolean;
-  title: string;
-}) {
-  const handleClick = useCallback(() => onSelect(index), [index, onSelect]);
-  return (
-    <button
-      aria-pressed={selected}
-      className="border-border font-body text-foreground-subtle aria-pressed:border-brand/40 aria-pressed:bg-brand/10 aria-pressed:text-brand rounded-full border px-3 py-1.5 text-[13px] transition-colors"
-      onClick={handleClick}
-      type="button"
-    >
-      {title}
-    </button>
-  );
-}
-
 export function CompareView({ panels }: { panels: ComparePanel[] }) {
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState<string | null>(null);
+  const activeSlug = panels.some((panel) => panel.slug === active)
+    ? active
+    : (panels[0]?.slug ?? null);
 
   return (
     <div className="max-w-wide px-gutter mx-auto py-6">
@@ -75,21 +54,24 @@ export function CompareView({ panels }: { panels: ComparePanel[] }) {
         </InternalLink>
       </div>
 
-      {/* Mobile/tablet tab bar */}
-      <fieldset
+      <SegmentedControl
         aria-label="Choose an article to read"
         className="m-0 flex flex-wrap gap-1.5 border-0 p-0 lg:hidden"
+        data-appearance="editorial"
+        onValueChange={setActive}
+        value={activeSlug}
       >
-        {panels.map((panel, index) => (
-          <PanelTab
-            index={index}
+        {panels.map((panel) => (
+          <SegmentedControlItem
+            className="border-border font-body text-foreground-subtle data-checked:border-brand/40 data-checked:bg-brand/10 data-checked:text-brand rounded-full border px-3 py-1.5 text-[13px] transition-colors"
+            data-appearance="editorial"
             key={panel.slug}
-            onSelect={setActive}
-            selected={index === active}
-            title={panel.title}
-          />
+            value={panel.slug}
+          >
+            {panel.title}
+          </SegmentedControlItem>
         ))}
-      </fieldset>
+      </SegmentedControl>
 
       <div
         className={cn(
@@ -97,12 +79,12 @@ export function CompareView({ panels }: { panels: ComparePanel[] }) {
           COLUMN_CLASS[panels.length] ?? COLUMN_CLASS[3]
         )}
       >
-        {panels.map((panel, index) => (
+        {panels.map((panel) => (
           <section
             aria-label={panel.title}
             className={cn(
               PANEL_CLASS,
-              index === active ? "block" : "hidden",
+              panel.slug === activeSlug ? "block" : "hidden",
               "lg:block"
             )}
             key={panel.slug}

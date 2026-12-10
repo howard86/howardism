@@ -1,4 +1,6 @@
 import { cn } from "@howardism/ui/lib/utils";
+import type { CheckedState } from "@ui-sdk/react/checkbox";
+import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import type { CSSProperties, ReactNode } from "react";
 
 import { InternalLink } from "@/components/internal-link";
@@ -19,7 +21,7 @@ export interface RowSelection {
   disabled: boolean;
   /** Accessible label for the checkbox. */
   label: string;
-  onToggle: () => void;
+  onCheckedChange: (checked: CheckedState) => void;
   selected: boolean;
 }
 
@@ -27,7 +29,7 @@ export interface RowSelection {
 export interface ListSelection {
   /** True once the selection cap (3) is reached. */
   atLimit: boolean;
-  onToggleSelect: (slug: string) => void;
+  onSelect: (slug: string, checked: boolean) => void;
   selectedSlugs: ReadonlySet<string>;
 }
 
@@ -44,7 +46,7 @@ export function toRowSelection(
   return {
     selected,
     disabled: selection.atLimit && !selected,
-    onToggle: () => selection.onToggleSelect(slug),
+    onCheckedChange: (checked) => selection.onSelect(slug, checked === true),
     label: `Select ${title} to compare`,
   };
 }
@@ -151,14 +153,15 @@ export function ShelfArticleRow({
       style={{ "--dc": accent } as CSSProperties}
     >
       {selection ? (
-        <input
+        <Checkbox
           aria-label={selection.label}
           checked={selection.selected}
-          className="accent-brand mt-2 size-[18px] shrink-0 disabled:opacity-40 md:mt-0"
+          className="data-checked:border-brand data-checked:bg-brand mt-2 size-[18px] shrink-0 disabled:opacity-40 md:mt-0"
           disabled={selection.disabled}
-          onChange={selection.onToggle}
-          type="checkbox"
-        />
+          onCheckedChange={selection.onCheckedChange}
+        >
+          <CheckboxIndicator />
+        </Checkbox>
       ) : null}
       <span className="font-display text-foreground-subtle text-[22px] leading-[0.9] font-light tracking-[-0.03em] whitespace-nowrap md:text-[28px]">
         {marker}

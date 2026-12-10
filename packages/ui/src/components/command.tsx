@@ -2,15 +2,18 @@
 
 import { Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Command as CommandPrimitive } from "cmdk";
+import {
+  CommandEmpty as CommandEmptyPrimitive,
+  CommandGroupLabel as CommandGroupLabelPrimitive,
+  CommandGroup as CommandGroupPrimitive,
+  CommandInput as CommandInputPrimitive,
+  CommandItem as CommandItemPrimitive,
+  CommandList as CommandListPrimitive,
+  Command as CommandPrimitive,
+  CommandSeparator as CommandSeparatorPrimitive,
+} from "@ui-sdk/react/command";
 import type * as React from "react";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/dialog";
 import { cn } from "@/lib/utils";
 
 function Command({
@@ -24,57 +27,27 @@ function Command({
         className
       )}
       data-slot="command"
+      loop={false}
       {...props}
     />
-  );
-}
-
-function CommandDialog({
-  title = "Search",
-  description = "Search the site",
-  open,
-  onOpenChange,
-  className,
-  children,
-  ...commandProps
-}: React.ComponentProps<typeof Command> & {
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  title?: string;
-  description?: string;
-}) {
-  return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent
-        // Sit the palette high on the viewport rather than vertically centered.
-        className={cn(
-          "top-[12vh] translate-y-0 overflow-hidden p-0",
-          className
-        )}
-        showCloseButton={false}
-      >
-        <DialogTitle className="sr-only">{title}</DialogTitle>
-        <DialogDescription className="sr-only">{description}</DialogDescription>
-        <Command {...commandProps}>{children}</Command>
-      </DialogContent>
-    </Dialog>
   );
 }
 
 function CommandInput({
   className,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+}: React.ComponentProps<typeof CommandInputPrimitive>) {
   return (
     <div
       className="border-border flex items-center gap-2.5 border-b px-4"
       data-slot="command-input-wrapper"
     >
       <HugeiconsIcon
+        aria-hidden="true"
         className="text-muted-foreground size-4 shrink-0"
         icon={Search01Icon}
       />
-      <CommandPrimitive.Input
+      <CommandInputPrimitive
         className={cn(
           "placeholder:text-muted-foreground flex h-12 w-full bg-transparent py-3 text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
           className
@@ -89,9 +62,9 @@ function CommandInput({
 function CommandList({
   className,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.List>) {
+}: React.ComponentProps<typeof CommandListPrimitive>) {
   return (
-    <CommandPrimitive.List
+    <CommandListPrimitive
       className={cn(
         "max-h-[min(24rem,60vh)] scroll-py-1 overflow-x-hidden overflow-y-auto",
         className
@@ -104,9 +77,9 @@ function CommandList({
 
 function CommandEmpty({
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Empty>) {
+}: React.ComponentProps<typeof CommandEmptyPrimitive>) {
   return (
-    <CommandPrimitive.Empty
+    <CommandEmptyPrimitive
       className="text-muted-foreground py-10 text-center text-sm"
       data-slot="command-empty"
       {...props}
@@ -117,14 +90,30 @@ function CommandEmpty({
 function CommandGroup({
   className,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Group>) {
+}: React.ComponentProps<typeof CommandGroupPrimitive> & {
+  className?: string;
+}) {
   return (
-    <CommandPrimitive.Group
+    <CommandGroupPrimitive
+      className={cn("text-foreground overflow-hidden p-1.5", className)}
+      data-slot="command-group"
+      {...props}
+    />
+  );
+}
+
+function CommandGroupLabel({
+  className,
+  ...props
+}: React.ComponentProps<typeof CommandGroupLabelPrimitive> & {
+  className?: string;
+}) {
+  return (
+    <CommandGroupLabelPrimitive
       className={cn(
-        "text-foreground [&_[cmdk-group-heading]]:text-foreground-subtle overflow-hidden p-1.5 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-[0.6875rem] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:tracking-[0.12em] [&_[cmdk-group-heading]]:uppercase",
+        "text-foreground-subtle px-2 py-1.5 font-mono text-[0.6875rem] font-medium tracking-[0.12em] uppercase",
         className
       )}
-      data-slot="command-group"
       {...props}
     />
   );
@@ -133,9 +122,9 @@ function CommandGroup({
 function CommandSeparator({
   className,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Separator>) {
+}: React.ComponentProps<typeof CommandSeparatorPrimitive>) {
   return (
-    <CommandPrimitive.Separator
+    <CommandSeparatorPrimitive
       className={cn("bg-border h-px", className)}
       data-slot="command-separator"
       {...props}
@@ -146,11 +135,11 @@ function CommandSeparator({
 function CommandItem({
   className,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Item>) {
+}: React.ComponentProps<typeof CommandItemPrimitive>) {
   return (
-    <CommandPrimitive.Item
+    <CommandItemPrimitive
       className={cn(
-        "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground relative flex cursor-default items-start gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50",
+        "data-highlighted:bg-accent data-highlighted:text-accent-foreground relative flex cursor-default items-start gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50",
         className
       )}
       data-slot="command-item"
@@ -161,9 +150,9 @@ function CommandItem({
 
 export {
   Command,
-  CommandDialog,
   CommandEmpty,
   CommandGroup,
+  CommandGroupLabel,
   CommandInput,
   CommandItem,
   CommandList,

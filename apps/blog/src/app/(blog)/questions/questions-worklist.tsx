@@ -2,6 +2,13 @@
 
 import type { WikiDomain } from "@howardism/article-contract";
 import { cn } from "@howardism/ui/lib/utils";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control";
+import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle";
 import type { CSSProperties } from "react";
 import {
   useCallback,
@@ -25,8 +32,6 @@ type Sort = "concept" | "weight";
 
 const CHIP_CLASS =
   "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] transition-colors";
-const SEG_BUTTON_CLASS =
-  "border-border border-r px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] transition-colors last:border-r-0";
 const META_CLASS =
   "font-mono text-[10.5px] text-foreground-subtle uppercase tabular-nums tracking-[0.16em]";
 
@@ -45,79 +50,29 @@ const tokenize = (query: string): string[] =>
 const escapeToken = (token: string): string =>
   token.replace(REGEX_SPECIALS, "\\$&");
 
-/**
- * One segmented sort button. These three and the chip/tally rows below are
- * components rather than inline `() => setX(key)` props so each control keeps a
- * stable handler as the list re-renders on every keystroke.
- */
-function SortButton({
-  label,
-  onSelect,
-  selected,
-  value,
-}: {
-  label: string;
-  onSelect: (value: Sort) => void;
-  selected: boolean;
-  value: Sort;
-}) {
-  const handleClick = useCallback(() => onSelect(value), [onSelect, value]);
-  return (
-    <button
-      aria-pressed={selected}
-      className={cn(
-        SEG_BUTTON_CLASS,
-        selected
-          ? "bg-accent text-foreground"
-          : "text-foreground-subtle hover:bg-secondary hover:text-foreground"
-      )}
-      onClick={handleClick}
-      type="button"
-    >
-      {label}
-    </button>
-  );
-}
-
 /** One triage bucket in the tally band, with its share-of-peak bar. */
 function TriageTallyButton({
   bucketKey,
   count,
   dimmed,
-  onSelect,
   peak,
-  selected,
 }: {
   bucketKey: TriageBucket;
   count: number;
   dimmed: boolean;
-  onSelect: (next: TriageBucket | null) => void;
   peak: number;
-  selected: boolean;
 }) {
   const meta = TRIAGE_META[bucketKey];
-  const handleClick = useCallback(
-    () => onSelect(selected ? null : bucketKey),
-    [bucketKey, onSelect, selected]
-  );
   return (
-    <button
-      aria-pressed={selected}
+    <Toggle
       className={cn(
         "group min-w-[112px] flex-1 shrink-0 text-left transition-opacity",
         dimmed && "opacity-45"
       )}
-      onClick={handleClick}
-      type="button"
+      data-appearance="editorial"
+      value={bucketKey}
     >
-      <span
-        className={cn(
-          "flex items-baseline justify-between gap-2 font-mono text-[10.5px] tracking-[0.14em] uppercase tabular-nums transition-colors",
-          selected
-            ? "text-foreground"
-            : "text-foreground-subtle group-hover:text-foreground"
-        )}
-      >
+      <span className="text-foreground-subtle group-hover:text-foreground group-data-pressed:text-foreground flex items-baseline justify-between gap-2 font-mono text-[10.5px] tracking-[0.14em] uppercase tabular-nums transition-colors">
         <span>{meta.label}</span>
         <span>{count}</span>
       </span>
@@ -135,43 +90,31 @@ function TriageTallyButton({
           }
         />
       </span>
-    </button>
+    </Toggle>
   );
 }
 
-/** One domain filter chip. Clicking the active chip clears the filter. */
 function DomainChip({
   count,
   domainKey,
-  onSelect,
-  selected,
 }: {
   count: number | undefined;
   domainKey: WikiDomain;
-  onSelect: (next: WikiDomain | null) => void;
-  selected: boolean;
 }) {
-  const handleClick = useCallback(
-    () => onSelect(selected ? null : domainKey),
-    [domainKey, onSelect, selected]
-  );
   return (
-    <button
-      aria-pressed={selected}
+    <Toggle
       className={cn(
         CHIP_CLASS,
-        selected
-          ? "bg-card text-foreground border-[var(--dc)]"
-          : "border-border text-muted-foreground hover:text-foreground"
+        "border-border text-muted-foreground hover:text-foreground data-pressed:bg-card data-pressed:text-foreground data-pressed:border-[var(--dc)]"
       )}
-      onClick={handleClick}
+      data-appearance="editorial"
       style={{ "--dc": DOMAIN_META[domainKey].color } as CSSProperties}
-      type="button"
+      value={domainKey}
     >
       <span aria-hidden="true" className="size-2 rounded-full bg-[var(--dc)]" />
       {DOMAIN_META[domainKey].label}
       <span className="text-foreground-subtle">{count}</span>
-    </button>
+    </Toggle>
   );
 }
 
@@ -324,13 +267,19 @@ export function QuestionsWorklist({
     setDomain(null);
   }, []);
 
-  const clearDomain = useCallback(() => setDomain(null), []);
+  const handleBucketChange = useCallback(([next]: TriageBucket[]) => {
+    setBucket(next ?? null);
+  }, []);
 
-  const handleQueryChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) =>
-      setQuery(event.target.value),
-    []
-  );
+  const handleDomainChange = useCallback(([next]: (WikiDomain | "all")[]) => {
+    setDomain(next === "all" ? null : (next ?? null));
+  }, []);
+
+  const handleSortChange = useCallback((value: Sort | null) => {
+    if (value !== null) {
+      setSort(value);
+    }
+  }, []);
 
   const handleQueryKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -349,11 +298,12 @@ export function QuestionsWorklist({
             <span aria-hidden="true" className={META_CLASS}>
               Find
             </span>
-            <input
+            <Input
               aria-label="Search open questions"
               className="font-body text-foreground placeholder:text-foreground-subtle min-w-0 flex-1 bg-transparent text-[15px] outline-none"
-              onChange={handleQueryChange}
+              data-appearance="editorial"
               onKeyDown={handleQueryKeyDown}
+              onValueChange={setQuery}
               placeholder="a word in the question, or a concept…"
               ref={inputRef}
               type="search"
@@ -375,73 +325,73 @@ export function QuestionsWorklist({
             <span className="mx-1.5 opacity-50">·</span>
             {results.length} concepts
           </span>
-          <fieldset
+          <SegmentedControl
             aria-label="Sort concepts"
             className="border-border bg-card flex overflow-hidden rounded-lg border"
+            data-appearance="editorial"
+            onValueChange={handleSortChange}
+            value={sort}
           >
             {SORTS.map(([key, label]) => (
-              <SortButton
+              <SegmentedControlItem
+                className="border-border text-foreground-subtle hover:bg-secondary hover:text-foreground data-checked:bg-accent data-checked:text-foreground border-r px-3 py-1.5 font-mono text-[10.5px] tracking-[0.1em] uppercase transition-colors last-of-type:border-r-0"
+                data-appearance="editorial"
                 key={key}
-                label={label}
-                onSelect={setSort}
-                selected={sort === key}
                 value={key}
-              />
+              >
+                {label}
+              </SegmentedControlItem>
             ))}
-          </fieldset>
+          </SegmentedControl>
         </div>
 
         {showTally && (
-          <fieldset aria-label="Filter by triage" className="min-w-0">
-            <div className="flex min-w-0 gap-x-6 gap-y-3 overflow-x-auto pb-3">
-              {activeBuckets.map((key) => (
-                <TriageTallyButton
-                  bucketKey={key}
-                  count={counts.get(key) ?? 0}
-                  dimmed={bucket !== null && bucket !== key}
-                  key={key}
-                  onSelect={setBucket}
-                  peak={peak}
-                  selected={bucket === key}
-                />
-              ))}
-            </div>
-          </fieldset>
+          <ToggleGroup<TriageBucket>
+            aria-label="Filter by triage"
+            className="flex min-w-0 gap-x-6 gap-y-3 overflow-x-auto pb-3"
+            data-appearance="editorial"
+            onValueChange={handleBucketChange}
+            value={bucket ? [bucket] : []}
+          >
+            {activeBuckets.map((key) => (
+              <TriageTallyButton
+                bucketKey={key}
+                count={counts.get(key) ?? 0}
+                dimmed={bucket !== null && bucket !== key}
+                key={key}
+                peak={peak}
+              />
+            ))}
+          </ToggleGroup>
         )}
 
-        {/* Chrome propagates a fieldset's content min-size to its ancestors even
-            when the fieldset is a `min-width: 0` scroll container, so fourteen
-            chips would push the whole page frame wider than the viewport. The
-            scroll container has to be an ordinary element inside it. Above `sm`
-            they wrap instead: a domain you cannot see is a filter you never use. */}
-        <fieldset aria-label="Filter by domain" className="min-w-0">
-          <div className="flex min-w-0 gap-2 overflow-x-auto pb-3 sm:flex-wrap sm:overflow-visible">
-            <button
-              aria-pressed={domain === null}
-              className={cn(
-                CHIP_CLASS,
-                domain === null
-                  ? "border-foreground-subtle text-foreground"
-                  : "border-border text-muted-foreground hover:text-foreground"
-              )}
-              onClick={clearDomain}
-              type="button"
-            >
-              All domains
-            </button>
-            {DOMAIN_ORDER.filter((key) => (domainCounts.get(key) ?? 0) > 0).map(
-              (key) => (
-                <DomainChip
-                  count={domainCounts.get(key)}
-                  domainKey={key}
-                  key={key}
-                  onSelect={setDomain}
-                  selected={domain === key}
-                />
-              )
+        <ToggleGroup<WikiDomain | "all">
+          aria-label="Filter by domain"
+          className="flex min-w-0 gap-2 overflow-x-auto pb-3 sm:flex-wrap sm:overflow-visible"
+          data-appearance="editorial"
+          onValueChange={handleDomainChange}
+          value={[domain ?? "all"]}
+        >
+          <Toggle
+            className={cn(
+              CHIP_CLASS,
+              "border-border text-muted-foreground hover:text-foreground data-pressed:border-foreground-subtle data-pressed:text-foreground"
             )}
-          </div>
-        </fieldset>
+            data-appearance="editorial"
+            value="all"
+          >
+            All domains
+          </Toggle>
+          {DOMAIN_ORDER.filter((key) => (domainCounts.get(key) ?? 0) > 0).map(
+            (key) => (
+              <DomainChip
+                count={domainCounts.get(key)}
+                domainKey={key}
+                key={key}
+              />
+            )
+          )}
+        </ToggleGroup>
       </div>
 
       {results.length > 0 ? (
@@ -478,13 +428,13 @@ export function QuestionsWorklist({
             ) : null}
             . Widen it, or clear the filters and read the whole worklist.
           </p>
-          <button
+          <Button
             className="text-brand hover:text-foreground mt-5 inline-block font-mono text-[11px] tracking-[0.16em] uppercase transition-colors"
+            data-appearance="editorial"
             onClick={clearAll}
-            type="button"
           >
             Clear filters →
-          </button>
+          </Button>
         </div>
       )}
     </>

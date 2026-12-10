@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
 } from "@testing-library/react";
+import { createAgent } from "@ui-sdk/react/agent";
 import { ClearReadingData } from "@/app/(blog)/shelf/clear-reading-data";
 import { ShelfStats } from "@/app/(blog)/shelf/shelf-stats";
 import { ShelfTabs } from "@/app/(blog)/shelf/shelf-tabs";
@@ -91,6 +93,9 @@ const AGENT_SYSTEMS_CHIP = /agent systems/iu;
 const ALL_CHIP = /^all/iu;
 const CLEAR_DATA = /clear reading data/iu;
 const CONFIRM_CLEAR = /confirm clear/iu;
+const HISTORY_TAB = /^history/iu;
+const SAVED_TAB = /^saved/iu;
+const agent = createAgent();
 
 function seedHistory(
   entries: { slug: string; pct: number; ageMs?: number; firstAgeMs?: number }[]
@@ -147,23 +152,65 @@ describe("ShelfTabs history tab", () => {
     expect(localStorage.getItem(HISTORY_KEY)).toBeNull();
   });
 
+  it("requires human approval when an SDK agent confirms clearing data", async () => {
+    seedHistory([{ slug: "alpha", pct: 0.6 }]);
+    render(<ClearReadingData />);
+
+    await act(async () => {
+      const result = await agent.act({
+        steps: [{ ref: "Clear reading data", action: "press" }],
+      });
+      expect(result.ok, result.error?.message).toBe(true);
+    });
+    expect(screen.getByRole("button", { name: CONFIRM_CLEAR })).not.toBeNull();
+
+    const result = await agent.act({
+      steps: [{ ref: "Confirm clear", action: "press" }],
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error?.message).toContain("Needs a person");
+    expect(localStorage.getItem(HISTORY_KEY)).not.toBeNull();
+  });
+
   it("stacks the controls above the list rather than beside it", async () => {
-    // The Tabs root is `flex` and only becomes a column via `data-horizontal:`,
-    // which is an attribute-presence selector — `data-orientation` alone left
-    // the controls and the list side by side, collapsing the title column.
     seedHistory([{ slug: "alpha", pct: 0.6 }]);
     const { container } = render(<ShelfTabs />);
 
     await waitFor(() => screen.getByRole("link", { name: ROW_TITLE }));
     const root = container.querySelector('[data-slot="tabs"]');
-    expect(root?.hasAttribute("data-horizontal")).toBe(true);
+    expect(root?.getAttribute("data-orientation")).toBe("horizontal");
+    expect(
+      root?.classList.contains("data-[orientation=horizontal]:flex-col")
+    ).toBe(true);
+  });
+
+  it("switches tabs and their panels with the arrow keys", async () => {
+    seedHistory([{ slug: "alpha", pct: 0.6 }]);
+    seedSaved(["beta"]);
+    render(<ShelfTabs />);
+
+    const history = await screen.findByRole("tab", { name: HISTORY_TAB });
+    const saved = screen.getByRole("tab", { name: SAVED_TAB });
+    const historyPanel = screen.getByRole("tabpanel", { name: HISTORY_TAB });
+    expect(history.getAttribute("aria-controls")).toBe(historyPanel.id);
+    expect(history.getAttribute("aria-selected")).toBe("true");
+
+    history.focus();
+    fireEvent.keyDown(history, { key: "ArrowRight" });
+
+    expect(document.activeElement).toBe(saved);
+    expect(saved.getAttribute("aria-selected")).toBe("true");
+    expect(saved.getAttribute("aria-controls")).toBe(
+      screen.getByRole("tabpanel", { name: SAVED_TAB }).id
+    );
+    expect(screen.queryByRole("tabpanel", { name: HISTORY_TAB })).toBeNull();
   });
 
   it("offers only an invitation when nothing is read or saved", async () => {
     render(<ShelfTabs />);
 
     await waitFor(() => expect(screen.getByText(EMPTY_STATE)).not.toBeNull());
-    expect(screen.queryByRole("button", { name: PROGRESS_SORT })).toBeNull();
+    expect(screen.queryByRole("radio", { name: PROGRESS_SORT })).toBeNull();
     expect(screen.queryByRole("button", { name: ALL_CHIP })).toBeNull();
     expect(
       screen.getByRole("link", { name: BROWSE_LINK }).getAttribute("href")
@@ -233,7 +280,7 @@ describe("ShelfTabs history tab", () => {
     render(<ShelfTabs />);
     await screen.findByRole("link", { name: ROW_TITLE });
 
-    fireEvent.click(screen.getByRole("button", { name: PROGRESS_SORT }));
+    fireEvent.click(screen.getByRole("radio", { name: PROGRESS_SORT }));
 
     expect(screen.queryByText("Today")).toBeNull();
     const links = screen.getAllByRole("link");
@@ -253,7 +300,7 @@ describe("ShelfTabs history tab", () => {
     expect(screen.getByText("C01")).not.toBeNull();
     expect(screen.getByText("S02")).not.toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: PROGRESS_SORT }));
+    fireEvent.click(screen.getByRole("radio", { name: PROGRESS_SORT }));
 
     expect(screen.getAllByRole("link")[0]?.textContent).toContain(
       "Alpha Article"

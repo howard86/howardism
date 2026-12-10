@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@ui-sdk/react/button";
 import { useCallback, useState } from "react";
 
 import { clearReadingData } from "@/lib/reading-store";
@@ -25,13 +26,18 @@ export function ClearReadingData() {
 
   return (
     <div className="mt-5">
-      <button
+      <Button
         className="border-border bg-background-2 font-body text-foreground-subtle hover:bg-accent hover:text-foreground rounded-full border px-3 py-1.5 text-[13px] transition-colors"
+        data-agent-confirm={
+          confirming
+            ? "Erases your reading history, saved list, and resume positions from this browser"
+            : undefined
+        }
+        data-appearance="editorial"
         onClick={handleClick}
-        type="button"
       >
         {confirming ? "Confirm clear" : "Clear reading data"}
-      </button>
+      </Button>
       <p className="font-body text-foreground-subtle mt-2 text-[12px] leading-snug">
         Erases your reading history, saved list, and in-article resume positions
         from this browser.

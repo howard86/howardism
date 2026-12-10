@@ -1,21 +1,15 @@
 "use client";
 
-import { HoverCard as HoverCardPrimitive } from "radix-ui";
+import * as HoverCardPrimitive from "@ui-sdk/react/hover-card";
 import type * as React from "react";
 
+import { usePopupContainer } from "@/lib/use-popup-container";
 import { cn } from "@/lib/utils";
 
-function HoverCard({
-  ...props
-}: React.ComponentProps<typeof HoverCardPrimitive.Root>) {
-  return <HoverCardPrimitive.Root data-slot="hover-card" {...props} />;
-}
-
-function HoverCardTrigger({
-  ...props
-}: React.ComponentProps<typeof HoverCardPrimitive.Trigger>) {
+function HoverCard({ container, ...props }: HoverCardPrimitive.HoverCardProps) {
+  const portalContainer = usePopupContainer(container);
   return (
-    <HoverCardPrimitive.Trigger data-slot="hover-card-trigger" {...props} />
+    <HoverCardPrimitive.HoverCard container={portalContainer} {...props} />
   );
 }
 
@@ -24,21 +18,24 @@ function HoverCardContent({
   align = "center",
   sideOffset = 4,
   ...props
-}: React.ComponentProps<typeof HoverCardPrimitive.Content>) {
+}: Omit<
+  React.ComponentProps<typeof HoverCardPrimitive.HoverCardContent>,
+  "className"
+> & {
+  className?: string;
+}) {
   return (
-    <HoverCardPrimitive.Portal>
-      <HoverCardPrimitive.Content
-        align={align}
-        className={cn(
-          "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 bg-popover text-popover-foreground ring-foreground/10 data-closed:animate-out data-open:animate-in z-50 origin-(--radix-hover-card-content-transform-origin) rounded-lg p-3 text-sm shadow-md ring-1 outline-hidden duration-100",
-          className
-        )}
-        data-slot="hover-card-content"
-        sideOffset={sideOffset}
-        {...props}
-      />
-    </HoverCardPrimitive.Portal>
+    <HoverCardPrimitive.HoverCardContent
+      align={align}
+      className={cn(
+        "bg-popover text-popover-foreground ring-foreground/10 z-50 origin-(--transform-origin) rounded-lg p-3 text-sm shadow-md ring-1 outline-hidden transition-[opacity,scale,translate] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 data-[side=bottom]:data-starting-style:-translate-y-2 data-[side=left]:data-starting-style:translate-x-2 data-[side=right]:data-starting-style:-translate-x-2 data-[side=top]:data-starting-style:translate-y-2 motion-reduce:transition-none",
+        className
+      )}
+      sideOffset={sideOffset}
+      {...props}
+    />
   );
 }
 
-export { HoverCard, HoverCardContent, HoverCardTrigger };
+export { HoverCardTrigger } from "@ui-sdk/react/hover-card";
+export { HoverCard, HoverCardContent };

@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   within,
 } from "@testing-library/react";
+import { settle } from "@ui-sdk/core/testing";
 
 import { IndexRow } from "@/app/(blog)/articles/index-row";
 import type { ArticleEntity, ArticleMeta } from "@/app/(blog)/articles/service";
@@ -121,10 +123,14 @@ describe("IndexRow", () => {
       article: { ...ARTICLE, meta: { ...META, description: longDescription } },
     });
 
-    fireEvent.focus(screen.getByRole("link", { name: TITLE }));
-    const dialog = await screen.findByRole("dialog");
+    await act(settle);
+    fireEvent.pointerEnter(screen.getByRole("link", { name: TITLE }), {
+      pointerType: "mouse",
+    });
+    const read = await screen.findByText("Read →");
+    const preview = read.closest('[data-slot="hover-card-content"]');
 
-    const paragraph = dialog.querySelector("p");
+    const paragraph = preview?.querySelector("p");
     expect(paragraph?.textContent?.endsWith("…")).toBe(true);
     expect(paragraph?.textContent?.length).toBeLessThan(longDescription.length);
   });

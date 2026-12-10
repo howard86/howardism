@@ -4,7 +4,9 @@ An editorial, paper-and-ink look for a public AI-research wiki: warm paper backg
 
 ## Setup
 
-No provider or wrapper. `styles.css` carries the tokens, fonts (Google Fonts, loaded at runtime) and base `body` styles (paper background, Newsreader, ink colour). Components come from `window.Howardism`; `useForm` (react-hook-form) and the `DOMAIN_META` / `DOMAIN_ORDER` data come from the same place.
+`styles.css` carries the tokens, fonts (Google Fonts, loaded at runtime) and base `body` styles (paper background, Newsreader, ink colour). Components and `DOMAIN_META` / `DOMAIN_ORDER` come from `window.Howardism` and work without a provider.
+
+Pass `render={<Button variant="outline" />}` to style a trigger with `Button`. Render each dialog or drawer backdrop beside its content. Put `FieldLabel`, `Input`, `FieldDescription`, and `FieldError` inside `Field` to associate the label and messages with the input.
 
 ## Styling: Tailwind utilities over CSS-variable tokens
 
@@ -28,7 +30,7 @@ Use the real domain labels (`DOMAIN_META[slug].label`, `.color`) rather than inv
 
 - `styles.css` → `_ds_bundle.css`: every token and compiled class. Grep it before relying on a class.
 - `components/general/<Name>/<Name>.prompt.md` and `<Name>.d.ts`: per-component usage and props.
-- Editorial pieces: `DiscPageHeader` (page masthead), `DataGrid` (label/value rows), `IndexRow` (the article list row), `DomainLabel`/`DomainDot`, `SubjectChip(List)`, `SaveButton`, `HalfDisc`, `Ph` (image placeholder). Generic controls: `Button`, `Badge`, `Card`, `Input`, `Select`, `Tabs`, `Dialog`, `Sheet`, `Popover`, `HoverCard`, `Command`, `NavigationMenu`, `Form`.
+- Editorial pieces: `DiscPageHeader` (page masthead), `DataGrid` (label/value rows), `IndexRow` (the article list row), `DomainLabel`/`DomainDot`, `SubjectChip(List)`, `SaveButton`, `HalfDisc`, `Ph` (image placeholder). Generic controls: `Button`, `Badge`, `Card`, `Input`, `Select`, `Tabs`, `Dialog`, `Drawer`, `Popover`, `HoverCard`, `Command`, `NavigationMenu`, `Field`.
 
 ## Example
 

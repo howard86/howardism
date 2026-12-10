@@ -44,7 +44,7 @@ const INITIAL_STATE: ScrollDirectionState = {
 function hasOpenBarOverlay(): boolean {
   return Boolean(
     document.querySelector(
-      '[role="dialog"][data-state="open"], [data-radix-popper-content-wrapper], search[aria-label="Find in article"]'
+      '[data-slot="dialog-content"][data-open], [data-slot="drawer-content"][data-open], [data-slot="popover-content"][data-open], [data-slot="hover-card-content"][data-open], search[aria-label="Find in article"]'
     )
   );
 }

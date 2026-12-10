@@ -7,7 +7,7 @@
 - `@/` resolves to `packages/ui/src` first, then `apps/blog/src` — the build plugin and the tsconfig `paths` both encode that order. The only path present in both trees is `styles/globals.css`, which no TS file imports.
 - `entry.ts` re-exports ui families through relative paths, not `@howardism/ui/...`: the converter's ts-morph pass can't follow the alias and found only 10 of 91 components until this changed.
 - `next/link` and `next/navigation` resolve to `shims/` (plain `<a>`, static pathname `/`). Only `SubjectChip`/`SubjectChipList`/`IndexRow` reach them.
-- React, `@types/react`, `react-hook-form`, `postcss` and `@tailwindcss/postcss` are this package's own dependencies, so `bun install` links them into `node_modules` here; that is where the converter's `@types/react` walk finds them. Pass `--node-modules node_modules`.
+- React, `@types/react`, `postcss` and `@tailwindcss/postcss` are this package's own dependencies, so `bun install` links them into `node_modules` here; that is where the converter's `@types/react` walk finds them. Pass `--node-modules node_modules`.
 - CSS is the blog's `globals.css` compiled with `@tailwindcss/postcss`, scanning ui + blog sources, plus a `@source inline(...)` safelist in `styles.src.css` so layout/token utilities the design agent writes exist even when no source file uses them. Fonts are a Google Fonts `@import` prepended to `dist/styles.css` (user's choice; `runtimeFontPrefixes` covers them).
 - Render check uses the installed Google Chrome: `DS_CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`, with `playwright` installed in `.ds-sync/` under `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`.
 
@@ -17,11 +17,11 @@
 - Only classes that exist in `ds-bundle/_ds_bundle.css` style anything. Check a class there before using it in preview glue.
 - Realistic content is this blog's: article titles about AI agents/evals, real domain labels from `DOMAIN_META` (Agent Systems, Evals & Benchmarks, Alignment & Safety…, never invented ones), "revised 23 Nov 2026", reading times like `25′`.
 - Arbitrary values (`w-[420px]`) and anything outside the safelist aren't compiled; use inline `style` for one-off sizes.
-- Overlays (`cfg.overrides`: Dialog, Sheet, Popover, HoverCard, Select, NavigationMenu) are single 760x560 cards rendered open: `defaultOpen` (HoverCard takes `open`), Select with `position="popper"` inside a tall wrapper (item-aligned covers the trigger), Popover/HoverCard/NavigationMenu in a `flex h-full justify-center pt-*` wrapper.
+- Dialog, Drawer, Popover, HoverCard, Select and NavigationMenu previews use a single 760×560 card. Open the popup with its SDK state prop. Place Select in a tall wrapper with `alignItemWithTrigger={false}` so the list opens below the trigger.
 - `NavigationMenuLink` is a flex row: wrap multi-line content in one `div.flex.flex-col`.
 - `DomainLabel` returns a fragment (dot + text); wrap it in an element inside flex-col parents.
 - `SaveButton` takes `initialSaved`, so both states render statically. `DataGrid`'s `stack` only applies below 480px, so its narrow cell looks like the default.
-- `Form`/`FormField` need react-hook-form's context: `useForm` is re-exported from the bundle (entry.ts), and `react-hook-form` is a dependency of this package. Import it from `@howardism/design-system`, never from `react-hook-form`.
+- Place `FieldLabel`, the SDK input and any `FieldDescription` or `FieldError` inside `Field` so the SDK associates them.
 - ScrollArea scrollbars don't show in a static capture.
 
 ## Known render warns
@@ -30,9 +30,7 @@
 
 ## DS findings (not sync issues)
 
-- Fixed in this sync (packages/ui/src/styles/globals.css): the ui components style Base UI-style variants (`data-open:`, `data-closed:`, `data-active:`, `data-popup-open:`, `data-horizontal:`, `data-vertical:`) but Radix emits `data-state` / `data-orientation`, so the active tab, Separator sizing and overlay animations never applied — on the live site too (/shelf tabs). `@custom-variant` rules now map each onto both forms.
-
-- A bare `border*` class renders in the text colour: `CardFooter`, the Command and ScrollArea boxes and the Sheet edge show it. `CardFooter` uses `border-t` with no colour, and no stylesheet sets a base `border-color: var(--border)`, so its rule renders in the text colour (dark) on the live site too. The preview shows it faithfully.
+- A border utility without a color inherits the text color. `CardFooter` shows this with `border-t`.
 
 ## Re-sync risks
 

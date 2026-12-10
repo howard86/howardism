@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { ArticleLayout } from "@/app/(blog)/articles/[slug]/article-layout";
 import {
   BacklinksDisclosureView,
@@ -125,5 +126,26 @@ describe("ArticleLayout hero", () => {
     expect(img.getAttribute("srcset")).toBeNull();
     expect(img.getAttribute("sizes")).toBeNull();
     expect(img.getAttribute("src")).toBe("/media/a.webp");
+  });
+});
+
+describe("ArticleLayout metadata", () => {
+  it("opens the server-rendered metadata without hydration", () => {
+    const markup = document.createElement("div");
+    markup.innerHTML = renderToStaticMarkup(
+      <Providers>
+        <ArticleLayout meta={BASE_META} slug="test-article" />
+      </Providers>
+    );
+    const details = markup.querySelector("details");
+    const summary = details?.querySelector<HTMLElement>("summary:first-child");
+    expect(summary?.textContent).toBe("Article metadata");
+    expect(details?.open).toBe(false);
+    expect(details?.textContent).toContain("Publication details");
+    expect(details?.textContent).toContain("About this piece");
+
+    summary?.click();
+
+    expect(details?.open).toBe(true);
   });
 });

@@ -7,12 +7,12 @@ import {
 } from "@howardism/design-system";
 
 export const TopLevelLinks = () => (
-  <NavigationMenu>
+  <NavigationMenu aria-label="Site navigation">
     <NavigationMenuList>
       <NavigationMenuItem>
         <NavigationMenuLink
-          active
           className={navigationMenuTriggerStyle()}
+          current
           href="/"
         >
           Home

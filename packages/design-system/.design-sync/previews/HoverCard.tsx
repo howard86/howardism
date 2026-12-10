@@ -9,11 +9,9 @@ export const ArticlePreview = () => (
   <div className="flex h-full items-start justify-center pt-24">
     <p className="max-w-md text-sm">
       Contamination is the usual suspect when a score jumps; see{" "}
-      <HoverCard open>
-        <HoverCardTrigger asChild>
-          <a className="underline underline-offset-4" href="/">
-            Benchmark Contamination Checks
-          </a>
+      <HoverCard defaultOpen>
+        <HoverCardTrigger className="underline underline-offset-4" href="/">
+          Benchmark Contamination Checks
         </HoverCardTrigger>
         <HoverCardContent>
           <div className="flex flex-col gap-2">

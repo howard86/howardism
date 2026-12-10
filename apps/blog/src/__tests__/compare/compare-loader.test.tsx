@@ -109,7 +109,7 @@ describe("CompareLoader", () => {
     await waitFor(() => {
       expect(screen.getByText("alpha body")).not.toBeNull();
       expect(screen.getByText("beta body")).not.toBeNull();
-      expect(screen.getByRole("button", { name: "Title beta" })).not.toBeNull();
+      expect(screen.getByRole("radio", { name: "Title beta" })).not.toBeNull();
       // An unknown slug (404) is dropped, as the old server-side title map did.
       expect(screen.getByText("Comparing 2 articles")).not.toBeNull();
     });

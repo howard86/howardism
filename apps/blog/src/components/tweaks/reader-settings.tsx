@@ -5,7 +5,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@howardism/ui/components/popover";
-import { Toggle } from "@howardism/ui/components/toggle";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control";
+import { Switch } from "@ui-sdk/react/switch";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -14,7 +18,7 @@ import { InternalLink } from "@/components/internal-link";
 import { languageSwitch } from "@/utils/locale";
 
 import { useTweaks } from "./tweaks-provider";
-import type { TextSize } from "./types";
+import type { Mode, TextSize } from "./types";
 
 const TEXT_SIZES: { value: TextSize; label: string }[] = [
   { value: "s", label: "S" },
@@ -26,74 +30,14 @@ const MODES = [
   { value: "dark", label: "Dark" },
 ] as const;
 
-const PILL_TOGGLE =
-  "rounded-full data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-paper";
+const PILL_CONTROL =
+  "hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 data-checked:bg-card data-checked:text-foreground data-checked:shadow-paper inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2.5 text-[0.8rem] font-medium outline-none transition-colors focus-visible:ring-[3px]";
+const PILL_GROUP =
+  "bg-background-2 m-0 inline-flex gap-1.5 rounded-full border-0 p-1";
 const CURRENT_PILL =
   "bg-card text-foreground shadow-paper rounded-full px-3 py-1.5 text-sm";
 const LINK_PILL =
   "text-muted-foreground hover:text-foreground rounded-full px-3 py-1.5 text-sm transition-colors";
-
-/**
- * Site-wide display controls, with article-only reading controls when the
- * current route publishes article navigation. Opens via its trigger or `t`.
- */
-/**
- * One text-size pill. A component rather than an inline `onPressedChange` so
- * each pill keeps a stable handler across the group's re-renders.
- */
-function TextSizeToggle({
-  label,
-  onSelect,
-  pressed,
-  value,
-}: {
-  label: string;
-  onSelect: (value: TextSize) => void;
-  pressed: boolean;
-  value: TextSize;
-}) {
-  const handlePressedChange = useCallback(
-    () => onSelect(value),
-    [onSelect, value]
-  );
-  return (
-    <Toggle
-      className={PILL_TOGGLE}
-      onPressedChange={handlePressedChange}
-      pressed={pressed}
-      size="sm"
-    >
-      {label}
-    </Toggle>
-  );
-}
-
-function ModeToggle({
-  label,
-  mode,
-  onSelect,
-  pressed,
-}: {
-  label: string;
-  mode: "light" | "dark";
-  onSelect: (mode: "light" | "dark") => void;
-  pressed: boolean;
-}) {
-  const handlePressedChange = useCallback(
-    () => onSelect(mode),
-    [mode, onSelect]
-  );
-  return (
-    <Toggle
-      className={PILL_TOGGLE}
-      onPressedChange={handlePressedChange}
-      pressed={pressed}
-      size="sm"
-    >
-      {label}
-    </Toggle>
-  );
-}
 
 export function ReaderSettings() {
   const { state, setFocusMode, setMode, setTapToScroll, setTextSize } =
@@ -103,6 +47,22 @@ export function ReaderSettings() {
   const language = languageSwitch(pathname, articleNav?.translationHref);
   const [open, setOpen] = useState(false);
   const closeSettings = useCallback(() => setOpen(false), []);
+  const handleModeChange = useCallback(
+    (mode: Mode | null) => {
+      if (mode !== null) {
+        setMode(mode);
+      }
+    },
+    [setMode]
+  );
+  const handleTextSizeChange = useCallback(
+    (size: TextSize | null) => {
+      if (size !== null) {
+        setTextSize(size);
+      }
+    },
+    [setTextSize]
+  );
 
   // Focus mode collapses the bar this popover is anchored to, so close it too.
   const handleFocusMode = useCallback(
@@ -140,51 +100,61 @@ export function ReaderSettings() {
       <PopoverTrigger
         aria-label="Display and language"
         className="font-display text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 items-center justify-center rounded-full text-[15px] transition-colors"
+        data-appearance="editorial"
       >
         <span aria-hidden="true">Aa</span>
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="max-h-(--radix-popover-content-available-height) w-60 overflow-y-auto"
+        aria-label="Display and language"
+        className="max-h-(--available-height) w-60 overflow-y-auto"
       >
         <div className="flex flex-col gap-5">
           <section aria-label="Theme">
             <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
               Theme
             </div>
-            <fieldset
+            <SegmentedControl
               aria-label="Select theme"
-              className="bg-background-2 m-0 inline-flex gap-1.5 rounded-full border-0 p-1"
+              className={PILL_GROUP}
+              data-appearance="editorial"
+              onValueChange={handleModeChange}
+              value={state.mode}
             >
               {MODES.map(({ value, label }) => (
-                <ModeToggle
+                <SegmentedControlItem
+                  className={PILL_CONTROL}
+                  data-appearance="editorial"
                   key={value}
-                  label={label}
-                  mode={value}
-                  onSelect={setMode}
-                  pressed={state.mode === value}
-                />
+                  value={value}
+                >
+                  {label}
+                </SegmentedControlItem>
               ))}
-            </fieldset>
+            </SegmentedControl>
           </section>
           <section aria-label="Text size">
             <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
               Text size
             </div>
-            <fieldset
+            <SegmentedControl
               aria-label="Select text size"
-              className="bg-background-2 m-0 inline-flex gap-1.5 rounded-full border-0 p-1"
+              className={PILL_GROUP}
+              data-appearance="editorial"
+              onValueChange={handleTextSizeChange}
+              value={state.textSize}
             >
               {TEXT_SIZES.map(({ value, label }) => (
-                <TextSizeToggle
+                <SegmentedControlItem
+                  className={PILL_CONTROL}
+                  data-appearance="editorial"
                   key={value}
-                  label={label}
-                  onSelect={setTextSize}
-                  pressed={state.textSize === value}
                   value={value}
-                />
+                >
+                  {label}
+                </SegmentedControlItem>
               ))}
-            </fieldset>
+            </SegmentedControl>
           </section>
 
           {articleNav ? (
@@ -193,37 +163,43 @@ export function ReaderSettings() {
                 <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
                   Focus mode
                 </div>
-                <Toggle
-                  className={`${PILL_TOGGLE} w-full justify-between gap-2 px-3`}
-                  onPressedChange={handleFocusMode}
-                  pressed={state.focusMode}
-                  size="sm"
+                <Switch
+                  checked={state.focusMode}
+                  className={`${PILL_CONTROL} w-full justify-between gap-2 px-3`}
+                  data-appearance="editorial"
+                  onCheckedChange={handleFocusMode}
                 >
                   <span className="font-body text-[13px]">
                     Hide the site bar
                   </span>
-                  <span className="text-foreground-subtle font-mono text-[0.6875rem]">
+                  <span
+                    aria-hidden="true"
+                    className="text-foreground-subtle font-mono text-[0.6875rem]"
+                  >
                     {state.focusMode ? "ON" : "OFF"}
                   </span>
-                </Toggle>
+                </Switch>
               </section>
               <section aria-label="Tap to scroll">
                 <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
                   Tap to scroll
                 </div>
-                <Toggle
-                  className={`${PILL_TOGGLE} w-full justify-between gap-2 px-3`}
-                  onPressedChange={setTapToScroll}
-                  pressed={state.tapToScroll}
-                  size="sm"
+                <Switch
+                  checked={state.tapToScroll}
+                  className={`${PILL_CONTROL} w-full justify-between gap-2 px-3`}
+                  data-appearance="editorial"
+                  onCheckedChange={setTapToScroll}
                 >
                   <span className="font-body text-[13px]">
                     Tap screen edges
                   </span>
-                  <span className="text-foreground-subtle font-mono text-[0.6875rem]">
+                  <span
+                    aria-hidden="true"
+                    className="text-foreground-subtle font-mono text-[0.6875rem]"
+                  >
                     {state.tapToScroll ? "ON" : "OFF"}
                   </span>
-                </Toggle>
+                </Switch>
                 <p className="font-body text-foreground-subtle mt-2 text-[12px] leading-snug">
                   On touch devices, tap the top or bottom edge to scroll a
                   screen.

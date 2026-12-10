@@ -9,7 +9,7 @@ import { ArticleFindBar } from "@/components/find/article-find";
 
 // Real context rather than `mock.module`: a module mock is process-wide in
 // Bun, so stubbing `useArticleNav` here emptied the headings of every later
-// file's nav — toc-sheet.test.tsx then rendered no TOC trigger in CI.
+// file's nav — toc-drawer.test.tsx then rendered no TOC trigger in CI.
 const headings: never[] = [];
 
 function renderFind(onClose = () => undefined) {

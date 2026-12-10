@@ -42,7 +42,7 @@ const SearchContext = createContext<SearchContextValue | null>(null);
  *
  * Both children are mounted lazily on purpose. `next/dynamic` with
  * `ssr: false` defers *rendering*, not the fetch: rendering them
- * unconditionally pulled the palette (+ cmdk), the WebMCP tools and fuse.js
+ * unconditionally pulled the palette, the WebMCP tools and fuse.js
  * down on every page load right after hydration. The palette now mounts on
  * first open (warmed on trigger hover/focus and on the first Cmd/Ctrl
  * chord), and the WebMCP tools only where `document.modelContext` exists —

@@ -9,7 +9,7 @@ A Bun + Turborepo monorepo containing the blog app and its shared packages by Ho
 
 ## Packages
 
-- `@howardism/ui` — shadcn/ui components (Tailwind v4)
+- `@howardism/ui` — ui-sdk components styled with Tailwind v4
 - `@howardism/test-config` — shared Bun test preload (happy-dom, jest-dom, Next.js mocks)
 - `@howardism/tsconfig` — shared TypeScript configs
 

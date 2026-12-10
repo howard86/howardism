@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 
 import type { ArticleHeading } from "@/app/(blog)/articles/service";
 import { ReadingProgress } from "@/components/howardism/reading-progress";
@@ -43,11 +49,6 @@ function scrollTo(y: number): void {
   });
 }
 
-function barProgress(container: HTMLElement): string {
-  const bar = container.querySelector<HTMLElement>(".origin-left");
-  return bar?.style.transform ?? "";
-}
-
 describe("ReadingProgress", () => {
   it("tracks scroll when the article has no H2 headings", async () => {
     // Regression: an early return for the empty-headings case skipped listener
@@ -55,13 +56,16 @@ describe("ReadingProgress", () => {
     window.innerHeight = VIEWPORT_HEIGHT;
     articleInDom([]);
 
-    const { container } = render(<ReadingProgress headings={[]} />);
+    render(<ReadingProgress headings={[]} />);
     await settleMeasure();
-    expect(barProgress(container)).toBe("scaleX(0)");
+    const bar = screen.getByRole("progressbar", { name: "Reading progress" });
+    expect(bar.getAttribute("aria-valuenow")).toBe("0");
+    expect(bar.style.getPropertyValue("--progress-value")).toBe("0%");
 
     scrollTo(1000);
 
-    expect(barProgress(container)).toBe("scaleX(0.5)");
+    expect(bar.getAttribute("aria-valuenow")).toBe("50");
+    expect(bar.style.getPropertyValue("--progress-value")).toBe("50%");
   });
 
   it("renders a tick per H2 heading at its real offset", async () => {

@@ -117,16 +117,15 @@ describe("Shelf compare selection", () => {
     );
     expect(screen.getByText(ONE_SELECTED)).not.toBeNull();
 
-    // Radix tabs activate on focus, not click.
-    fireEvent.focusIn(screen.getByRole("tab", { name: SAVED_TAB }));
+    fireEvent.click(screen.getByRole("tab", { name: SAVED_TAB }));
     fireEvent.click(
       await screen.findByRole("checkbox", { name: "Select Echo to compare" })
     );
     expect(screen.getByText(TWO_SELECTED)).not.toBeNull();
 
-    fireEvent.focusIn(screen.getByRole("tab", { name: HISTORY_TAB }));
+    fireEvent.click(screen.getByRole("tab", { name: HISTORY_TAB }));
     await waitFor(() =>
-      expect((checkbox("Alpha") as HTMLInputElement).checked).toBe(true)
+      expect(checkbox("Alpha").getAttribute("aria-checked")).toBe("true")
     );
   });
 
@@ -142,8 +141,8 @@ describe("Shelf compare selection", () => {
     fireEvent.click(checkbox("Gamma"));
     expect(screen.getByText(THREE_SELECTED)).not.toBeNull();
 
-    const fourth = checkbox("Delta") as HTMLInputElement;
-    expect(fourth.disabled).toBe(true);
+    const fourth = checkbox("Delta");
+    expect(fourth.hasAttribute("disabled")).toBe(true);
     fireEvent.click(fourth);
     expect(screen.getByText(THREE_SELECTED)).not.toBeNull();
   });

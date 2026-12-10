@@ -11,8 +11,8 @@ import {
 export const ReadingOptions = () => (
   <div className="flex h-full items-start justify-center pt-24">
     <Popover defaultOpen>
-      <PopoverTrigger asChild>
-        <Button variant="outline">Reading options</Button>
+      <PopoverTrigger render={<Button variant="outline" />}>
+        Reading options
       </PopoverTrigger>
       <PopoverContent>
         <PopoverHeader>

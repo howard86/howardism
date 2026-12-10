@@ -48,12 +48,22 @@ describe("ThisIssue", () => {
     expect(html).not.toContain("<details");
   });
 
-  it("puts sources past the sixth behind a disclosure", () => {
-    const html = renderToStaticMarkup(
+  it("opens the remaining server-rendered sources without hydration", () => {
+    const markup = document.createElement("div");
+    markup.innerHTML = renderToStaticMarkup(
       <ThisIssue entities={entities} release={release(8)} sources={new Map()} />
     );
-    expect(html).toContain("All 8 sources this issue →");
-    expect(html.indexOf("<details")).toBeLessThan(html.indexOf("Source 7"));
-    expect(html.indexOf("<details")).toBeGreaterThan(html.indexOf("Source 5"));
+    const details = markup.querySelector("details");
+    const summary = details?.querySelector<HTMLElement>("summary:first-child");
+    expect(summary?.textContent).toBe("All 8 sources this issue →");
+    expect(details?.open).toBe(false);
+    expect(markup.querySelectorAll("article")).toHaveLength(8);
+    expect(details?.querySelectorAll("article")).toHaveLength(2);
+    expect(details?.textContent).toContain("Source 6");
+    expect(details?.textContent).toContain("Source 7");
+
+    summary?.click();
+
+    expect(details?.open).toBe(true);
   });
 });

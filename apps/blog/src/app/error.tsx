@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@ui-sdk/react/button";
+
 import { Container } from "@/app/(common)/container";
 import { InternalLink } from "@/components/internal-link";
 
@@ -19,13 +21,13 @@ export default function GlobalError({ error, reset }: ErrorProps) {
         {error.digest ? ` (id: ${error.digest})` : ""}
       </p>
       <div className="mt-8 flex gap-4">
-        <button
+        <Button
           className="text-primary text-sm font-medium underline-offset-4 hover:underline"
+          data-appearance="editorial"
           onClick={reset}
-          type="button"
         >
           Try again
-        </button>
+        </Button>
         <InternalLink
           className="text-muted-foreground text-sm font-medium underline-offset-4 hover:underline"
           href="/"

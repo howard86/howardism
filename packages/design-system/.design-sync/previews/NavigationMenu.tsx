@@ -5,6 +5,7 @@ import {
   NavigationMenuLink,
   NavigationMenuList,
   NavigationMenuTrigger,
+  NavigationMenuViewport,
 } from "@howardism/design-system";
 
 const domains = [
@@ -16,7 +17,7 @@ const domains = [
 
 export const Domains = () => (
   <div className="flex h-full justify-center pt-8">
-    <NavigationMenu defaultValue="domains">
+    <NavigationMenu aria-label="Site navigation" defaultValue="domains">
       <NavigationMenuList>
         <NavigationMenuItem>
           <NavigationMenuLink href="/">Home</NavigationMenuLink>
@@ -44,6 +45,7 @@ export const Domains = () => (
           <NavigationMenuLink href="/">Questions</NavigationMenuLink>
         </NavigationMenuItem>
       </NavigationMenuList>
+      <NavigationMenuViewport />
     </NavigationMenu>
   </div>
 );

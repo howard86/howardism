@@ -2,13 +2,22 @@
 
 import { createFuse, searchEntries } from "@howardism/article-contract/search";
 import {
-  CommandDialog,
-  CommandEmpty,
+  Command,
   CommandGroup,
+  CommandGroupLabel,
   CommandInput,
   CommandItem,
   CommandList,
 } from "@howardism/ui/components/command";
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@howardism/ui/components/dialog";
+import type { CommandOptions } from "@ui-sdk/react/command";
+import { CommandStatus, createCommandController } from "@ui-sdk/react/command";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -41,17 +50,17 @@ interface SearchPaletteProps {
  */
 const SHOWN_LIMIT = 12;
 const RANK_LIMIT = 50;
+const FIND_MATCH_VALUE = "go-to-first-match";
 
 function emptyLabel(
-  loaded: boolean,
+  status: "error" | "idle" | "loading",
   query: string,
-  failed: boolean,
   scoped: boolean
 ): string {
-  if (failed) {
+  if (status === "error") {
     return "Couldn't load search. Close and try again.";
   }
-  if (!loaded) {
+  if (status === "loading") {
     return "Loading articles…";
   }
   if (query.trim().length > 0) {
@@ -66,44 +75,16 @@ function domainLabel(entry: SearchEntry): string {
   return resolved ? DOMAIN_META[resolved].label : "Other";
 }
 
-/**
- * One result row. A component rather than an inline `() => onSelect(slug)` so
- * each row keeps a stable handler as the result list re-renders on every
- * keystroke.
- */
-function ResultItem({
-  entry,
-  lowerQuery,
-  onSelect,
-  showDomain,
-}: {
-  entry: SearchEntry;
-  lowerQuery: string;
-  onSelect: (slug: string) => void;
-  showDomain: boolean;
-}) {
-  const handleSelect = useCallback(
-    () => onSelect(entry.slug),
-    [entry.slug, onSelect]
-  );
-  return (
-    <CommandItem onSelect={handleSelect} value={entry.slug}>
-      <ResultRow
-        entry={entry}
-        lowerQuery={lowerQuery}
-        showDomain={showDomain}
-      />
-    </CommandItem>
-  );
-}
-
 export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
   const router = useRouter();
   const nav = useArticleNav();
+  const [command] = useState(createCommandController);
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope | null>(null);
   const [entries, setEntries] = useState<SearchEntry[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [indexStatus, setIndexStatus] = useState<"error" | "idle" | "loading">(
+    "loading"
+  );
   const [articleScope, setArticleScope] = useState(false);
   const [findBarOpen, setFindBarOpen] = useState(false);
   const find = useFindHighlights(
@@ -118,18 +99,19 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
       return;
     }
     let active = true;
-    setFailed(false);
+    setIndexStatus("loading");
     loadSearchIndex()
       .then((loaded) => {
         if (active) {
           setEntries(loaded);
+          setIndexStatus("idle");
         }
       })
       .catch(() => {
         // `entries` stays null so reopening retries (loadSearchIndex cleared
         // its cached rejection); surface a message instead of hanging.
         if (active) {
-          setFailed(true);
+          setIndexStatus("error");
         }
       });
     return () => {
@@ -185,9 +167,9 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
   }, [shown]);
 
   const handleOpenChange = useCallback(
-    (next: boolean, preserveFind = false) => {
+    (next: boolean) => {
       onOpenChange(next);
-      if (!(next || preserveFind)) {
+      if (!next) {
         setQuery("");
         setScope(null);
         setArticleScope(false);
@@ -195,121 +177,196 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
     },
     [onOpenChange]
   );
-
-  const handleSelect = useCallback(
-    (slug: string) => {
-      handleOpenChange(false);
-      router.push(`/articles/${slug}`);
+  const handleQueryChange = useCallback<
+    NonNullable<CommandOptions["onQueryChange"]>
+  >(
+    (next, details) => {
+      if (details.reason === "escape-key") {
+        handleOpenChange(false);
+      } else {
+        setQuery(next);
+      }
     },
-    [handleOpenChange, router]
+    [handleOpenChange]
   );
 
   // Both read the deferred query so the highlighted span and the "no articles"
   // copy always describe the result set actually on screen.
-  const emptyMessage = emptyLabel(
-    entries !== null,
-    deferredQuery,
-    failed,
-    scope !== null
-  );
+  const emptyMessage = emptyLabel(indexStatus, deferredQuery, scope !== null);
   const openFindBar = useCallback(() => {
     setFindBarOpen(true);
-    handleOpenChange(false, true);
-  }, [handleOpenChange]);
+    onOpenChange(false);
+  }, [onOpenChange]);
+  const handleAction = useCallback(
+    (slug: string) => {
+      if (articleScope) {
+        openFindBar();
+        return;
+      }
+      handleOpenChange(false);
+      router.push(`/articles/${slug}`);
+    },
+    [articleScope, handleOpenChange, openFindBar, router]
+  );
   const closeFindBar = useCallback(() => {
     setFindBarOpen(false);
     setQuery("");
     setArticleScope(false);
   }, []);
-  const selectArticleScope = useCallback(() => {
-    setArticleScope((active) => !active);
+  const selectArticleScope = useCallback((active: boolean) => {
+    setArticleScope(active);
     setScope(null);
   }, []);
+  const findCountLabel = `${find.count} ${find.count === 1 ? "match" : "matches"}`;
+  const showFindCount = articleScope && query.trim().length > 0;
+  const canGoToMatch = showFindCount && find.count > 0;
   const handlePaletteKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
+      const { nativeEvent } = event;
+      if (nativeEvent.isComposing || nativeEvent.keyCode === 229) {
+        return;
+      }
       if (articleScope && event.key === "Enter") {
         event.preventDefault();
         openFindBar();
+        return;
+      }
+      if (!event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+        return;
+      }
+
+      const values = articleScope
+        ? []
+        : groups.flatMap(([, articles]) => articles.map(({ slug }) => slug));
+      if (canGoToMatch) {
+        values.push(FIND_MATCH_VALUE);
+      }
+
+      let nextIndex: number;
+      switch (event.key.toLowerCase()) {
+        case "home":
+          nextIndex = 0;
+          break;
+        case "end":
+          nextIndex = -1;
+          break;
+        case "j":
+          nextIndex = values.indexOf(command.getValue() ?? "") + 1;
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+      const next = values.at(nextIndex);
+      if (next !== undefined) {
+        command.setValue(next, {
+          event: nativeEvent,
+          reason: "list-navigation",
+        });
       }
     },
-    [articleScope, openFindBar]
+    [articleScope, canGoToMatch, command, groups, openFindBar]
   );
-  const findCountLabel = `${find.count} ${find.count === 1 ? "match" : "matches"}`;
-  const showFindCount = articleScope && query.trim().length > 0;
 
   return (
     <>
       {findBarOpen && nav ? (
         <ArticleFindBar onClose={closeFindBar} query={query} />
       ) : null}
-      <CommandDialog
-        onOpenChange={handleOpenChange}
-        open={open}
-        shouldFilter={false}
-      >
-        <CommandInput
-          onKeyDown={handlePaletteKeyDown}
-          onValueChange={setQuery}
-          placeholder={
-            nav ? "Search, or find in this article" : "Search articles…"
-          }
-          value={query}
-        />
-        <ScopeBar
-          articleActive={articleScope}
-          articleCount={find.count}
-          facets={facets.length > 0 || !entries ? facets : fallbackFacets}
-          hasArticle={nav !== null}
-          onArticleSelect={selectArticleScope}
-          onSelect={setScope}
-          scope={scope}
-        />
-        <CommandList>
-          {articleScope ? null : <CommandEmpty>{emptyMessage}</CommandEmpty>}
-          {showFindCount ? (
-            <div aria-live="polite" className="px-3 py-2 font-mono text-xs">
-              {find.count > 0 ? findCountLabel : "No matches in this article"}
-            </div>
-          ) : null}
-          {showFindCount && find.count > 0 ? (
-            <CommandGroup>
-              <CommandItem onSelect={openFindBar} value="go-to-first-match">
-                Go to first match
-              </CommandItem>
-            </CommandGroup>
-          ) : null}
-          {articleScope
-            ? null
-            : groups.map(([label, groupEntries]) => (
-                // One group needs no heading — it would just restate the active chip,
-                // or label a list with nothing to be distinguished from. Whichever of
-                // the heading and the per-row domain is redundant is the one dropped,
-                // so the domain is stated exactly once per result either way.
-                <CommandGroup
-                  heading={groups.length > 1 ? label : undefined}
-                  key={label}
-                >
-                  {groupEntries.map((entry) => (
-                    <ResultItem
-                      entry={entry}
-                      key={entry.slug}
-                      lowerQuery={lowerQuery}
-                      onSelect={handleSelect}
-                      showDomain={
-                        groups.length === 1 && scope?.field !== "domain"
-                      }
-                    />
-                  ))}
+      <Dialog onOpenChange={handleOpenChange} open={open}>
+        <DialogBackdrop />
+        <DialogContent
+          className="top-[calc(var(--visual-viewport-top,0px)+var(--search-inset))] right-0 bottom-auto left-0 mx-auto my-0 h-auto max-h-[calc(var(--search-height)-var(--search-inset)-1rem)] translate-x-0 translate-y-0 gap-0 overflow-hidden p-0 [--search-height:var(--visual-viewport-height,100dvh)] [--search-inset:calc(var(--search-height)*0.12)]"
+          initialFocus='[data-slot="command-input"]'
+        >
+          <DialogTitle className="sr-only">Search</DialogTitle>
+          <DialogDescription className="sr-only">
+            Search the site
+          </DialogDescription>
+          <Command
+            className="h-auto min-h-0"
+            controller={command}
+            filter={false}
+            onAction={handleAction}
+            onQueryChange={handleQueryChange}
+            query={query}
+            status={indexStatus}
+          >
+            <CommandInput
+              aria-label={
+                nav ? "Search or find in this article" : "Search articles"
+              }
+              onKeyDown={handlePaletteKeyDown}
+              placeholder={
+                nav ? "Search, or find in this article" : "Search articles…"
+              }
+            />
+            <ScopeBar
+              articleActive={articleScope}
+              articleCount={find.count}
+              facets={facets.length > 0 || !entries ? facets : fallbackFacets}
+              hasArticle={nav !== null}
+              onArticleSelect={selectArticleScope}
+              onSelect={setScope}
+              scope={scope}
+            />
+            {!articleScope && shown.length === 0 ? (
+              <CommandStatus className="text-muted-foreground py-10 text-center text-sm">
+                {emptyMessage}
+              </CommandStatus>
+            ) : null}
+            {showFindCount ? (
+              <div aria-live="polite" className="px-3 py-2 font-mono text-xs">
+                {find.count > 0 ? findCountLabel : "No matches in this article"}
+              </div>
+            ) : null}
+            <CommandList className="min-h-0 overscroll-contain">
+              {canGoToMatch ? (
+                <CommandGroup>
+                  <CommandItem value={FIND_MATCH_VALUE}>
+                    Go to first match
+                  </CommandItem>
                 </CommandGroup>
-              ))}
-        </CommandList>
-        {!articleScope && matches.length > shown.length && (
-          <div className="border-border text-foreground-subtle border-t px-3 py-2 font-mono text-[10px] tracking-[0.12em] uppercase">
-            Showing {shown.length} of {matches.length}
-            {matches.length === RANK_LIMIT ? "+" : ""} — narrow with a filter
-          </div>
-        )}
-      </CommandDialog>
+              ) : null}
+              {articleScope
+                ? null
+                : groups.map(([label, groupEntries]) => (
+                    // One group needs no heading — it would just restate the active chip,
+                    // or label a list with nothing to be distinguished from. Whichever of
+                    // the heading and the per-row domain is redundant is the one dropped,
+                    // so the domain is stated exactly once per result either way.
+                    <CommandGroup key={label}>
+                      {groups.length > 1 ? (
+                        <CommandGroupLabel>{label}</CommandGroupLabel>
+                      ) : null}
+                      {groupEntries.map((entry) => (
+                        <CommandItem
+                          key={entry.slug}
+                          label={entry.title}
+                          value={entry.slug}
+                        >
+                          <ResultRow
+                            entry={entry}
+                            lowerQuery={lowerQuery}
+                            showDomain={
+                              groups.length === 1 && scope?.field !== "domain"
+                            }
+                          />
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  ))}
+            </CommandList>
+            {!articleScope && matches.length > shown.length && (
+              <div className="border-border text-foreground-subtle border-t px-3 py-2 font-mono text-[10px] tracking-[0.12em] uppercase">
+                Showing {shown.length} of {matches.length}
+                {matches.length === RANK_LIMIT ? "+" : ""} — narrow with a
+                filter
+              </div>
+            )}
+          </Command>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

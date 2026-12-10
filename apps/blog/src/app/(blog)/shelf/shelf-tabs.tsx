@@ -3,11 +3,17 @@
 import type { WikiDomain } from "@howardism/article-contract";
 import {
   Tabs,
-  TabsContent,
   TabsList,
-  TabsTrigger,
+  TabsPanel,
+  TabsTab,
 } from "@howardism/ui/components/tabs";
 import { cn } from "@howardism/ui/lib/utils";
+import { Button } from "@ui-sdk/react/button";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control";
+import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle";
 import { useRouter } from "next/navigation";
 import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -44,8 +50,6 @@ const MIN_COMPARE = 2;
 
 const META_CLASS =
   "font-mono text-[10.5px] text-foreground-subtle uppercase tracking-[0.16em]";
-const SEG_BUTTON_CLASS =
-  "border-border border-r px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] transition-colors last:border-r-0";
 const CHIP_CLASS =
   "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] transition-colors";
 const INVITE_LINK_CLASS =
@@ -192,14 +196,15 @@ function RemoveButton({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button
       aria-label={label}
       className="text-foreground-subtle hover:bg-accent hover:text-foreground flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
+      data-agent-confirm={label}
+      data-appearance="editorial"
       onClick={onClick}
-      type="button"
     >
       <span aria-hidden="true">×</span>
-    </button>
+    </Button>
   );
 }
 
@@ -281,21 +286,21 @@ function CompareBar({
           )}
         </span>
         <div className="flex items-center gap-2">
-          <button
+          <Button
             className="text-foreground-subtle hover:text-foreground rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase transition-colors"
+            data-appearance="editorial"
             onClick={onClear}
-            type="button"
           >
             Clear
-          </button>
-          <button
+          </Button>
+          <Button
             className="bg-brand rounded-full px-4 py-1.5 font-mono text-[11px] tracking-[0.16em] text-white uppercase transition-opacity hover:opacity-90 disabled:opacity-40"
+            data-appearance="editorial"
             disabled={count < MIN_COMPARE}
             onClick={onCompare}
-            type="button"
           >
             Compare ({count}) →
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -386,73 +391,27 @@ function buildHistoryItems({
   return items;
 }
 
-/**
- * One segmented sort button. These and the domain chips below are components
- * rather than inline `() => setX(key)` props so each control keeps a stable
- * handler as the shelf re-renders.
- */
-function SortButton({
-  label,
-  onSelect,
-  selected,
-  value,
-}: {
-  label: string;
-  onSelect: (value: ShelfSort) => void;
-  selected: boolean;
-  value: ShelfSort;
-}) {
-  const handleClick = useCallback(() => onSelect(value), [onSelect, value]);
-  return (
-    <button
-      aria-pressed={selected}
-      className={cn(
-        SEG_BUTTON_CLASS,
-        selected
-          ? "bg-accent text-foreground"
-          : "text-foreground-subtle hover:bg-secondary hover:text-foreground"
-      )}
-      onClick={handleClick}
-      type="button"
-    >
-      {label}
-    </button>
-  );
-}
-
-/** One domain filter chip. Clicking the active chip clears the filter. */
 function DomainChip({
   count,
   domainKey,
-  onSelect,
-  selected,
 }: {
   count: number | undefined;
   domainKey: WikiDomain;
-  onSelect: (next: WikiDomain | null) => void;
-  selected: boolean;
 }) {
-  const handleClick = useCallback(
-    () => onSelect(selected ? null : domainKey),
-    [domainKey, onSelect, selected]
-  );
   return (
-    <button
-      aria-pressed={selected}
+    <Toggle
       className={cn(
         CHIP_CLASS,
-        selected
-          ? "bg-card text-foreground border-[var(--dc)]"
-          : "border-border text-muted-foreground hover:text-foreground"
+        "border-border text-muted-foreground hover:text-foreground data-pressed:bg-card data-pressed:text-foreground data-pressed:border-[var(--dc)]"
       )}
-      onClick={handleClick}
+      data-appearance="editorial"
       style={{ "--dc": DOMAIN_META[domainKey].color } as CSSProperties}
-      type="button"
+      value={domainKey}
     >
       <span aria-hidden="true" className="size-2 rounded-full bg-[var(--dc)]" />
       {DOMAIN_META[domainKey].label}
       <span className="text-foreground-subtle">{count}</span>
-    </button>
+    </Toggle>
   );
 }
 
@@ -496,12 +455,12 @@ export function ShelfTabs() {
     () => ({
       selectedSlugs: new Set(selected),
       atLimit: selected.length >= MAX_COMPARE,
-      onToggleSelect: (slug: string) =>
+      onSelect: (slug, checked) =>
         setSelected((current) => {
-          if (current.includes(slug)) {
+          if (!checked) {
             return current.filter((entry) => entry !== slug);
           }
-          if (current.length >= MAX_COMPARE) {
+          if (current.includes(slug) || current.length >= MAX_COMPARE) {
             return current;
           }
           return [...current, slug];
@@ -584,17 +543,25 @@ export function ShelfTabs() {
     }
   }, [router, selected]);
 
-  const toggleCompare = useCallback(() => {
-    setCompareMode((current) => !current);
+  const handleCompareModeChange = useCallback((pressed: boolean) => {
+    setCompareMode(pressed);
     setSelected([]);
   }, []);
 
   const clearSelection = useCallback(() => setSelected([]), []);
-  const clearDomain = useCallback(() => setDomain(null), []);
-  const handleTabChange = useCallback(
-    (value: string) => setTab(value as ShelfTab),
-    []
-  );
+  const handleDomainChange = useCallback(([next]: (WikiDomain | "all")[]) => {
+    setDomain(next === "all" ? null : (next ?? null));
+  }, []);
+  const handleSortChange = useCallback((value: ShelfSort | null) => {
+    if (value !== null) {
+      setSort(value);
+    }
+  }, []);
+  const handleTabChange = useCallback((value: string | null) => {
+    if (value === "history" || value === "saved") {
+      setTab(value);
+    }
+  }, []);
 
   if (data === null) {
     return null;
@@ -641,70 +608,68 @@ export function ShelfTabs() {
       <Tabs onValueChange={handleTabChange} value={tab}>
         <div className="border-border bg-background/85 sticky top-12 z-30 -mx-3 mt-9 border-b px-3 backdrop-blur-md">
           <div className="flex flex-wrap items-center gap-3 pt-3 pb-2 md:gap-4">
-            <TabsList variant="line">
-              <TabsTrigger className={TAB_TRIGGER_CLASS} value="history">
+            <TabsList aria-label="Reading shelf" variant="line">
+              <TabsTab className={TAB_TRIGGER_CLASS} value="history">
                 History
                 <span className="text-foreground-subtle">
                   {data.history.length}
                 </span>
-              </TabsTrigger>
-              <TabsTrigger className={TAB_TRIGGER_CLASS} value="saved">
+              </TabsTab>
+              <TabsTab className={TAB_TRIGGER_CLASS} value="saved">
                 Saved
                 <span className="text-foreground-subtle">
                   {data.saved.length}
                 </span>
-              </TabsTrigger>
+              </TabsTab>
             </TabsList>
             <span className="flex-1" />
-            <button
-              className={cn(
-                "rounded-lg border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase transition-colors",
-                compareMode
-                  ? "border-brand bg-brand text-white"
-                  : "border-border text-muted-foreground hover:border-brand hover:text-brand"
-              )}
-              onClick={toggleCompare}
-              type="button"
+            <Toggle
+              className="border-border text-muted-foreground hover:border-brand hover:text-brand data-pressed:border-brand data-pressed:bg-brand rounded-lg border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase transition-colors data-pressed:text-white"
+              data-appearance="editorial"
+              onPressedChange={handleCompareModeChange}
+              pressed={compareMode}
             >
               {compareMode ? "Cancel" : "Select"}
-            </button>
-            <fieldset
+            </Toggle>
+            <SegmentedControl
               aria-label="Sort"
               className="border-border bg-card flex overflow-hidden rounded-lg border"
+              data-appearance="editorial"
+              onValueChange={handleSortChange}
+              value={sort}
             >
               {SORTS.map(([key, label]) => (
-                <SortButton
+                <SegmentedControlItem
+                  className="border-border text-foreground-subtle hover:bg-secondary hover:text-foreground data-checked:bg-accent data-checked:text-foreground border-r px-3 py-1.5 font-mono text-[10.5px] tracking-[0.1em] uppercase transition-colors last-of-type:border-r-0"
+                  data-appearance="editorial"
                   key={key}
-                  label={label}
-                  onSelect={setSort}
-                  selected={sort === key}
                   value={key}
-                />
+                >
+                  {label}
+                </SegmentedControlItem>
               ))}
-            </fieldset>
+            </SegmentedControl>
           </div>
-          {/* min-w-0 beats the UA `fieldset { min-inline-size: min-content }`,
-              without which the chips widen the box instead of scrolling in it. */}
-          <fieldset
+          <ToggleGroup<WikiDomain | "all">
             aria-label="Filter by domain"
             className="flex min-w-0 gap-2 overflow-x-auto pb-3"
+            data-appearance="editorial"
+            onValueChange={handleDomainChange}
+            value={[domain ?? "all"]}
           >
-            <button
-              aria-pressed={domain === null}
+            <Toggle
               className={cn(
                 CHIP_CLASS,
-                domain === null
-                  ? "border-foreground-subtle text-foreground"
-                  : "border-border text-muted-foreground hover:text-foreground"
+                "border-border text-muted-foreground hover:text-foreground data-pressed:border-foreground-subtle data-pressed:text-foreground"
               )}
-              onClick={clearDomain}
-              type="button"
+              data-appearance="editorial"
+              value="all"
             >
               All
               <span className="text-foreground-subtle">
                 {activeDomains.length}
               </span>
-            </button>
+            </Toggle>
             {(Object.keys(DOMAIN_META) as WikiDomain[])
               .filter((key) => (domainCounts.get(key) ?? 0) > 0)
               .map((key) => (
@@ -712,14 +677,12 @@ export function ShelfTabs() {
                   count={domainCounts.get(key)}
                   domainKey={key}
                   key={key}
-                  onSelect={setDomain}
-                  selected={domain === key}
                 />
               ))}
-          </fieldset>
+          </ToggleGroup>
         </div>
 
-        <TabsContent value="history">
+        <TabsPanel value="history">
           {historyItems.length > 0 ? (
             <ul className="mt-3 flex list-none flex-col p-0">{historyItems}</ul>
           ) : (
@@ -730,8 +693,8 @@ export function ShelfTabs() {
               </EmptyState>
             ))
           )}
-        </TabsContent>
-        <TabsContent value="saved">
+        </TabsPanel>
+        <TabsPanel value="saved">
           {savedRows.length > 0 ? (
             <ul className="mt-3 flex list-none flex-col p-0">
               {savedRows.map((row) => (
@@ -771,7 +734,7 @@ export function ShelfTabs() {
               </EmptyState>
             ))
           )}
-        </TabsContent>
+        </TabsPanel>
       </Tabs>
       {compareMode && selected.length > 0 && (
         <CompareBar
