@@ -6,6 +6,10 @@ This file guides coding agents working in this repository. It records only what 
 
 After creating a git worktree of this repo, run `bun install` inside it before running any workspace script — workspace module resolution is broken otherwise.
 
+## ui-sdk
+
+Before using ui-sdk, follow the `ui-sdk` skill if installed and read `node_modules/@ui-sdk/react/docs/llms.txt` from `apps/blog` or `packages/ui`. To build a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading and read `rendering.md` next to it.
+
 ## Articles and the wiki importer
 
 Each article carries a `tag` (article _kind_ — Concept/Entity/Essay/Index, drives `/articles/tag/[tag]`), a `domain` (curated knowledge domain, drives `/articles/domain/[domain]`), and optional free-form `tags` (subject labels, drive `/articles/tagged/[tag]`). `@howardism/article-contract` is the source of truth for these, shared by the CLI (write side) and the blog (read side).

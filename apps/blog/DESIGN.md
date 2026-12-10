@@ -227,9 +227,9 @@ Warm paper and ink in the low-chroma 45–85° hue band, cut by one saturated re
 - **Body** (400, 1.125rem, 1.6): Site-wide default set on `body`.
 - **Prose** (400, 1.1875rem, 1.75): Article bodies only, in a 720px column. Scales to 0.9× / 1.12× via the reader's text-size control.
 - **Label** (400, 10.5–11px, 0.12–0.22em, uppercase): Every eyebrow, data-grid key, row metadata — and the site's bespoke controls. Tracking widens with importance: 0.12em for row metadata, 0.16em for controls, 0.18em for data-grid keys, 0.22em for plate eyebrows. Chips are the one mono element outside this range: 12px at 0.08em, because a chip is a tappable object rather than marginalia, and tight tracking keeps a three-chip row from sprawling.
-- **Control** (500, 14px): the shadcn `Button` and `Input` — Newsreader at body weight+1, sentence case. This is the role for a _shadcn_ control; the site's own bespoke controls are set in **Label** instead (see below).
+- **Control** (500, 14px): the shared ui-sdk `Button` and `Input` use Newsreader at body weight+1, in sentence case.
 
-Controls therefore split by provenance, and both halves are intentional. A shadcn `Button`/`Input` takes **Control**. A hand-rolled control that lives among marginalia takes **Label** — mono, uppercase, tracked: the shelf's Clear / Compare / Select, the fixed resume-reading pill, the labeled `SaveButton`, and the filter bar. The test is where it sits, not what it does: a control surrounded by mono metadata is set in mono so it reads as part of that layer.
+Controls in the marginalia use **Label** to match the surrounding metadata. Use tracked uppercase mono for the shelf's Clear / Compare / Select, the fixed resume-reading pill, the labeled `SaveButton`, and the filter bar.
 
 ### Named Rules
 
@@ -261,7 +261,7 @@ Two routes do not, and are known exceptions rather than precedent: `/compare` is
 
 ## Elevation & Depth
 
-The system is flat and ruled. Depth comes from two places: hairline rules in `--border`, and a single tonal step between `--background` (the page) and `--card` (a sheet on it). Nothing in the content area lifts but a `Card`. Shadows are otherwise reserved for chrome that genuinely floats above the page and needs to be read as detached — the desktop nav pill, the fixed resume-reading pill, the sticky shelf control bar, and shadcn cards and popovers.
+The system is flat and ruled. Depth comes from two places: hairline rules in `--border`, and a single tonal step between `--background` (the page) and `--card` (a sheet on it). Nothing in the content area lifts but a `Card`. Shadows are otherwise reserved for chrome that genuinely floats above the page and needs to be read as detached — the desktop nav pill, the fixed resume-reading pill, the sticky shelf control bar, and popovers.
 
 Both shadow tokens lead with a 1px warm bottom edge rather than a blur, so the effect reads as one sheet resting on another rather than an object hovering in space.
 
