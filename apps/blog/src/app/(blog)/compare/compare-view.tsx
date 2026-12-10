@@ -33,7 +33,13 @@ const PANEL_CLASS =
  * to a selector that shows one panel at a time. Keeping the panels mounted
  * preserves each scroll position when the selection changes.
  */
-export function CompareView({ panels }: { panels: ComparePanel[] }) {
+export function CompareView({
+  articlesHref = "/articles",
+  panels,
+}: {
+  articlesHref?: string;
+  panels: ComparePanel[];
+}) {
   const [active, setActive] = useState<string | null>(null);
   const activeSlug = panels.some((panel) => panel.slug === active)
     ? active
@@ -48,7 +54,7 @@ export function CompareView({ panels }: { panels: ComparePanel[] }) {
         </h1>
         <InternalLink
           className="text-foreground-subtle hover:text-brand font-mono text-[11px] tracking-[0.16em] uppercase no-underline transition-colors"
-          href="/articles"
+          href={articlesHref}
         >
           All articles →
         </InternalLink>

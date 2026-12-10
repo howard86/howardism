@@ -1,11 +1,22 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
 
-let currentParams = new URLSearchParams();
+const BASE_PATH = /^\/base(?=\/)/u;
 
 mock.module("next/navigation", () =>
-  createNextNavigationMock({ useSearchParams: () => currentParams })
+  createNextNavigationMock({
+    usePathname: () => window.location.pathname.replace(BASE_PATH, ""),
+    useSearchParams: () => new URLSearchParams(window.location.search),
+  })
 );
 
 const {
@@ -35,12 +46,19 @@ function stubFetch(status = 200) {
   }) as unknown as typeof fetch;
 }
 
+function mockFetch(
+  implementation: (...args: Parameters<typeof realFetch>) => Promise<Response>
+) {
+  const fetch = mock(implementation);
+  globalThis.fetch = Object.assign(fetch, { preconnect: realFetch.preconnect });
+  return fetch;
+}
+
 afterEach(() => {
   cleanup();
   globalThis.fetch = realFetch;
   setURL(originalHref);
   requested.length = 0;
-  currentParams = new URLSearchParams();
 });
 
 describe("extractArticleBody", () => {
@@ -85,7 +103,7 @@ describe("articleUrlFrom", () => {
 describe("CompareLoader", () => {
   it("shows the empty state when ids are not slug-shaped", () => {
     stubFetch();
-    currentParams = new URLSearchParams("ids=bad%20slug,---");
+    setURL("http://localhost/compare/?ids=bad%20slug,---");
     render(<CompareLoader />);
 
     expect(screen.getByText("Nothing to compare.")).not.toBeNull();
@@ -93,9 +111,9 @@ describe("CompareLoader", () => {
   });
 
   it("resolves ids into panels and loads each body", async () => {
-    stubFetch();
-    setURL("http://localhost/base/compare/?ids=beta,ghost,alpha");
-    currentParams = new URLSearchParams("ids=beta,ghost,alpha,delta");
+    setURL(
+      "http://localhost/base/compare/?ids=beta,ghost&ids=beta,alpha,delta"
+    );
     globalThis.fetch = mock((input: RequestInfo | URL) => {
       const url = String(input);
       requested.push(url);
@@ -123,7 +141,7 @@ describe("CompareLoader", () => {
 
   it("shows the empty state when every id is unknown", async () => {
     stubFetch(404);
-    currentParams = new URLSearchParams("ids=ghost,phantom");
+    setURL("http://localhost/compare/?ids=ghost,phantom");
     render(<CompareLoader />);
 
     await waitFor(() => {
@@ -131,15 +149,91 @@ describe("CompareLoader", () => {
     });
   });
 
-  it("marks a panel whose page fails to load", async () => {
-    stubFetch(500);
-    currentParams = new URLSearchParams("ids=gamma");
+  it("retries only the failed panel while preserving partial success", async () => {
+    setURL("http://localhost/compare/?ids=alpha,beta,gamma");
+    const gamma = Promise.withResolvers<Response>();
+    const fetch = mockFetch((input) => {
+      const url = String(input);
+      requested.push(url);
+      switch (url) {
+        case "/articles/alpha/":
+          return Promise.resolve(new Response(pageFor("alpha")));
+        case "/articles/beta/":
+          return requested.filter((path) => path === url).length === 1
+            ? Promise.reject(new Error("Connection failed"))
+            : Promise.resolve(new Response(pageFor("beta")));
+        default:
+          return gamma.promise;
+      }
+    });
     render(<CompareLoader />);
 
-    await waitFor(() => {
-      expect(
-        screen.getByText("This article could not be loaded.")
-      ).not.toBeNull();
+    expect(await screen.findByText("alpha body")).toBeDefined();
+    expect(
+      await screen.findByText("This article could not be loaded.")
+    ).toBeDefined();
+    const failed = screen.getByRole("region", { name: "beta", hidden: true });
+    fireEvent.click(
+      within(failed).getByRole("button", {
+        name: "Retry article",
+        hidden: true,
+      })
+    );
+    expect(await screen.findByText("beta body")).toBeDefined();
+    expect(screen.getByText("alpha body")).toBeDefined();
+    expect(screen.getByText("Loading…")).toBeDefined();
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "/articles/alpha/",
+      "/articles/beta/",
+      "/articles/gamma/",
+      "/articles/beta/",
+    ]);
+  });
+
+  it("keys requests by localized path and ignores late results from old requests", async () => {
+    setURL("http://localhost/base/compare/?ids=alpha,beta");
+    const oldAlpha = Promise.withResolvers<Response>();
+    const oldBeta = Promise.withResolvers<Response>();
+    const translated = Promise.withResolvers<Response>();
+    const fetch = mockFetch((input) => {
+      switch (String(input)) {
+        case "/base/articles/alpha/":
+          return oldAlpha.promise;
+        case "/base/articles/beta/":
+          return oldBeta.promise;
+        case "/base/zh-TW/articles/alpha/":
+          return translated.promise;
+        default:
+          return Promise.resolve(new Response(pageFor("translated-beta")));
+      }
     });
+    const view = render(<CompareLoader />);
+    const originalSignal = fetch.mock.calls[0]?.[1]?.signal;
+    await act(async () => {
+      oldAlpha.resolve(new Response(pageFor("english-alpha")));
+      await oldAlpha.promise;
+    });
+    expect(await screen.findByText("english-alpha body")).toBeDefined();
+
+    setURL("http://localhost/base/zh-TW/compare/?ids=alpha,beta");
+    view.rerender(<CompareLoader />);
+    expect(originalSignal?.aborted).toBe(true);
+    expect(screen.queryByText("english-alpha body")).toBeNull();
+    expect(await screen.findByText("translated-beta body")).toBeDefined();
+    await act(async () => {
+      oldBeta.resolve(new Response(pageFor("english-beta")));
+      translated.resolve(new Response(pageFor("translated-alpha")));
+      await Promise.all([oldBeta.promise, translated.promise]);
+    });
+    expect(screen.queryByText("english-beta body")).toBeNull();
+    expect(await screen.findByText("translated-alpha body")).toBeDefined();
+    expect(
+      screen
+        .getByRole("link", { name: "Title translated-alpha" })
+        .getAttribute("href")
+    ).toBe("/zh-TW/articles/alpha/");
+
+    view.unmount();
+    expect(fetch.mock.calls[2]?.[1]?.signal?.aborted).toBe(true);
   });
 });

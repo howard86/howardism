@@ -1,7 +1,8 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useCallback, useState, useSyncExternalStore } from "react";
+import { MAX_COMPARE } from "@/lib/compare-ids";
 
 import { CompareEmpty } from "./compare-empty";
 import type { ComparePanel } from "./compare-view";
@@ -71,9 +72,73 @@ export async function fetchArticlePage(
 
 /** `undefined` while loading, `null` when the body could not be loaded. */
 type BodyState = { body: string; title: string } | null | undefined;
-type FetchState = BodyState | "missing";
+type FetchState = Exclude<BodyState, undefined> | "missing";
 
-function PanelBody({ page }: { page: BodyState }) {
+const EMPTY_PAGES: ReadonlyMap<string, FetchState> = new Map();
+
+function createCompareStore(slugs: string[]) {
+  let pages = EMPTY_PAGES;
+  let subscription:
+    | {
+        controller: AbortController;
+        notify: () => void;
+        pathname: string;
+      }
+    | undefined;
+
+  const load = (slug: string) => {
+    if (!subscription) {
+      return;
+    }
+    const { controller, notify, pathname } = subscription;
+    fetchArticlePage(articleUrlFrom(pathname, slug), controller.signal)
+      .catch(() => null)
+      .then((page) => {
+        if (!controller.signal.aborted) {
+          pages = new Map(pages).set(slug, page);
+          notify();
+        }
+      });
+  };
+
+  return {
+    getSnapshot: () => pages,
+    getServerSnapshot: () => EMPTY_PAGES,
+    subscribe(notify: () => void) {
+      const controller = new AbortController();
+      subscription = { controller, notify, pathname: window.location.pathname };
+      for (const slug of slugs) {
+        if (!pages.has(slug)) {
+          load(slug);
+        }
+      }
+      return () => {
+        subscription = undefined;
+        controller.abort();
+      };
+    },
+    retry(slug: string) {
+      if (pages.get(slug) === null && subscription) {
+        const pending = new Map(pages);
+        pending.delete(slug);
+        pages = pending;
+        subscription.notify();
+        load(slug);
+      }
+    },
+  };
+}
+
+function PanelBody({
+  page,
+  retry,
+  slug,
+}: {
+  page: BodyState;
+  retry: (slug: string) => void;
+  slug: string;
+}) {
+  const retryArticle = useCallback(() => retry(slug), [retry, slug]);
   if (page === undefined) {
     return (
       <p className="text-foreground-subtle font-mono text-[11px] tracking-[0.16em] uppercase">
@@ -83,9 +148,21 @@ function PanelBody({ page }: { page: BodyState }) {
   }
   if (page === null) {
     return (
-      <p className="font-body text-muted-foreground text-[15px]">
-        This article could not be loaded.
-      </p>
+      <>
+        <p
+          className="font-body text-muted-foreground text-[15px]"
+          role="status"
+        >
+          This article could not be loaded.
+        </p>
+        <button
+          className="text-brand hover:text-foreground mt-2 font-mono text-[11px] tracking-[0.16em] uppercase"
+          onClick={retryArticle}
+          type="button"
+        >
+          Retry article
+        </button>
+      </>
     );
   }
   return (
@@ -100,55 +177,56 @@ function PanelBody({ page }: { page: BodyState }) {
  * server-side `searchParams` and works under a static export.
  */
 export function CompareLoader() {
+  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const idsKey = searchParams.getAll("ids").join(",");
-  const slugs = useMemo(() => {
-    const accepted = new Set<string>();
-    for (const candidate of idsKey.split(",")) {
-      if (SLUG_RE.test(candidate)) {
-        accepted.add(candidate);
-      }
-      if (accepted.size === 3) {
-        break;
-      }
+  const accepted = new Set<string>();
+  for (const candidate of searchParams.getAll("ids").join(",").split(",")) {
+    if (SLUG_RE.test(candidate)) {
+      accepted.add(candidate);
     }
-    return [...accepted];
-  }, [idsKey]);
-  const slugsKey = slugs.join(",");
-  const [bodies, setBodies] = useState<Record<string, FetchState>>({});
-
-  useEffect(() => {
-    if (slugsKey.length === 0) {
-      return;
+    if (accepted.size === MAX_COMPARE) {
+      break;
     }
-    const controller = new AbortController();
-    const { pathname } = window.location;
-    for (const slug of slugsKey.split(",")) {
-      fetchArticlePage(articleUrlFrom(pathname, slug), controller.signal)
-        .catch(() => null)
-        .then((page) => {
-          if (!controller.signal.aborted) {
-            setBodies((prev) => ({ ...prev, [slug]: page }));
-          }
-        });
-    }
-    return () => controller.abort();
-  }, [slugsKey]);
-
-  const known = slugs.filter((slug) => bodies[slug] !== "missing");
-  if (known.length === 0) {
-    return <CompareEmpty />;
   }
+  const slugs = [...accepted];
+  return (
+    <CompareResults
+      key={JSON.stringify([pathname, slugs])}
+      pathname={pathname}
+      slugs={slugs}
+    />
+  );
+}
 
-  const panels: ComparePanel[] = known.map((slug) => {
-    const page = bodies[slug] as BodyState;
-    return {
-      slug,
-      title: page ? page.title : slug,
-      href: `/articles/${slug}`,
-      body: <PanelBody page={page} />,
-    };
-  });
-
-  return <CompareView panels={panels} />;
+function CompareResults({
+  pathname,
+  slugs,
+}: {
+  pathname: string;
+  slugs: string[];
+}) {
+  const [store] = useState(() => createCompareStore(slugs));
+  const pages = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot
+  );
+  const articlesHref = pathname.replace(COMPARE_PATH_RE, "/articles");
+  const panels: ComparePanel[] = [];
+  for (const slug of slugs) {
+    const page = pages.get(slug);
+    if (page !== "missing") {
+      panels.push({
+        slug,
+        title: page?.title ?? slug,
+        href: articleUrlFrom(pathname, slug),
+        body: <PanelBody page={page} retry={store.retry} slug={slug} />,
+      });
+    }
+  }
+  return panels.length > 0 ? (
+    <CompareView articlesHref={articlesHref} panels={panels} />
+  ) : (
+    <CompareEmpty articlesHref={articlesHref} compareHref={pathname} />
+  );
 }
