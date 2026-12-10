@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
-import { fireEvent, renderHook, waitFor } from "@testing-library/react";
+import { describe, expect, it, spyOn } from "bun:test";
+import { act, fireEvent, renderHook, waitFor } from "@testing-library/react";
 import type { ScrollDirectionState } from "@/hooks/use-scroll-direction";
 import {
   advanceScrollDirection,
@@ -66,5 +66,70 @@ it("shows the site bar while a drawer is open and resumes hiding after close", a
       configurable: true,
       value: originalScrollY,
     });
+  }
+});
+
+it("uses the restored position as its anchor on mount and after a pause", async () => {
+  const originalScrollY = window.scrollY;
+  const article = document.createElement("article");
+  const overlay = document.createElement("div");
+  overlay.dataset.slot = "dialog-content";
+  article.append(overlay);
+  document.body.append(article);
+  const setScrollY = (value: number) => {
+    Object.defineProperty(window, "scrollY", { configurable: true, value });
+  };
+  const settle = () =>
+    act(async () => {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve())
+      );
+    });
+
+  setScrollY(400);
+  const disconnect = spyOn(MutationObserver.prototype, "disconnect");
+  const { result, rerender, unmount } = renderHook(
+    ({ paused }) => useScrollDirection(true, paused),
+    { initialProps: { paused: false } }
+  );
+  try {
+    await settle();
+    expect(result.current).toBeNull();
+
+    setScrollY(500);
+    fireEvent.scroll(window);
+    expect(result.current).toBe("down");
+
+    overlay.dataset.open = "";
+    await settle();
+    expect(result.current).toBeNull();
+
+    setScrollY(400);
+    fireEvent.resize(window);
+    expect(result.current).toBeNull();
+
+    delete overlay.dataset.open;
+    setScrollY(500);
+    fireEvent.resize(window);
+    expect(result.current).toBe("down");
+
+    rerender({ paused: true });
+    expect(result.current).toBeNull();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    setScrollY(900);
+    rerender({ paused: false });
+    await settle();
+    expect(result.current).toBeNull();
+
+    setScrollY(890);
+    fireEvent.scroll(window);
+    expect(result.current).toBe("up");
+    unmount();
+    expect(disconnect).toHaveBeenCalledTimes(2);
+  } finally {
+    unmount();
+    disconnect.mockRestore();
+    article.remove();
+    setScrollY(originalScrollY);
   }
 });

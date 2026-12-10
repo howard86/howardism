@@ -5,13 +5,13 @@ import {
   ProgressIndicator,
   ProgressTrack,
 } from "@ui-sdk/react/progress";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useMemo, useSyncExternalStore } from "react";
 
 import type { ArticleHeading } from "@/app/(blog)/articles/service";
 import type { ArticleScrollFrame } from "@/hooks/use-article-scroll";
 import {
+  createArticleScrollStore,
   findActiveHeadingIndex,
-  subscribeToArticleScroll,
 } from "@/hooks/use-article-scroll";
 
 interface ReadingProgressProps {
@@ -24,7 +24,21 @@ interface TickPosition {
   offset: number;
 }
 
-const EMPTY_TICKS: readonly TickPosition[] = [];
+interface ProgressSnapshot {
+  generation: number;
+  pastCount: number;
+  progress: number;
+  scrollable: number;
+  ticks: readonly TickPosition[];
+}
+
+const INITIAL_PROGRESS: ProgressSnapshot = {
+  generation: -1,
+  pastCount: 0,
+  progress: 0,
+  scrollable: 0,
+  ticks: [],
+};
 
 function buildTicks(
   frame: ArticleScrollFrame,
@@ -43,6 +57,33 @@ function buildTicks(
     });
   }
   return ticks;
+}
+
+function selectProgress(
+  frame: ArticleScrollFrame | null,
+  previous: ProgressSnapshot
+): ProgressSnapshot {
+  if (!frame) {
+    return INITIAL_PROGRESS;
+  }
+  const { generation, progress, scrollable } = frame;
+  const pastCount = findActiveHeadingIndex(frame) + 1;
+  if (
+    generation === previous.generation &&
+    pastCount === previous.pastCount &&
+    scrollable === previous.scrollable
+  ) {
+    return progress === previous.progress
+      ? previous
+      : { ...previous, progress };
+  }
+  return {
+    generation,
+    pastCount,
+    progress,
+    scrollable,
+    ticks: buildTicks(frame, pastCount),
+  };
 }
 
 /**
@@ -73,6 +114,23 @@ function TickRow({ ticks }: { ticks: readonly TickPosition[] }) {
 
 const TickLayer = memo(TickRow);
 
+export function useReadingProgress(headings: ArticleHeading[]) {
+  const store = useMemo(
+    () =>
+      createArticleScrollStore(
+        headings.filter((heading) => heading.depth === 2).map(({ id }) => id),
+        INITIAL_PROGRESS,
+        selectProgress
+      ),
+    [headings]
+  );
+  return useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot
+  );
+}
+
 /**
  * Reading progress through the article body, rendered as the site bar's bottom
  * edge. Tracks scroll position relative to the page's `<article>` element so it
@@ -80,41 +138,7 @@ const TickLayer = memo(TickRow);
  * marked as ticks at their real offsets, filled in once scrolled past.
  */
 export function ReadingProgress({ headings }: ReadingProgressProps) {
-  const [progress, setProgress] = useState(0);
-  const [ticks, setTicks] = useState<readonly TickPosition[]>(EMPTY_TICKS);
-
-  const h2Ids = useMemo(
-    () => headings.filter((h) => h.depth === 2).map((h) => h.id),
-    [headings]
-  );
-
-  useEffect(() => {
-    let lastGeneration = -1;
-    let lastPastCount = -1;
-
-    return subscribeToArticleScroll(h2Ids, (frame) => {
-      if (!frame) {
-        lastGeneration = -1;
-        lastPastCount = -1;
-        setProgress(0);
-        setTicks(EMPTY_TICKS);
-        return;
-      }
-      setProgress(frame.progress);
-
-      // Offsets only move when the geometry is re-measured, and `isPast` is a
-      // prefix of the ascending heading list — so the ticks array keeps its
-      // identity, and `TickLayer` bails out, until one of those two changes.
-      const pastCount = findActiveHeadingIndex(frame) + 1;
-      if (frame.generation === lastGeneration && pastCount === lastPastCount) {
-        return;
-      }
-      lastGeneration = frame.generation;
-      lastPastCount = pastCount;
-      setTicks(buildTicks(frame, pastCount));
-    });
-  }, [h2Ids]);
-
+  const { progress, ticks } = useReadingProgress(headings);
   return (
     <Progress
       aria-label="Reading progress"

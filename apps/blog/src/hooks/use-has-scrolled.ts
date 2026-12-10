@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import { throttle } from "@/utils/throttle";
 
@@ -7,21 +7,33 @@ export default function useHasScrolled({
   throttleMs = 100,
   defaultScrolled = false,
 }) {
-  const [isScrolled, setScrolled] = useState(defaultScrolled);
-
-  useEffect(() => {
-    const changeBackground = throttle(
-      () => setScrolled(window.scrollY > offsetPx),
-      throttleMs
-    );
-
-    window.addEventListener("scroll", changeBackground, { passive: true });
-
-    return () => {
-      changeBackground.cancel();
-      window.removeEventListener("scroll", changeBackground);
+  const store = useMemo(() => {
+    let scrolled = defaultScrolled;
+    return {
+      getServerSnapshot: () => defaultScrolled,
+      getSnapshot: () => scrolled,
+      subscribe(notify: () => void) {
+        const update = () => {
+          const next = window.scrollY > offsetPx;
+          if (next !== scrolled) {
+            scrolled = next;
+            notify();
+          }
+        };
+        const onScroll = throttle(update, throttleMs);
+        window.addEventListener("scroll", onScroll, { passive: true });
+        update();
+        return () => {
+          onScroll.cancel();
+          window.removeEventListener("scroll", onScroll);
+        };
+      },
     };
-  }, [offsetPx, throttleMs]);
+  }, [defaultScrolled, offsetPx, throttleMs]);
 
-  return isScrolled;
+  return useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot
+  );
 }

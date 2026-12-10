@@ -31,6 +31,7 @@ export interface ArticleScrollFrame {
 type Listener = (frame: ArticleScrollFrame | null) => void;
 
 interface Subscription {
+  frame: ArticleScrollFrame | null;
   headings: readonly HeadingOffset[];
   ids: readonly string[];
   listener: Listener;
@@ -103,9 +104,23 @@ function onResize(): void {
   scheduleRemeasure();
 }
 
+function observeArticle(nextArticle: HTMLElement | null): void {
+  if (!resizeObserver || nextArticle === observedArticle) {
+    return;
+  }
+  if (observedArticle) {
+    resizeObserver.disconnect();
+  }
+  if (nextArticle) {
+    resizeObserver.observe(nextArticle);
+  }
+  observedArticle = nextArticle;
+}
+
 function measureGeometry(): void {
   generation += 1;
   article = document.querySelector("article");
+  observeArticle(article);
 
   if (!article) {
     articleTop = 0;
@@ -138,12 +153,6 @@ function measureGeometry(): void {
     next.sort((a, b) => a.top - b.top);
     sub.headings = next;
   }
-
-  if (resizeObserver && article !== observedArticle) {
-    resizeObserver.disconnect();
-    resizeObserver.observe(article);
-    observedArticle = article;
-  }
 }
 
 function emit(): void {
@@ -151,6 +160,7 @@ function emit(): void {
 
   if (!article) {
     for (const sub of subscriptions) {
+      sub.frame = null;
       sub.listener(null);
     }
     return;
@@ -167,14 +177,23 @@ function emit(): void {
   const progress = Math.min(1, Math.max(0, ratio));
 
   for (const sub of subscriptions) {
-    sub.listener({
-      articleTop,
-      generation,
-      headings: sub.headings,
-      progress,
-      scrollable,
-      scrollY,
-    });
+    const previous = sub.frame;
+    if (
+      !previous ||
+      previous.generation !== generation ||
+      previous.scrollable !== scrollable ||
+      previous.scrollY !== scrollY
+    ) {
+      sub.frame = {
+        articleTop,
+        generation,
+        headings: sub.headings,
+        progress,
+        scrollable,
+        scrollY,
+      };
+    }
+    sub.listener(sub.frame);
   }
 }
 
@@ -189,7 +208,12 @@ function attach(): void {
   viewportWidth = window.innerWidth;
   window.addEventListener("resize", onResize);
   if (typeof ResizeObserver !== "undefined") {
-    resizeObserver = new ResizeObserver(scheduleRemeasure);
+    const observer = new ResizeObserver(() => {
+      if (resizeObserver === observer) {
+        scheduleRemeasure();
+      }
+    });
+    resizeObserver = observer;
   }
 }
 
@@ -215,16 +239,15 @@ function detach(): void {
 }
 
 /**
- * Registers `listener` against the shared subscription, measuring `headingIds`
- * once up front. Returns the teardown, so callers use it as the body of a
- * `useEffect`; the last unsubscribe tears the shared listeners down, which is
- * also what resets this module's state between tests.
+ * Registers a frame callback and schedules the initial geometry measurement.
+ * The last unsubscribe tears down the shared listeners and measurements.
  */
 export function subscribeToArticleScroll(
   headingIds: readonly string[],
   listener: Listener
 ): () => void {
   const sub: Subscription = {
+    frame: null,
     headings: EMPTY_HEADINGS,
     ids: headingIds,
     listener,
@@ -236,10 +259,30 @@ export function subscribeToArticleScroll(
   scheduleRemeasure();
 
   return () => {
-    subscriptions.delete(sub);
-    if (subscriptions.size === 0) {
+    if (subscriptions.delete(sub) && subscriptions.size === 0) {
       detach();
     }
+  };
+}
+
+export function createArticleScrollStore<Snapshot>(
+  headingIds: readonly string[],
+  initial: Snapshot,
+  select: (frame: ArticleScrollFrame | null, previous: Snapshot) => Snapshot
+) {
+  let snapshot = initial;
+
+  return {
+    getServerSnapshot: () => initial,
+    getSnapshot: () => snapshot,
+    subscribe: (notify: () => void) =>
+      subscribeToArticleScroll(headingIds, (frame) => {
+        const next = select(frame, snapshot);
+        if (!Object.is(snapshot, next)) {
+          snapshot = next;
+          notify();
+        }
+      }),
   };
 }
 

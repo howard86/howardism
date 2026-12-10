@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   act,
   cleanup,
@@ -6,6 +7,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 
 import { ResumeReading } from "@/app/(blog)/articles/[slug]/resume-reading";
 import type { ArticleHeading } from "@/app/(blog)/articles/service";
@@ -39,6 +41,21 @@ function anchorInDom(id: string): void {
 }
 
 describe("ResumeReading offer chip", () => {
+  it("renders no offer and leaves storage alone on the server", () => {
+    const read = spyOn(localStorage, "getItem");
+    const write = spyOn(localStorage, "setItem");
+    try {
+      expect(
+        renderToString(<ResumeReading headings={headings} slug="server" />)
+      ).toBe("");
+      expect(read).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+      write.mockRestore();
+    }
+  });
+
   it("offers resume with the saved percentage when reopening partway through", () => {
     anchorInDom("middle");
     localStorage.setItem(
@@ -135,6 +152,28 @@ describe("ResumeReading offer chip", () => {
     act(() => fireEvent.scroll(window));
     expect(screen.queryByText(RESUME_WITH_PCT)).toBeNull();
   });
+
+  it("resets the offer and its travel origin when the slug changes", () => {
+    anchorInDom("middle");
+    window.innerHeight = 600;
+    const saved = JSON.stringify({ headingId: "middle", pct: 0.58 });
+    localStorage.setItem("howardism:reading:first", saved);
+    localStorage.setItem("howardism:reading:third", saved);
+
+    const { rerender } = render(
+      <ResumeReading headings={headings} slug="first" />
+    );
+    expect(screen.getByText(RESUME_WITH_PCT)).toBeDefined();
+    rerender(<ResumeReading headings={headings} slug="second" />);
+    expect(screen.queryByText(RESUME_WITH_PCT)).toBeNull();
+
+    scrollTo(1000);
+    rerender(<ResumeReading headings={headings} slug="third" />);
+    scrollTo(1200);
+    expect(screen.getByText(RESUME_WITH_PCT)).toBeDefined();
+    scrollTo(1700);
+    expect(screen.queryByText(RESUME_WITH_PCT)).toBeNull();
+  });
 });
 
 const ARTICLE_HEIGHT = 3000;
@@ -199,5 +238,82 @@ describe("ResumeReading anchor persistence", () => {
 
     const raw = localStorage.getItem("howardism:reading:early-slug");
     expect(JSON.parse(raw as string).headingId).toBe("intro");
+  });
+
+  it("flushes the latest position on tab hide and pagehide during throttling", () => {
+    window.innerHeight = VIEWPORT_HEIGHT;
+    Object.defineProperty(document.documentElement, "scrollHeight", {
+      configurable: true,
+      value: DOCUMENT_HEIGHT,
+    });
+    articleInDom();
+    const visibility = Object.getOwnPropertyDescriptor(
+      document,
+      "visibilityState"
+    );
+    const key = "howardism:reading:flush";
+    const { unmount } = render(
+      <ResumeReading headings={headings} slug="flush" />
+    );
+    try {
+      scrollTo(600);
+      const initial = JSON.stringify({ headingId: "intro", pct: 0.24 });
+      expect(localStorage.getItem(key)).toBe(initial);
+      scrollTo(1200);
+      fireEvent(document, new Event("visibilitychange"));
+      expect(localStorage.getItem(key)).toBe(initial);
+
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "hidden",
+      });
+      fireEvent(document, new Event("visibilitychange"));
+      expect(localStorage.getItem(key)).toBe(
+        JSON.stringify({ headingId: "middle", pct: 0.48 })
+      );
+
+      scrollTo(2100);
+      fireEvent(window, new Event("pagehide"));
+      const final = JSON.stringify({ headingId: "end", pct: 0.84 });
+      expect(localStorage.getItem(key)).toBe(final);
+
+      unmount();
+      scrollTo(2300);
+      fireEvent(document, new Event("visibilitychange"));
+      fireEvent(window, new Event("pagehide"));
+      expect(localStorage.getItem(key)).toBe(final);
+    } finally {
+      if (visibility) {
+        Object.defineProperty(document, "visibilityState", visibility);
+      } else {
+        Reflect.deleteProperty(document, "visibilityState");
+      }
+    }
+  });
+
+  it("cancels the old article's pending write before persisting for a new slug", async () => {
+    window.innerHeight = VIEWPORT_HEIGHT;
+    Object.defineProperty(document.documentElement, "scrollHeight", {
+      configurable: true,
+      value: DOCUMENT_HEIGHT,
+    });
+    articleInDom();
+    const { rerender } = render(
+      <ResumeReading headings={headings} slug="leaving" />
+    );
+    scrollTo(600);
+    scrollTo(1200);
+
+    rerender(<ResumeReading headings={headings} slug="arriving" />);
+    scrollTo(2100);
+    fireEvent(window, new Event("pagehide"));
+    await delay(2050);
+
+    expect(localStorage.getItem("howardism:reading:leaving")).toBe(
+      JSON.stringify({ headingId: "intro", pct: 0.24 })
+    );
+    expect(localStorage.getItem("howardism:reading:arriving")).toBe(
+      JSON.stringify({ headingId: "end", pct: 0.84 })
+    );
   });
 });
