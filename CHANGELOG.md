@@ -1,3 +1,23 @@
+# [v2.44.0](https://github.com/howard86/howardism/compare/v2.43.1...v2.44.0) (2026-12-10)
+
+## ✨ New Features
+
+- [`4bc22325`](https://github.com/howard86/howardism/commit/4bc22325) feat(article-contract): add per-article production visibility
+- [`869893bf`](https://github.com/howard86/howardism/commit/869893bf) feat(cli): import vault visibility into article frontmatter
+- [`b9882a08`](https://github.com/howard86/howardism/commit/b9882a08) feat(cli): project production content by article visibility
+- [`534eb975`](https://github.com/howard86/howardism/commit/534eb975) feat(blog): hide unlisted articles in the production build
+- [`ce976a0e`](https://github.com/howard86/howardism/commit/ce976a0e) feat(cli): add content:curate to propose article visibility
+- [`76d34a10`](https://github.com/howard86/howardism/commit/76d34a10) feat(cli): add structured claude and git-less codex engine options
+- [`303be2d1`](https://github.com/howard86/howardism/commit/303be2d1) feat(cli): rank curate proposals with cohort citations and an AI grade
+- [`93de93cd`](https://github.com/howard86/howardism/commit/93de93cd) feat(cli): fail pages:verify on internal links with no page
+
+## 🐛 Bug Fixes
+
+- [`8b5e1407`](https://github.com/howard86/howardism/commit/8b5e1407) fix(cli): rank curate AI grades as percentiles and only note duplicates
+- [`f0b56ae8`](https://github.com/howard86/howardism/commit/f0b56ae8) fix(cli): unlink and redirect articles production drops
+- [`ed2c9f7f`](https://github.com/howard86/howardism/commit/ed2c9f7f) fix(blog): unlink missing articles in question text and badge unlisted on the shelf
+- [`21836156`](https://github.com/howard86/howardism/commit/21836156) fix(cli): stop codex exec warning about approvals on every translation
+
 # [v2.43.1](https://github.com/howard86/howardism/compare/v2.43.0...v2.43.1) (2026-12-09)
 
 ## 🐛 Bug Fixes
