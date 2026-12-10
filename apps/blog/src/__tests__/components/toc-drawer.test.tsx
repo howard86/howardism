@@ -12,7 +12,7 @@ import {
   ArticleNavProvider,
   PublishArticleNav,
 } from "@/components/article-nav-context";
-import { TocSheet } from "@/components/toc-sheet";
+import { TocDrawer } from "@/components/toc-drawer";
 
 afterEach(() => {
   cleanup();
@@ -26,17 +26,21 @@ function ControlledContents() {
       <button onClick={() => setOpen(true)} type="button">
         Contents
       </button>
-      <TocSheet onOpenChange={setOpen} open={open} />
+      <TocDrawer onOpenChange={setOpen} open={open} />
     </>
   );
 }
 
-describe("TocSheet navigation", () => {
+describe("TocDrawer navigation", () => {
   it("closes before scrolling to the selected heading and updates the hash", async () => {
     const heading = document.createElement("h2");
     heading.id = "details";
     const events: string[] = [];
-    heading.scrollIntoView = () => events.push("scroll");
+    heading.scrollIntoView = () => {
+      events.push(
+        screen.queryByRole("dialog") ? "scroll while open" : "scroll"
+      );
+    };
     document.body.appendChild(heading);
 
     render(
@@ -48,7 +52,7 @@ describe("TocSheet navigation", () => {
           ]}
           slug="test"
         />
-        <TocSheet />
+        <TocDrawer />
       </ArticleNavProvider>
     );
 
@@ -59,17 +63,22 @@ describe("TocSheet navigation", () => {
     expect(window.location.hash).toBe("#details");
   });
 
-  it("opens from an external controlled trigger", async () => {
+  it("opens from an external controlled trigger and closes after heading selection", async () => {
     render(
       <ArticleNavProvider>
         <PublishArticleNav
-          headings={[{ depth: 2, id: "intro", text: "Intro" }]}
+          headings={[
+            { depth: 2, id: "intro", text: "Intro" },
+            { depth: 2, id: "details", text: "Details" },
+          ]}
           slug="test"
         />
         <ControlledContents />
       </ArticleNavProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: "Contents" }));
-    expect(await screen.findByRole("dialog")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("link", { name: "Intro" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(window.location.hash).toBe("#intro"));
   });
 });

@@ -1,4 +1,10 @@
-import { ScrollArea } from "@howardism/design-system";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@howardism/design-system";
 
 const notes = [
   "Agent Context Files",
@@ -16,26 +22,41 @@ const notes = [
 ];
 
 export const NoteList = () => (
-  <ScrollArea className="h-64 w-72 rounded-lg border">
-    <div className="p-4">
-      <h4 className="mb-3 text-sm font-medium">Recent notes</h4>
-      {notes.map((n) => (
-        <div className="border-b py-2 text-sm last:border-b-0" key={n}>
-          {n}
-        </div>
-      ))}
-    </div>
+  <ScrollArea className="border-border h-64 w-72 rounded-lg border">
+    <ScrollAreaViewport aria-label="Recent notes" role="region">
+      <ScrollAreaContent className="p-4">
+        <h4 className="mb-3 text-sm font-medium">Recent notes</h4>
+        {notes.map((n) => (
+          <div
+            className="border-border border-b py-2 text-sm last:border-b-0"
+            key={n}
+          >
+            {n}
+          </div>
+        ))}
+      </ScrollAreaContent>
+    </ScrollAreaViewport>
+    <ScrollAreaScrollbar>
+      <ScrollAreaThumb />
+    </ScrollAreaScrollbar>
   </ScrollArea>
 );
 
 export const ShortList = () => (
-  <ScrollArea className="h-32 w-72 rounded-lg border">
-    <ul className="p-4 text-sm">
-      {notes.slice(0, 8).map((n) => (
-        <li className="py-1" key={n}>
-          {n}
-        </li>
-      ))}
-    </ul>
+  <ScrollArea className="border-border h-32 w-72 rounded-lg border">
+    <ScrollAreaViewport aria-label="Selected notes" role="region">
+      <ScrollAreaContent>
+        <ul className="p-4 text-sm">
+          {notes.slice(0, 8).map((n) => (
+            <li className="py-1" key={n}>
+              {n}
+            </li>
+          ))}
+        </ul>
+      </ScrollAreaContent>
+    </ScrollAreaViewport>
+    <ScrollAreaScrollbar>
+      <ScrollAreaThumb />
+    </ScrollAreaScrollbar>
   </ScrollArea>
 );

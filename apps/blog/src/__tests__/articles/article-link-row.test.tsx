@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { settle } from "@ui-sdk/core/testing";
 
 import { ArticleLinkRow } from "@/app/(blog)/articles/[slug]/article-link-row";
 import type { ArticleLink } from "@/app/(blog)/articles/service";
@@ -45,10 +52,14 @@ describe("ArticleLinkRow", () => {
       },
     });
 
-    fireEvent.focus(screen.getByRole("link", { name: TITLE }));
-    const dialog = await screen.findByRole("dialog");
+    await act(settle);
+    fireEvent.pointerEnter(screen.getByRole("link", { name: TITLE }), {
+      pointerType: "mouse",
+    });
+    const read = await screen.findByText("Read →");
+    const preview = read.closest('[data-slot="hover-card-content"]');
 
-    const paragraph = dialog.querySelector("p");
+    const paragraph = preview?.querySelector("p");
     expect(paragraph?.textContent?.endsWith("…")).toBe(true);
     expect(paragraph?.textContent?.length).toBeLessThan(longDescription.length);
   });

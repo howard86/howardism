@@ -8,7 +8,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentProps, MouseEvent, TouchEvent } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   ARTICLES_PREFIX,
@@ -50,6 +50,7 @@ export function InternalLink({
   prefetch,
   ...linkProps
 }: InternalLinkProps) {
+  const describedById = useId();
   // Viewport prefetch of every link floods ISR reads: prefetch only once hovered or touched, unless the caller chose.
   const [active, setActive] = useState(false);
   const linkPrefetch = prefetch ?? (active ? null : false);
@@ -81,29 +82,25 @@ export function InternalLink({
     );
   }
 
-  const describedById = `internal-link-preview-${slug}`;
-
   return (
-    <HoverCard
-      closeDelay={HOVER_CLOSE_DELAY_MS}
-      openDelay={HOVER_OPEN_DELAY_MS}
-    >
-      <HoverCardTrigger asChild>
-        <Link
-          aria-describedby={describedById}
-          className={className}
-          href={href}
-          {...linkProps}
-          {...hoverProps}
-        >
-          {children}
-        </Link>
+    <HoverCard closeDelay={HOVER_CLOSE_DELAY_MS} delay={HOVER_OPEN_DELAY_MS}>
+      <HoverCardTrigger
+        render={
+          <Link
+            aria-describedby={describedById}
+            className={className}
+            href={href}
+            {...linkProps}
+            {...hoverProps}
+          />
+        }
+      >
+        {children}
       </HoverCardTrigger>
       <HoverCardContent
         align="start"
         className="bg-background/90 max-w-[320px] p-3.5"
         id={describedById}
-        role="dialog"
         side="top"
         sideOffset={8}
       >
@@ -117,11 +114,6 @@ interface InternalLinkPreviewBodyProps {
   meta: ArticlePreview;
 }
 
-/**
- * Separate export so tests can render the body in isolation — Radix's portal
- * + open-state behaviour doesn't unwrap cleanly under happy-dom. The
- * description arrives already truncated (see `PREVIEW_DESCRIPTION_MAX`).
- */
 export function InternalLinkPreviewBody({
   meta,
 }: InternalLinkPreviewBodyProps) {

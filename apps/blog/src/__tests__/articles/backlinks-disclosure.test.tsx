@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render, screen } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { BacklinksDisclosureView } from "@/app/(blog)/articles/[slug]/backlinks-disclosure";
 
@@ -80,18 +81,6 @@ describe("BacklinksDisclosureView — list rendering", () => {
     expect(screen.getByText("Related articles")).toBeDefined();
   });
 
-  it("renders both disclosures when both lists are populated", () => {
-    const { container } = render(
-      <BacklinksDisclosureView
-        backlinks={[makeLink("anthropic"), makeLink("boris-cherny")]}
-        related={[makeLink("cowork")]}
-      />
-    );
-    expect(container.querySelectorAll("details")).toHaveLength(2);
-    expect(screen.getByText("Cited by 2")).toBeDefined();
-    expect(screen.getByText("Related articles")).toBeDefined();
-  });
-
   it("emits an InternalLink with the correct href for each row", () => {
     const { container } = render(
       <BacklinksDisclosureView
@@ -104,16 +93,58 @@ describe("BacklinksDisclosureView — list rendering", () => {
     expect(hrefs).toEqual(["/articles/anthropic", "/articles/boris-cherny"]);
   });
 
-  it("renders disclosures as default-closed (no [open] attribute)", () => {
-    const { container } = render(
+  it("opens each server-rendered disclosure independently without hydration", () => {
+    const markup = document.createElement("div");
+    markup.innerHTML = renderToStaticMarkup(
       <BacklinksDisclosureView
         backlinks={[makeLink("anthropic")]}
         related={[makeLink("cowork")]}
       />
     );
-    for (const details of container.querySelectorAll("details")) {
-      expect(details.hasAttribute("open")).toBe(false);
-    }
+    const disclosures = markup.querySelectorAll("details");
+    expect(disclosures).toHaveLength(2);
+    const [backlinks, related] = disclosures;
+    const backlinksSummary = backlinks.querySelector<HTMLElement>(
+      "summary:first-child"
+    );
+    const relatedSummary = related.querySelector<HTMLElement>(
+      "summary:first-child"
+    );
+    expect(backlinksSummary?.textContent).toContain("Cited by 1");
+    expect(relatedSummary?.textContent).toContain("Related articles");
+    expect(backlinks.open).toBe(false);
+    expect(related.open).toBe(false);
+    expect(backlinks.querySelector("a")?.getAttribute("href")).toBe(
+      "/articles/anthropic"
+    );
+    expect(related.querySelector("a")?.getAttribute("href")).toBe(
+      "/articles/cowork"
+    );
+
+    backlinksSummary?.click();
+    expect(backlinks.open).toBe(true);
+    expect(related.open).toBe(false);
+
+    relatedSummary?.click();
+    expect(backlinks.open).toBe(true);
+    expect(related.open).toBe(true);
+  });
+
+  it("starts expanded when requested and closes without hydration", () => {
+    const markup = document.createElement("div");
+    markup.innerHTML = renderToStaticMarkup(
+      <BacklinksDisclosureView
+        backlinks={[makeLink("anthropic")]}
+        defaultOpen
+        related={[]}
+      />
+    );
+    const details = markup.querySelector("details");
+    expect(details?.open).toBe(true);
+
+    details?.querySelector("summary")?.click();
+
+    expect(details?.open).toBe(false);
   });
 
   it("truncates descriptions longer than ~120 chars with an ellipsis", () => {

@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  Progress,
+  ProgressIndicator,
+  ProgressTrack,
+} from "@ui-sdk/react/progress";
 import { memo, useEffect, useMemo, useState } from "react";
 
 import type { ArticleHeading } from "@/app/(blog)/articles/service";
@@ -50,7 +55,7 @@ function TickRow({ ticks }: { ticks: readonly TickPosition[] }) {
     return null;
   }
   return (
-    <div className="absolute inset-0">
+    <div aria-hidden="true" className="absolute inset-0">
       {ticks.map((tick) => (
         <div
           className={
@@ -111,16 +116,19 @@ export function ReadingProgress({ headings }: ReadingProgressProps) {
   }, [h2Ids]);
 
   return (
-    <div
-      aria-hidden="true"
+    <Progress
+      aria-label="Reading progress"
       className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] overflow-hidden"
+      data-appearance="editorial"
+      value={progress * 100}
     >
-      <div
-        className="h-full origin-left bg-[var(--article-accent,var(--brand))]"
-        style={{ transform: `scaleX(${progress})` }}
-      />
-
-      <TickLayer ticks={ticks} />
-    </div>
+      <ProgressTrack className="h-full" data-appearance="editorial">
+        <ProgressIndicator
+          className="h-full origin-left bg-[var(--article-accent,var(--brand))] supports-[scale:50%]:w-full! supports-[scale:50%]:[scale:var(--progress-value)_1]"
+          data-appearance="editorial"
+        />
+        <TickLayer ticks={ticks} />
+      </ProgressTrack>
+    </Progress>
   );
 }

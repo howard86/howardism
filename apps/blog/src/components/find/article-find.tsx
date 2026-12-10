@@ -6,6 +6,8 @@ import {
   Cancel01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useArticleNav } from "@/components/article-nav-context";
@@ -67,12 +69,6 @@ export function ArticleFindBar({
     },
     [close, goNext, goPrev]
   );
-  const handleChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) =>
-      setLocalQuery(event.target.value),
-    []
-  );
-
   if (!nav) {
     return null;
   }
@@ -87,11 +83,12 @@ export function ArticleFindBar({
       aria-label="Find in article"
       className="border-border bg-popover text-popover-foreground shadow-paper-lg ring-foreground/10 fixed top-[4.5rem] right-4 z-[60] flex items-center gap-1.5 rounded-full border py-1.5 pr-1.5 pl-3.5 ring-1 sm:right-6"
     >
-      <input
+      <Input
         aria-label="Find text in article"
         className="font-body placeholder:text-muted-foreground w-40 bg-transparent text-[14px] outline-none sm:w-52"
-        onChange={handleChange}
+        data-appearance="editorial"
         onKeyDown={handleKeyDown}
+        onValueChange={setLocalQuery}
         placeholder="Find in article"
         ref={inputRef}
         type="text"
@@ -103,32 +100,32 @@ export function ArticleFindBar({
       >
         {status}
       </span>
-      <button
+      <Button
         aria-label="Previous match"
         className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-7 items-center justify-center rounded-full transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
+        data-appearance="editorial"
         disabled={count === 0}
         onClick={goPrev}
-        type="button"
       >
         <HugeiconsIcon className="size-4" icon={ArrowUp01Icon} />
-      </button>
-      <button
+      </Button>
+      <Button
         aria-label="Next match"
         className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-7 items-center justify-center rounded-full transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
+        data-appearance="editorial"
         disabled={count === 0}
         onClick={goNext}
-        type="button"
       >
         <HugeiconsIcon className="size-4" icon={ArrowDown01Icon} />
-      </button>
-      <button
+      </Button>
+      <Button
         aria-label="Close find"
         className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-7 items-center justify-center rounded-full transition-colors"
+        data-appearance="editorial"
         onClick={close}
-        type="button"
       >
         <HugeiconsIcon className="size-4" icon={Cancel01Icon} />
-      </button>
+      </Button>
     </search>
   );
 }

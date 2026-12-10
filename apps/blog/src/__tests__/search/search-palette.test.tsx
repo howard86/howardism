@@ -1,4 +1,12 @@
-import { afterEach, beforeAll, describe, expect, it, mock } from "bun:test";
+import {
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
 import {
   cleanup,
   fireEvent,
@@ -6,19 +14,24 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import {
   ArticleNavProvider,
   PublishArticleNav,
 } from "@/components/article-nav-context";
+import * as searchData from "@/components/search/search-data";
 import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
 
 const pushed: string[] = [];
+const agent = createAgent();
 
 // Chip labels also appear as group headings, so match the button role by name.
 const AGENT_SYSTEMS = /Agent Systems/u;
 const CONCEPT = /Concept/u;
 const THIS_ARTICLE = /This article/u;
+const AGENT_LOOP = /Agent Loop Pattern/u;
+const RLHF = /RLHF/u;
 
 mock.module("next/navigation", () =>
   createNextNavigationMock({
@@ -66,8 +79,14 @@ class FakeHighlight {
   }
 }
 
-function PaletteHarness({ withArticle = false }: { withArticle?: boolean }) {
-  const [open, setOpen] = useState(true);
+function PaletteHarness({
+  startOpen = true,
+  withArticle = false,
+}: {
+  startOpen?: boolean;
+  withArticle?: boolean;
+}) {
+  const [open, setOpen] = useState(startOpen);
   const palette = <SearchPalette onOpenChange={setOpen} open={open} />;
   return withArticle ? (
     <ArticleNavProvider>
@@ -78,12 +97,17 @@ function PaletteHarness({ withArticle = false }: { withArticle?: boolean }) {
       {palette}
     </ArticleNavProvider>
   ) : (
-    palette
+    <>
+      <button onClick={() => setOpen(true)} type="button">
+        Open search
+      </button>
+      {palette}
+    </>
   );
 }
 
 beforeAll(() => {
-  // cmdk scrolls the active item into view; happy-dom lacks the method.
+  // Happy DOM doesn't implement scrolling the highlighted item into view.
   Element.prototype.scrollIntoView = () => undefined;
   (globalThis as unknown as { Highlight: unknown }).Highlight = FakeHighlight;
   Object.defineProperty(globalThis, "CSS", {
@@ -98,6 +122,45 @@ afterEach(() => {
 });
 
 describe("SearchPalette", () => {
+  it("announces loading, shows the empty message, and removes its box when results arrive", async () => {
+    render(<PaletteHarness />);
+    expect(screen.getByText("Loading articles…")).toBeDefined();
+    await screen.findByText("Type to search, or pick a filter above.");
+
+    const input = screen.getByRole("combobox", { name: "Search articles" });
+    fireEvent.change(input, { target: { value: "zzzzz" } });
+    await screen.findByText("No articles found.");
+
+    fireEvent.change(input, { target: { value: "loop" } });
+    await screen.findByRole("option", { name: AGENT_LOOP });
+    expect(
+      document.querySelector(
+        '[data-slot="command-empty"], [data-slot="command-status"]'
+      ) === null
+    ).toBe(true);
+  });
+
+  it("shows the search error and retries the index on reopening", async () => {
+    const load = spyOn(searchData, "loadSearchIndex").mockRejectedValueOnce(
+      new Error("Couldn't fetch search index")
+    );
+    try {
+      render(<PaletteHarness />);
+      await screen.findByText("Couldn't load search. Close and try again.");
+
+      const input = screen.getByRole("combobox", { name: "Search articles" });
+      fireEvent.keyDown(input, { key: "Escape" });
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog") === null).toBe(true)
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Open search" }));
+      await screen.findByText("Type to search, or pick a filter above.");
+      expect(load).toHaveBeenCalledTimes(2);
+    } finally {
+      load.mockRestore();
+    }
+  });
+
   it("offers This article only when article navigation is present", async () => {
     render(<PaletteHarness />);
     await screen.findByText("Type to search, or pick a filter above.");
@@ -118,8 +181,13 @@ describe("SearchPalette", () => {
     );
     fireEvent.change(input, { target: { value: "loop" } });
     expect(await screen.findByText("3 matches")).toBeDefined();
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(screen.queryByLabelText("Find text in article") === null).toBe(true);
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(await screen.findByLabelText("Find text in article")).toBeDefined();
+    const findInput = await screen.findByLabelText("Find text in article");
+    await waitFor(() =>
+      expect(findInput === document.activeElement).toBe(true)
+    );
     expect(await screen.findByText("1 of 3")).toBeDefined();
     const { highlights } = CSS as unknown as {
       highlights: Map<string, unknown>;
@@ -233,5 +301,149 @@ describe("SearchPalette", () => {
     await waitFor(() =>
       expect(pushed).toContain("/articles/agent-loop-pattern")
     );
+  });
+
+  it("keeps externally ranked results whose indexed keywords match", async () => {
+    render(<PaletteHarness />);
+    const input = await screen.findByRole("combobox", {
+      name: "Search articles",
+    });
+    fireEvent.change(input, { target: { value: "orchestration" } });
+    expect(
+      await screen.findByRole("option", { name: AGENT_LOOP })
+    ).toBeDefined();
+    expect(screen.queryByRole("option", { name: RLHF })).toBeNull();
+  });
+
+  it("moves the highlight across named groups while keeping focus in the search field", async () => {
+    render(<PaletteHarness />);
+    const input = screen.getByRole("combobox", { name: "Search articles" });
+    fireEvent.change(input, { target: { value: "concept" } });
+    await screen.findByRole("group", { name: "Agent Systems" });
+    const [first, second] = screen.getAllByRole("option");
+    await waitFor(() =>
+      expect(input.getAttribute("aria-activedescendant")).toBe(first.id)
+    );
+    expect(input === document.activeElement).toBe(true);
+
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input.getAttribute("aria-activedescendant")).toBe(second.id);
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input.getAttribute("aria-activedescendant")).toBe(first.id);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input === document.activeElement).toBe(true);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(pushed).toEqual(["/articles/rlhf"]);
+  });
+
+  it("handles Ctrl+J and Ctrl+Home/End without taking bare Home/End from the search field", async () => {
+    render(<PaletteHarness />);
+    const input = screen.getByRole("combobox", { name: "Search articles" });
+    fireEvent.change(input, { target: { value: "concept" } });
+    await screen.findByRole("group", { name: "Agent Systems" });
+    const [first, last] = screen.getAllByRole("option");
+    await waitFor(() =>
+      expect(input.getAttribute("aria-activedescendant")).toBe(first.id)
+    );
+
+    expect(
+      fireEvent.keyDown(input, { ctrlKey: true, key: "j", isComposing: true })
+    ).toBe(true);
+    expect(input.getAttribute("aria-activedescendant")).toBe(first.id);
+    expect(fireEvent.keyDown(input, { ctrlKey: true, key: "j" })).toBe(false);
+    expect(input.getAttribute("aria-activedescendant")).toBe(last.id);
+    expect(fireEvent.keyDown(input, { key: "Home" })).toBe(true);
+    expect(input.getAttribute("aria-activedescendant")).toBe(last.id);
+
+    expect(fireEvent.keyDown(input, { ctrlKey: true, key: "Home" })).toBe(
+      false
+    );
+    expect(input.getAttribute("aria-activedescendant")).toBe(first.id);
+    expect(fireEvent.keyDown(input, { key: "End" })).toBe(true);
+    expect(input.getAttribute("aria-activedescendant")).toBe(first.id);
+    expect(fireEvent.keyDown(input, { ctrlKey: true, key: "End" })).toBe(false);
+    expect(input.getAttribute("aria-activedescendant")).toBe(last.id);
+    expect(document.activeElement === input).toBe(true);
+  });
+
+  it("highlights a hovered result and opens the clicked article", async () => {
+    render(<PaletteHarness />);
+    const input = screen.getByRole("combobox", { name: "Search articles" });
+    fireEvent.change(input, { target: { value: "concept" } });
+    await screen.findByRole("group", { name: "Agent Systems" });
+    const [first, second] = screen.getAllByRole("option");
+    await waitFor(() =>
+      expect(input.getAttribute("aria-activedescendant")).toBe(first.id)
+    );
+
+    fireEvent.pointerMove(second, { pointerType: "mouse" });
+    expect(second.hasAttribute("data-highlighted")).toBe(true);
+    expect(input.getAttribute("aria-activedescendant")).toBe(second.id);
+    fireEvent.click(screen.getByRole("option", { name: RLHF }));
+    expect(pushed).toEqual(["/articles/rlhf"]);
+  });
+
+  it("focuses search on open, closes on Escape, and clears the query for the next open", async () => {
+    render(<PaletteHarness startOpen={false} />);
+    const trigger = screen.getByRole("button", { name: "Open search" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const input = await screen.findByRole("combobox", {
+      name: "Search articles",
+    });
+    await waitFor(() => expect(input === document.activeElement).toBe(true));
+    fireEvent.change(input, { target: { value: "loop" } });
+    await screen.findByRole("option", { name: AGENT_LOOP });
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog") === null).toBe(true);
+      expect(trigger === document.activeElement).toBe(true);
+    });
+
+    fireEvent.click(trigger);
+    const reopened = await screen.findByRole<HTMLInputElement>("combobox", {
+      name: "Search articles",
+    });
+    expect(reopened.value).toBe("");
+    fireEvent.keyDown(reopened, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog") === null).toBe(true)
+    );
+  });
+
+  it("exposes the named search command and runs an article from its results", async () => {
+    render(<PaletteHarness />);
+    await screen.findByText("Type to search, or pick a filter above.");
+    const command = agent
+      .snapshot()
+      .find((entry) => entry.component === "command" && !entry.offPage);
+    expect(command).toMatchObject({
+      actions: expect.arrayContaining(["setQuery", "run"]),
+      label: "Search articles",
+    });
+    const typed = await agent.act({
+      steps: [{ ref: "Search articles", action: "setQuery", args: ["loop"] }],
+    });
+    expect(typed.error?.message).toBeUndefined();
+    expect(typed.ok).toBe(true);
+    await screen.findByRole("option", { name: AGENT_LOOP });
+    const item = agent
+      .snapshot()
+      .find((entry) => entry.ref === command?.ref)
+      ?.items?.find((entry) => AGENT_LOOP.test(entry.label));
+    expect(item?.value).toBe("agent-loop-pattern");
+    const ran = await agent.act({
+      steps: [
+        {
+          ref: "Search articles",
+          action: "run",
+          args: [item?.value],
+        },
+      ],
+    });
+    expect(ran.error?.message).toBeUndefined();
+    expect(ran.ok).toBe(true);
+    expect(pushed).toEqual(["/articles/agent-loop-pattern"]);
   });
 });

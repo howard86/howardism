@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { createAgent } from "@ui-sdk/react/agent";
 
 import { resolveTapAction } from "@/app/(blog)/articles/[slug]/tap-scroll-zones";
 import {
@@ -39,7 +40,7 @@ afterEach(() => {
   resetReadingStoreCache();
 });
 
-const READER_SETTINGS_LABEL = /display and language/iu;
+const READER_SETTINGS_LABEL = "Display and language";
 const FOCUS_LABEL = /hide the site bar/iu;
 
 // ── InitTweaksScript ────────────────────────────────────────────────────────
@@ -217,6 +218,33 @@ describe("reader-settings", () => {
     ).not.toBeNull();
   });
 
+  it("lets an SDK agent open display settings and change the theme", async () => {
+    const agent = createAgent();
+    render(
+      <TweaksProvider>
+        <ReaderSettings />
+      </TweaksProvider>
+    );
+
+    const [, opened] = await Promise.all([
+      screen.findByRole("dialog", { name: READER_SETTINGS_LABEL }),
+      agent.act({
+        steps: [
+          { action: "setOpen", args: [true], ref: READER_SETTINGS_LABEL },
+        ],
+      }),
+    ]);
+    expect(opened.ok, opened.error?.message).toBe(true);
+
+    const [, changed] = await Promise.all([
+      waitFor(() => expect(readStorage().mode).toBe("dark")),
+      agent.act({
+        steps: [{ action: "setValue", args: ["Dark"], ref: "Select theme" }],
+      }),
+    ]);
+    expect(changed.ok, changed.error?.message).toBe(true);
+  });
+
   it("shows theme and text size on non-article pages and applies theme", async () => {
     pathname = "/";
     render(
@@ -228,17 +256,19 @@ describe("reader-settings", () => {
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
     expect(
-      await screen.findByRole("group", { name: "Select theme" })
+      await screen.findByRole("radiogroup", { name: "Select theme" })
     ).not.toBeNull();
     expect(
-      screen.getByRole("group", { name: "Select text size" })
+      screen.getByRole("radiogroup", { name: "Select text size" })
     ).not.toBeNull();
     expect(
       screen.getByRole("region", { name: "Language · 語言" })
     ).not.toBeNull();
     expect(screen.queryByRole("region", { name: "Focus mode" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Reading data" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Dark" }));
+    fireEvent.keyDown(screen.getByRole("radio", { name: "Light" }), {
+      key: "ArrowRight",
+    });
     await waitFor(() =>
       expect(document.documentElement.classList.contains("dark")).toBe(true)
     );
@@ -349,11 +379,7 @@ describe("reader-settings", () => {
     );
     const dialog = await screen.findByRole("dialog");
     expect(dialog.classList.contains("overflow-y-auto")).toBe(true);
-    expect(
-      dialog.classList.contains(
-        "max-h-(--radix-popover-content-available-height)"
-      )
-    ).toBe(true);
+    expect(dialog.classList.contains("max-h-(--available-height)")).toBe(true);
     const link = within(dialog).getByRole("link", { name: "繁體中文文章 →" });
     expect(link.getAttribute("href")).toBe("/zh-TW/articles");
   });
@@ -409,7 +435,7 @@ describe("reader-settings", () => {
     );
     const btn = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
     fireEvent.click(btn);
-    fireEvent.click(await screen.findByRole("button", { name: FOCUS_LABEL }));
+    fireEvent.click(await screen.findByRole("switch", { name: FOCUS_LABEL }));
 
     await waitFor(() =>
       expect(btn.getAttribute("aria-expanded")).toBe("false")

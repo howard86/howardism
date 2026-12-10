@@ -1,42 +1,42 @@
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@howardism/design-system";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@howardism/design-system";
 
 export const Default = () => (
   <Tabs className="w-96" defaultValue="notes">
-    <TabsList>
-      <TabsTrigger value="notes">Notes</TabsTrigger>
-      <TabsTrigger value="sources">Sources</TabsTrigger>
-      <TabsTrigger value="questions">Questions</TabsTrigger>
+    <TabsList aria-label="Domain information">
+      <TabsTab value="notes">Notes</TabsTab>
+      <TabsTab value="sources">Sources</TabsTab>
+      <TabsTab value="questions">Questions</TabsTab>
     </TabsList>
-    <TabsContent value="notes">
+    <TabsPanel value="notes">
       <p className="text-sm">
         42 notes in Evals & Benchmarks, revised 23 Nov 2026.
       </p>
-    </TabsContent>
-    <TabsContent value="sources">
+    </TabsPanel>
+    <TabsPanel value="sources">
       <p className="text-sm">118 sources cited across this domain.</p>
-    </TabsContent>
-    <TabsContent value="questions">
+    </TabsPanel>
+    <TabsPanel value="questions">
       <p className="text-sm">9 open questions.</p>
-    </TabsContent>
+    </TabsPanel>
   </Tabs>
 );
 
 export const LineVariant = () => (
   <Tabs className="w-96" defaultValue="sources">
-    <TabsList variant="line">
-      <TabsTrigger value="notes">Notes</TabsTrigger>
-      <TabsTrigger value="sources">Sources</TabsTrigger>
-      <TabsTrigger disabled value="questions">
+    <TabsList aria-label="Domain information" variant="line">
+      <TabsTab value="notes">Notes</TabsTab>
+      <TabsTab value="sources">Sources</TabsTab>
+      <TabsTab disabled value="questions">
         Questions
-      </TabsTrigger>
+      </TabsTab>
     </TabsList>
-    <TabsContent value="sources">
+    <TabsPanel value="notes">
+      <p className="text-sm">
+        42 notes in Evals & Benchmarks, revised 23 Nov 2026.
+      </p>
+    </TabsPanel>
+    <TabsPanel value="sources">
       <p className="text-sm">118 sources cited across this domain.</p>
-    </TabsContent>
+    </TabsPanel>
   </Tabs>
 );

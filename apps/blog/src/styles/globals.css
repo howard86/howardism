@@ -1,8 +1,64 @@
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
+@import "@ui-sdk/core/web.css" layer(components);
 @import "../../../../packages/ui/src/styles/globals.css";
 @import "./prism.css";
 
 @layer theme, base, components, utilities;
+
+:root {
+  --ui-background: var(--background);
+  --ui-foreground: var(--foreground);
+  --ui-muted: var(--muted);
+  --ui-muted-foreground: var(--muted-foreground);
+  --ui-border: var(--border);
+  --ui-input: var(--input);
+  --ui-primary: var(--primary);
+  --ui-primary-foreground: var(--primary-foreground);
+  --ui-destructive: var(--destructive);
+  --ui-ring: var(--ring);
+  --ui-ring-border: var(--ring);
+  --ui-shadow: var(--shadow-paper);
+  --ui-radius: var(--radius);
+  --ui-font-sans: var(--font-body);
+  --ui-font-mono: var(--font-mono);
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+
+@layer components.ui-sdk {
+  :is(a, code, hr, kbd, summary):not([data-slot]) {
+    all: revert-layer;
+  }
+
+  /* Revert the vendor layer at higher specificity than its hover, icon and touch styles. */
+  [data-appearance="editorial"][data-appearance][data-appearance][data-slot] {
+    &,
+    &::before,
+    &::after {
+      all: revert-layer;
+    }
+  }
+}
+
+@layer components {
+  :where(
+    [data-appearance="editorial"][data-slot="drawer-backdrop"][data-hidden]
+  ) {
+    display: none;
+  }
+
+  :where(
+    :is(a, summary):not([data-slot]),
+    [data-appearance="editorial"][data-slot]
+  ):focus-visible {
+    outline: 4px solid var(--ring);
+    outline-offset: 0;
+  }
+}
 
 @layer base {
   body {

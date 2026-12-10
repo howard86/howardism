@@ -1,9 +1,6 @@
 // The design system Claude Design builds with: every @howardism/ui family plus
 // the blog's editorial pieces. Built into dist/ by build.ts.
 
-// Form and FormField read react-hook-form's context, so a design needs useForm
-// from the same copy the bundle ships.
-export { useForm } from "react-hook-form";
 export {
   DOMAIN_META,
   DOMAIN_ORDER,
@@ -23,7 +20,8 @@ export * from "../../packages/ui/src/components/button";
 export * from "../../packages/ui/src/components/card";
 export * from "../../packages/ui/src/components/command";
 export * from "../../packages/ui/src/components/dialog";
-export * from "../../packages/ui/src/components/form";
+export * from "../../packages/ui/src/components/drawer";
+export * from "../../packages/ui/src/components/field";
 export * from "../../packages/ui/src/components/hover-card";
 export * from "../../packages/ui/src/components/input";
 export * from "../../packages/ui/src/components/label";
@@ -32,7 +30,6 @@ export * from "../../packages/ui/src/components/popover";
 export * from "../../packages/ui/src/components/scroll-area";
 export * from "../../packages/ui/src/components/select";
 export * from "../../packages/ui/src/components/separator";
-export * from "../../packages/ui/src/components/sheet";
 export * from "../../packages/ui/src/components/tabs";
 export * from "../../packages/ui/src/components/textarea";
 export * from "../../packages/ui/src/components/toggle";

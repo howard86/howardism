@@ -6,9 +6,10 @@ import {
   BookmarkCheck01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { Toggle, ToggleIcon } from "@ui-sdk/react/toggle";
 import { useCallback, useEffect, useState } from "react";
 
-import { getSavedSlugSet, toggleSave } from "@/lib/reading-store";
+import { isSaved, toggleSave } from "@/lib/reading-store";
 
 interface SaveButtonProps {
   className?: string;
@@ -40,34 +41,44 @@ export function SaveButton({
   const [saved, setSaved] = useState(initialSaved ?? false);
 
   useEffect(() => {
-    setSaved(initialSaved ?? getSavedSlugSet().has(slug));
+    setSaved(initialSaved ?? isSaved(slug));
   }, [slug, initialSaved]);
 
-  const handleClick = useCallback(() => {
-    const next = toggleSave(slug);
-    setSaved(next);
-    onToggle?.(next);
-  }, [slug, onToggle]);
+  const handlePressedChange = useCallback(
+    (next: boolean) => {
+      if (isSaved(slug) !== next) {
+        toggleSave(slug);
+      }
+      setSaved(next);
+      onToggle?.(next);
+    },
+    [slug, onToggle]
+  );
 
   return (
-    <button
+    <Toggle
       aria-label={saved ? "Saved for later — remove" : "Save for later"}
-      aria-pressed={saved}
       className={cn(
-        "text-foreground-subtle hover:text-brand aria-pressed:text-brand inline-flex shrink-0 items-center gap-1.5 rounded-full transition-colors",
+        "text-foreground-subtle hover:text-brand data-pressed:text-brand inline-flex shrink-0 items-center gap-1.5 rounded-full transition-colors",
         showLabel
-          ? "border-border aria-pressed:border-brand/40 border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.16em] uppercase"
+          ? "border-border data-pressed:border-brand/40 border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.16em] uppercase"
           : "size-7 justify-center",
         className
       )}
-      onClick={handleClick}
-      type="button"
+      data-agent-confirm={
+        saved ? "Removes this article from your saved list" : undefined
+      }
+      data-appearance="editorial"
+      onPressedChange={handlePressedChange}
+      pressed={saved}
     >
-      <HugeiconsIcon
-        className="size-[18px]"
-        icon={saved ? BookmarkCheck01Icon : BookmarkAdd01Icon}
-      />
+      <ToggleIcon>
+        <HugeiconsIcon
+          className="size-[18px]"
+          icon={saved ? BookmarkCheck01Icon : BookmarkAdd01Icon}
+        />
+      </ToggleIcon>
       {showLabel ? <span>{saved ? "Saved" : "Save"}</span> : null}
-    </button>
+    </Toggle>
   );
 }

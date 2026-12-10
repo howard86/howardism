@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@ui-sdk/react/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ArticleScrollFrame } from "@/hooks/use-article-scroll";
 import {
@@ -173,22 +174,22 @@ export function ResumeReading({ headings, slug }: ResumeReadingProps) {
 
   return (
     <div className="bg-card shadow-paper-lg fixed right-[max(1.25rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-1 rounded-full border border-[var(--article-accent,var(--brand))] px-1 py-1">
-      <button
+      <Button
         className="hover:text-foreground rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] text-[var(--article-accent,var(--brand))] uppercase transition-colors"
+        data-appearance="editorial"
         onClick={handleResume}
-        type="button"
       >
         Resume · {Math.round(resume.pct * 100)}%{" "}
         <span aria-hidden="true">↓</span>
-      </button>
-      <button
+      </Button>
+      <Button
         aria-label="Dismiss resume"
         className="text-foreground-subtle hover:text-foreground flex size-6 items-center justify-center rounded-full transition-colors"
+        data-appearance="editorial"
         onClick={dismiss}
-        type="button"
       >
         <span aria-hidden="true">×</span>
-      </button>
+      </Button>
     </div>
   );
 }

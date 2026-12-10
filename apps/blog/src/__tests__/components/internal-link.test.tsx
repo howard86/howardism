@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { settle } from "@ui-sdk/core/testing";
 import type { ArticlePreview } from "@/components/internal-link";
 import {
   InternalLink,
@@ -72,16 +79,23 @@ describe("InternalLink — fallback paths", () => {
 });
 
 describe("InternalLink — popover path", () => {
-  it("wires the trigger with aria-describedby pointing at the preview content", () => {
+  it("gives repeated previews of the same article distinct description IDs", () => {
     render(
-      <InternalLink href="/articles/claude-code" previewMeta={PREVIEW_META}>
-        Claude Code
-      </InternalLink>
+      <>
+        <InternalLink href="/articles/claude-code" previewMeta={PREVIEW_META}>
+          Claude Code
+        </InternalLink>
+        <InternalLink href="/articles/claude-code" previewMeta={PREVIEW_META}>
+          Claude Code
+        </InternalLink>
+      </>
     );
 
-    const trigger = screen.getByRole("link", { name: "Claude Code" });
-    const describedBy = trigger.getAttribute("aria-describedby");
-    expect(describedBy).toBe("internal-link-preview-claude-code");
+    const ids = screen
+      .getAllByRole("link", { name: "Claude Code" })
+      .map((link) => link.getAttribute("aria-describedby"));
+    expect(ids.every(Boolean)).toBe(true);
+    expect(new Set(ids).size).toBe(2);
   });
 
   it("treats a trailing slash current article path as the same article", async () => {
@@ -114,14 +128,18 @@ describe("InternalLink — popover path", () => {
       </InternalLink>
     );
 
+    await act(settle);
     const trigger = screen.getByRole("link", { name: "Claude Code" });
-    fireEvent.focus(trigger);
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    act(() => trigger.focus());
 
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog.id).toBe("internal-link-preview-claude-code");
-    expect(dialog.textContent).toContain("Claude Code");
-    expect(dialog.textContent).toContain("Entity");
-    expect(dialog.textContent).toContain("Read →");
+    await screen.findByText("Read →");
+    const preview = document.getElementById(
+      trigger.getAttribute("aria-describedby") ?? ""
+    );
+    expect(preview).toBeTruthy();
+    expect(preview?.textContent).toContain("Claude Code");
+    expect(preview?.textContent).toContain("Entity");
   });
 });
 

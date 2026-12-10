@@ -1,6 +1,8 @@
 import {
   Button,
   Dialog,
+  DialogBackdrop,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -11,9 +13,10 @@ import {
 
 export const ClearReadingData = () => (
   <Dialog defaultOpen>
-    <DialogTrigger asChild>
-      <Button variant="outline">Clear reading data</Button>
+    <DialogTrigger render={<Button variant="outline" />}>
+      Clear reading data
     </DialogTrigger>
+    <DialogBackdrop />
     <DialogContent>
       <DialogHeader>
         <DialogTitle>Clear reading data?</DialogTitle>
@@ -23,9 +26,23 @@ export const ClearReadingData = () => (
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <Button variant="outline">Cancel</Button>
-        <Button variant="destructive">Clear data</Button>
+        <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+        <DialogClose render={<Button variant="destructive" />} value="confirm">
+          Clear data
+        </DialogClose>
       </DialogFooter>
+      <DialogClose
+        aria-label="Close"
+        render={
+          <Button
+            className="absolute top-3 right-3"
+            size="icon-sm"
+            variant="ghost"
+          />
+        }
+      >
+        <span aria-hidden="true">×</span>
+      </DialogClose>
     </DialogContent>
   </Dialog>
 );

@@ -62,9 +62,8 @@ function seedSaved(): void {
   );
 }
 
-/** Radix tabs activate on focus, not click. */
 async function openSavedTab(): Promise<void> {
-  fireEvent.focusIn(await screen.findByRole("tab", { name: SAVED_TAB }));
+  fireEvent.click(await screen.findByRole("tab", { name: SAVED_TAB }));
 }
 
 describe("SaveButton", () => {

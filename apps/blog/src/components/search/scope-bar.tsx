@@ -1,3 +1,4 @@
+import { Toggle } from "@ui-sdk/react/toggle";
 import { useCallback } from "react";
 
 import {
@@ -88,20 +89,20 @@ function FacetChip({
   facet: Facet;
   onSelect: (next: Scope | null) => void;
 }) {
-  const handleClick = useCallback(
-    () => onSelect(active ? null : facet),
-    [active, facet, onSelect]
+  const handlePressedChange = useCallback(
+    (pressed: boolean) => onSelect(pressed ? facet : null),
+    [facet, onSelect]
   );
   return (
-    <button
-      aria-pressed={active}
+    <Toggle
       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] tracking-[0.1em] uppercase transition-colors ${
         active
           ? "bg-brand text-background"
           : "bg-muted text-foreground-subtle hover:text-foreground"
       }`}
-      onClick={handleClick}
-      type="button"
+      data-appearance="editorial"
+      onPressedChange={handlePressedChange}
+      pressed={active}
     >
       {facet.field === "domain" && !active ? (
         <DomainDot
@@ -113,7 +114,7 @@ function FacetChip({
       <span className={active ? "opacity-70" : "opacity-50"}>
         {facet.count}
       </span>
-    </button>
+    </Toggle>
   );
 }
 
@@ -135,7 +136,7 @@ export function ScopeBar({
   articleActive?: boolean;
   articleCount?: number;
   hasArticle?: boolean;
-  onArticleSelect?: () => void;
+  onArticleSelect?: (pressed: boolean) => void;
   facets: Facet[];
   onSelect: (next: Scope | null) => void;
   scope: Scope | null;
@@ -147,17 +148,17 @@ export function ScopeBar({
   return (
     <div className="border-border flex flex-wrap gap-1.5 border-b px-3 py-2.5">
       {hasArticle ? (
-        <button
-          aria-pressed={articleActive}
+        <Toggle
           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] tracking-[0.1em] uppercase transition-colors ${articleActive ? "bg-brand text-background" : "bg-muted text-foreground-subtle hover:text-foreground"}`}
-          onClick={onArticleSelect}
-          type="button"
+          data-appearance="editorial"
+          onPressedChange={onArticleSelect}
+          pressed={articleActive}
         >
           This article
           <span aria-live="polite" className="opacity-70">
             {articleCount}
           </span>
-        </button>
+        </Toggle>
       ) : null}
       {facets.map((facet) => (
         <FacetChip
