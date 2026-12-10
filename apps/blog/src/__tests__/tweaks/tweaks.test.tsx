@@ -9,6 +9,8 @@ import {
 } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
 import type { ReactNode } from "react";
+import { StrictMode } from "react";
+import { renderToString } from "react-dom/server";
 
 import { resolveTapAction } from "@/app/(blog)/articles/[slug]/tap-scroll-zones";
 import type { ArticleNav } from "@/components/article-nav-context";
@@ -104,6 +106,21 @@ function TweaksDisplay() {
   );
 }
 
+function UpdateTweaks() {
+  const { setFocusMode, setMode, setTapToScroll, setTextSize } = useTweaks();
+  function update() {
+    setFocusMode(true);
+    setMode("light");
+    setTapToScroll(false);
+    setTextSize("s");
+  }
+  return (
+    <button onClick={update} type="button">
+      Update tweaks
+    </button>
+  );
+}
+
 describe("tweaks-provider", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -157,6 +174,61 @@ describe("tweaks-provider", () => {
     );
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(document.documentElement.dataset.textSize).toBe("l");
+  });
+
+  it("hydrates from server defaults, restores preferences, and persists mutations once", () => {
+    const stored = {
+      ...DEFAULT_TWEAKS,
+      mode: "dark",
+      textSize: "l",
+      tapToScroll: true,
+    };
+    localStorage.setItem(TWEAKS_STORAGE_KEY, JSON.stringify(stored));
+    const app = (
+      <StrictMode>
+        <TweaksProvider>
+          <TweaksDisplay />
+          <UpdateTweaks />
+        </TweaksProvider>
+      </StrictMode>
+    );
+    const container = document.createElement("div");
+    document.body.append(container);
+    const setItem = localStorage.setItem.bind(localStorage);
+    const write = mock(setItem);
+    Object.defineProperty(localStorage, "setItem", { value: write });
+    const recover = mock();
+    try {
+      container.innerHTML = renderToString(app);
+      expect(container.textContent).toContain("light/m/false");
+      expect(document.documentElement.classList.contains("dark")).toBe(false);
+      render(app, { container, hydrate: true, onRecoverableError: recover });
+
+      expect(recover).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      expect(screen.getByTestId("tweaks-display").textContent).toBe(
+        "dark/l/true"
+      );
+      expect(document.documentElement.classList.contains("dark")).toBe(true);
+      expect(document.documentElement.dataset.textSize).toBe("l");
+
+      const update = screen.getByRole("button", { name: "Update tweaks" });
+      fireEvent.click(update);
+      fireEvent.click(update);
+      expect(write).toHaveBeenCalledTimes(4);
+      expect(readStorage()).toEqual({
+        ...DEFAULT_TWEAKS,
+        focusMode: true,
+        textSize: "s",
+      });
+      expect(screen.getByTestId("tweaks-display").textContent).toBe(
+        "light/s/false"
+      );
+      expect(document.documentElement.classList.contains("dark")).toBe(false);
+      expect(document.documentElement.dataset.textSize).toBe("s");
+    } finally {
+      Object.defineProperty(localStorage, "setItem", { value: setItem });
+    }
   });
 
   it("falls back to defaults on malformed JSON in storage", async () => {

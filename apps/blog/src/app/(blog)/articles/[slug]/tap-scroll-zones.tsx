@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
-
+import { useArticleNav } from "@/components/article-nav-context";
 import { useTweaks } from "@/components/tweaks/tweaks-provider";
 
 const EDGE_BAND = 0.22; // top/bottom 22% of the viewport are tap zones
 const SCROLL_FRACTION = 0.9; // scroll ~90% of a screen, keeping ~10% overlap
 const MOVE_THRESHOLD_PX = 10; // beyond this a pointer is a drag/selection, not a tap
 const INTERACTIVE_SELECTOR =
-  "a, button, summary, label, input, textarea, select, [role]";
+  'a, button, summary, label, input, textarea, select, [role], [contenteditable]:not([contenteditable="false"]), [tabindex], audio[controls], video[controls]';
 
 export type TapAction = "up" | "down" | "none";
 
@@ -40,62 +39,94 @@ export function resolveTapAction({
   return "none";
 }
 
-/**
- * E-reader tap-to-scroll. Touch devices only, opt-in via Tweaks. A tap in the
- * top edge band scrolls up ~90vh, the bottom band scrolls down; taps on links/
- * controls follow them (no overlay — we listen and conditionally act). Renders
- * nothing.
- */
-export function TapScrollZones() {
-  const { state } = useTweaks();
-  const enabled = state.tapToScroll;
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element && target.closest(INTERACTIVE_SELECTOR) !== null
+  );
+}
 
-  useEffect(() => {
-    if (!enabled) {
+function attachTapZones(node: HTMLSpanElement | null) {
+  if (!node) {
+    return;
+  }
+  const doc = node.ownerDocument;
+  const view = doc.defaultView;
+  if (!view) {
+    return;
+  }
+  const coarse = view.matchMedia("(pointer: coarse)");
+  let start: { pointerId: number; x: number; y: number } | null = null;
+
+  const onPointerDown = (event: PointerEvent) => {
+    start = null;
+    if (
+      !(coarse.matches && event.isPrimary) ||
+      event.pointerType !== "touch" ||
+      event.button !== 0 ||
+      isInteractiveTarget(event.target)
+    ) {
       return;
     }
-    if (!window.matchMedia("(pointer: coarse)").matches) {
+    start = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+  };
+
+  const moved = (event: PointerEvent, origin: NonNullable<typeof start>) =>
+    Math.abs(event.clientX - origin.x) > MOVE_THRESHOLD_PX ||
+    Math.abs(event.clientY - origin.y) > MOVE_THRESHOLD_PX;
+
+  const onPointerMove = (event: PointerEvent) => {
+    if (start?.pointerId === event.pointerId && moved(event, start)) {
+      start = null;
+    }
+  };
+  const onPointerCancel = (event: PointerEvent) => {
+    if (start?.pointerId === event.pointerId) {
+      start = null;
+    }
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (!start || start.pointerId !== event.pointerId) {
       return;
     }
-
-    let startX = 0;
-    let startY = 0;
-
-    const onPointerDown = (e: PointerEvent) => {
-      startX = e.clientX;
-      startY = e.clientY;
-    };
-
-    const onPointerUp = (e: PointerEvent) => {
-      const moved =
-        Math.abs(e.clientX - startX) > MOVE_THRESHOLD_PX ||
-        Math.abs(e.clientY - startY) > MOVE_THRESHOLD_PX;
-      const isInteractive =
-        e.target instanceof Element &&
-        e.target.closest(INTERACTIVE_SELECTOR) !== null;
-      const action = resolveTapAction({
-        clientY: e.clientY,
-        viewportHeight: window.innerHeight,
-        isInteractive,
-        moved,
-      });
-      if (action === "none") {
-        return;
-      }
-      const delta = window.innerHeight * SCROLL_FRACTION;
-      window.scrollBy({
+    const origin = start;
+    start = null;
+    if (
+      !(coarse.matches && event.isPrimary) ||
+      doc.getSelection()?.isCollapsed === false
+    ) {
+      return;
+    }
+    const action = resolveTapAction({
+      clientY: event.clientY,
+      viewportHeight: view.innerHeight,
+      isInteractive: isInteractiveTarget(event.target),
+      moved: moved(event, origin),
+    });
+    if (action !== "none") {
+      const delta = view.innerHeight * SCROLL_FRACTION;
+      view.scrollBy({
         top: action === "up" ? -delta : delta,
         behavior: "smooth",
       });
-    };
+    }
+  };
 
-    document.addEventListener("pointerdown", onPointerDown, { passive: true });
-    document.addEventListener("pointerup", onPointerUp, { passive: true });
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("pointerup", onPointerUp);
-    };
-  }, [enabled]);
+  doc.addEventListener("pointerdown", onPointerDown, { passive: true });
+  doc.addEventListener("pointermove", onPointerMove, { passive: true });
+  doc.addEventListener("pointercancel", onPointerCancel, { passive: true });
+  doc.addEventListener("pointerup", onPointerUp, { passive: true });
+  return () => {
+    doc.removeEventListener("pointerdown", onPointerDown);
+    doc.removeEventListener("pointermove", onPointerMove);
+    doc.removeEventListener("pointercancel", onPointerCancel);
+    doc.removeEventListener("pointerup", onPointerUp);
+  };
+}
 
-  return null;
+export function TapScrollZones() {
+  const nav = useArticleNav();
+  const { state } = useTweaks();
+  return state.tapToScroll ? (
+    <span hidden key={nav?.slug} ref={attachTapZones} />
+  ) : null;
 }
