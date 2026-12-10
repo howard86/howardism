@@ -114,6 +114,8 @@ describe("QuestionsWorklist", () => {
       "?q=benchmark&domain=evals-and-benchmarks"
     );
     expect(lines()).not.toContain("Who first published");
+    fireEvent.input(searchBox(), { target: { value: "d" } });
+    fireEvent.input(searchBox(), { target: { value: "dri" } });
     fireEvent.input(searchBox(), { target: { value: "drift" } });
     expect(searchBox().value).toBe("drift");
 
@@ -139,6 +141,12 @@ describe("QuestionsWorklist", () => {
     expect(lines()).not.toContain("Who first published");
     await traverse(
       () => window.history.forward(),
+      "?q=drift&domain=evals-and-benchmarks"
+    );
+    expect(searchBox().value).toBe("drift");
+    fireEvent.input(searchBox(), { target: { value: "rerun" } });
+    await traverse(
+      () => window.history.back(),
       "?q=drift&domain=evals-and-benchmarks"
     );
     expect(searchBox().value).toBe("drift");

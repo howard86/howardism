@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
+import { BlogShell } from "@/app/(blog)/(layout)/blog-shell";
 import { TapScrollZones } from "@/app/(blog)/articles/[slug]/tap-scroll-zones";
 import { ArticleNavProvider } from "@/components/article-nav-context";
 import { TweaksProvider, useTweaks } from "@/components/tweaks/tweaks-provider";
@@ -38,6 +39,9 @@ function Article() {
       <TapScrollZones />
       <p data-testid="body">Article text</p>
       <a href="#heading">Article link</a>
+      <div data-testid="focus-target" tabIndex={-1}>
+        Programmatically focusable content
+      </div>
       <button onClick={() => setTapToScroll(false)} type="button">
         Turn taps off
       </button>
@@ -98,7 +102,13 @@ describe("TapScrollZones pointer handling", () => {
   });
 
   it("scrolls only for coarse primary touch taps in the edge bands", () => {
-    render(articlePage());
+    render(
+      <TweaksProvider>
+        <BlogShell articleNav={{ headings: [], slug: "first" }}>
+          <Article />
+        </BlogShell>
+      </TweaksProvider>
+    );
     const body = screen.getByTestId("body");
     coarse = false;
     tap(body);
@@ -107,6 +117,7 @@ describe("TapScrollZones pointer handling", () => {
     tap(body, { isPrimary: false });
     tap(body, { clientY: 500 });
     tap(screen.getByRole("link", { name: "Article link" }));
+    tap(screen.getByTestId("focus-target"));
     expect(scroll).not.toHaveBeenCalled();
 
     tap(body);

@@ -7,7 +7,7 @@ const EDGE_BAND = 0.22; // top/bottom 22% of the viewport are tap zones
 const SCROLL_FRACTION = 0.9; // scroll ~90% of a screen, keeping ~10% overlap
 const MOVE_THRESHOLD_PX = 10; // beyond this a pointer is a drag/selection, not a tap
 const INTERACTIVE_SELECTOR =
-  'a, button, summary, label, input, textarea, select, [role], [contenteditable]:not([contenteditable="false"]), [tabindex], audio[controls], video[controls]';
+  'a, button, summary, label, input, textarea, select, [role], [contenteditable]:not([contenteditable="false"]), [tabindex]:not(main#main-content[tabindex="-1"]), audio[controls], video[controls]';
 
 export type TapAction = "up" | "down" | "none";
 

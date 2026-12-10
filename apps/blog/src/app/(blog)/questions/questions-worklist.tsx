@@ -43,15 +43,6 @@ const WHITESPACE = /\s+/u;
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/gu;
 const QUESTIONS_HISTORY_CHANGE = "questions:history-change";
 
-function subscribeToSearch(onChange: () => void) {
-  window.addEventListener("popstate", onChange);
-  window.addEventListener(QUESTIONS_HISTORY_CHANGE, onChange);
-  return () => {
-    window.removeEventListener("popstate", onChange);
-    window.removeEventListener(QUESTIONS_HISTORY_CHANGE, onChange);
-  };
-}
-
 const getSearch = () => window.location.search;
 const getServerSearch = () => "";
 
@@ -67,7 +58,8 @@ function readFilters(search: string) {
 }
 
 function updateFilters(
-  changes: Partial<Record<"q" | "kind" | "domain" | "sort", string | null>>
+  changes: Partial<Record<"q" | "kind" | "domain" | "sort", string | null>>,
+  replace = false
 ) {
   const url = new URL(window.location.href);
   for (const [name, value] of Object.entries(changes)) {
@@ -78,17 +70,18 @@ function updateFilters(
     }
   }
   if (url.href !== window.location.href) {
-    window.history.pushState(null, "", url);
+    if (replace) {
+      window.history.replaceState(null, "", url);
+    } else {
+      window.history.pushState(null, "", url);
+    }
     window.dispatchEvent(new Event(QUESTIONS_HISTORY_CHANGE));
+    return url.href;
   }
 }
 
 function clearAll() {
   updateFilters({ q: null, kind: null, domain: null });
-}
-
-function handleQueryChange(value: string) {
-  updateFilters({ q: value });
 }
 
 function handleBucketChange([next]: TriageBucket[]) {
@@ -191,6 +184,27 @@ export function QuestionsWorklist({
 }: {
   concepts: OpenQuestionConcept[];
 }) {
+  // The first edit makes the previous view reachable via Back. Subsequent
+  // edits replace that entry until focus leaves or the current URL changes.
+  const lastQueryEdit = useRef<string | undefined>(undefined);
+  const endQueryEdit = useCallback(() => {
+    lastQueryEdit.current = undefined;
+  }, []);
+  const subscribeToSearch = useCallback(
+    (onChange: () => void) => {
+      const restore = () => {
+        endQueryEdit();
+        onChange();
+      };
+      window.addEventListener("popstate", restore);
+      window.addEventListener(QUESTIONS_HISTORY_CHANGE, onChange);
+      return () => {
+        window.removeEventListener("popstate", restore);
+        window.removeEventListener(QUESTIONS_HISTORY_CHANGE, onChange);
+      };
+    },
+    [endQueryEdit]
+  );
   const search = useSyncExternalStore(
     subscribeToSearch,
     getSearch,
@@ -198,6 +212,13 @@ export function QuestionsWorklist({
   );
   const { query, bucket, domain, sort } = readFilters(search);
   const inputRef = useRef<HTMLInputElement>(null);
+  const handleQueryChange = useCallback((value: string) => {
+    const replace = lastQueryEdit.current === window.location.href;
+    const updated = updateFilters({ q: value }, replace);
+    if (updated) {
+      lastQueryEdit.current = updated;
+    }
+  }, []);
 
   const stanzas = useMemo(() => buildStanzas(concepts), [concepts]);
 
@@ -297,6 +318,7 @@ export function QuestionsWorklist({
               aria-label="Search open questions"
               className="font-body text-foreground placeholder:text-foreground-subtle min-w-0 flex-1 bg-transparent text-[15px] outline-none"
               data-appearance="editorial"
+              onBlur={endQueryEdit}
               onKeyDown={handleQueryKeyDown}
               onValueChange={handleQueryChange}
               placeholder="a word in the question, or a concept…"

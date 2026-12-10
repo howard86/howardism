@@ -451,6 +451,20 @@ function ShelfLists({ data }: { data: ShelfData }) {
   const [compareMode, setCompareMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
 
+  const selectableSlugs = useMemo(() => {
+    const slugs = new Set(data.saved.map(({ meta }) => meta.slug));
+    for (const row of data.history) {
+      if (row.kind !== "deleted") {
+        slugs.add(row.slug);
+      }
+    }
+    return slugs;
+  }, [data.history, data.saved]);
+
+  if (selected.some((slug) => !selectableSlugs.has(slug))) {
+    setSelected(selected.filter((slug) => selectableSlugs.has(slug)));
+  }
+
   const selection: ListSelection = useMemo(
     () => ({
       selectedSlugs: new Set(selected),
@@ -469,11 +483,6 @@ function ShelfLists({ data }: { data: ShelfData }) {
     [selected]
   );
   const rowSelection = compareMode ? selection : undefined;
-
-  const handleRemove = useCallback((slug: string) => {
-    removeFromHistory(slug);
-    setSelected((current) => current.filter((entry) => entry !== slug));
-  }, []);
 
   const historyRows = useMemo(
     () =>
@@ -505,9 +514,9 @@ function ShelfLists({ data }: { data: ShelfData }) {
         grouped,
         now: Date.now(),
         selection: rowSelection,
-        onRemove: handleRemove,
+        onRemove: removeFromHistory,
       }),
-    [historyRows, grouped, rowSelection, handleRemove]
+    [historyRows, grouped, rowSelection]
   );
 
   const startCompare = useCallback(() => {

@@ -352,6 +352,51 @@ describe("ShelfTabs history tab", () => {
     expect(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]")).toEqual([]);
   });
 
+  it("keeps a selection until its article disappears from both lists", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4 },
+      { slug: "gamma", pct: 0.5 },
+    ]);
+    seedSaved(["alpha"]);
+    render(<ShelfTabs />);
+
+    const checkbox = (title: string) =>
+      screen.getByRole("checkbox", {
+        name: `Select ${title} Article to compare`,
+      });
+    fireEvent.click(await screen.findByRole("button", { name: "Select" }));
+    fireEvent.click(checkbox("Alpha"));
+    fireEvent.click(checkbox("Beta"));
+    fireEvent.click(checkbox("Gamma"));
+    expect(screen.getByRole("button", { name: "Compare (3) →" })).toBeDefined();
+
+    act(() => {
+      seedHistory([
+        { slug: "beta", pct: 0.4 },
+        { slug: "gamma", pct: 0.5 },
+      ]);
+      window.dispatchEvent(new StorageEvent("storage", { key: HISTORY_KEY }));
+    });
+    expect(screen.getByRole("button", { name: "Compare (3) →" })).toBeDefined();
+
+    act(() => {
+      localStorage.removeItem(SAVED_KEY);
+      window.dispatchEvent(new StorageEvent("storage", { key: SAVED_KEY }));
+    });
+    expect(screen.getByRole("button", { name: "Compare (2) →" })).toBeDefined();
+
+    act(() => recordProgress("alpha", 0.6));
+    expect(
+      screen.getByRole("checkbox", {
+        checked: false,
+        name: "Select Alpha Article to compare",
+      })
+    ).toBeDefined();
+    fireEvent.click(checkbox("Alpha"));
+    expect(screen.getByRole("button", { name: "Compare (3) →" })).toBeDefined();
+  });
+
   it("tags an archived read and still links it", async () => {
     seedHistory([{ slug: "gamma", pct: 0.5 }]);
     render(<ShelfTabs />);
