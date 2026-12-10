@@ -5,14 +5,13 @@ import { getImageProps } from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { preload } from "react-dom";
 
-import { PublishArticleNav } from "@/components/article-nav-context";
 import { DiscPageHeader } from "@/components/howardism/disc-page-header";
 import { DomainLabel } from "@/components/howardism/domain-label";
 import { SubjectChipList } from "@/components/howardism/subject-chip-list";
 import { InternalLink } from "@/components/internal-link";
 import { SaveButton } from "@/components/save-button";
 import { formatDate } from "@/utils/time";
-import { PlatePage } from "../../_shell/plate-page";
+import { PlateContent } from "../../_shell/plate-page";
 import { PLATE_META } from "../../plate-meta";
 import { DOMAIN_META } from "../domain-meta";
 import { kindHasDropCap } from "../kind-meta";
@@ -368,19 +367,13 @@ export function ArticleLayout({
   );
 
   return (
-    <PlatePage
+    <PlateContent
       header="none"
       plate="domains"
       rail
       style={{ "--article-accent": accent } as CSSProperties}
       width="index"
     >
-      <PublishArticleNav
-        headings={headings}
-        readingTime={meta.readingTime}
-        slug={slug}
-        translationHref={translationHref}
-      />
       <TapScrollZones />
       <ResumeReading headings={headings} slug={slug} />
       <div className="rail:grid-cols-[minmax(0,720px)_320px] grid gap-12">
@@ -396,6 +389,6 @@ export function ArticleLayout({
 
         <ArticleRail headings={headings} slug={slug} />
       </div>
-    </PlatePage>
+    </PlateContent>
   );
 }

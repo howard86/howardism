@@ -11,8 +11,7 @@ interface LocaleLayoutProps {
 /**
  * Guards the prefixed-locale subtree: only `/zh-TW/...` is valid (en is served
  * unprefixed by the sibling routes). Any other first segment 404s, so this
- * dynamic segment never shadows real paths. Chrome (Header/Footer) is inherited
- * from the parent (blog) layout.
+ * dynamic segment never shadows real paths.
  */
 export default async function LocaleLayout({
   children,
@@ -22,9 +21,5 @@ export default async function LocaleLayout({
   if (!(PREFIXED_LOCALES as readonly string[]).includes(locale)) {
     notFound();
   }
-  return (
-    <div className="contents" lang={locale}>
-      {children}
-    </div>
-  );
+  return children;
 }

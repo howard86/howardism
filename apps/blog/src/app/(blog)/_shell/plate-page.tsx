@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { DiscPageHeader } from "@/components/howardism/disc-page-header";
 import { DomainLabel } from "@/components/howardism/domain-label";
 
+import { BlogShell } from "../(layout)/blog-shell";
 import type { ArticleDomain } from "../articles/service";
 import type { PlateKey } from "../plate-meta";
 import { PLATE_META } from "../plate-meta";
@@ -48,17 +49,16 @@ interface PlatePageProps {
 }
 
 /**
- * The single page shell every public blog route renders through. It owns the
- * content width (one of three semantic stops), the responsive page gutter, the
- * page-enter animation, and — unless `header="none"` — the shared
- * `DiscPageHeader`, numbered from the plate taxonomy.
+ * The plate owns the content width (one of three semantic stops), the
+ * responsive page gutter, the page-enter animation, and — unless
+ * `header="none"` — the shared `DiscPageHeader`, numbered from the taxonomy.
  *
  * The shell is a flex item of `main`, so its automatic minimum size is its
  * min-content width; `min-w-0` is what keeps one wide child (a nowrap filter
  * row, a long unbreakable token) from stretching the whole page frame past the
  * viewport instead of scrolling or wrapping inside it.
  */
-export function PlatePage({
+export function PlateContent({
   width,
   plate,
   domain,
@@ -138,5 +138,16 @@ export function PlatePage({
       {headerNode}
       {children}
     </div>
+  );
+}
+
+export function PlatePage({
+  lang,
+  ...props
+}: PlatePageProps & { lang?: string }) {
+  return (
+    <BlogShell lang={lang}>
+      <PlateContent {...props} />
+    </BlogShell>
   );
 }

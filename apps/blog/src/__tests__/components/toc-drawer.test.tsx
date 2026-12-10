@@ -7,17 +7,22 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { useState } from "react";
-
-import {
-  ArticleNavProvider,
-  PublishArticleNav,
-} from "@/components/article-nav-context";
+import type { ArticleNav } from "@/components/article-nav-context";
+import { ArticleNavProvider } from "@/components/article-nav-context";
 import { TocDrawer } from "@/components/toc-drawer";
 
 afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
 });
+
+const NAV: ArticleNav = {
+  headings: [
+    { depth: 2, id: "intro", text: "Intro" },
+    { depth: 2, id: "details", text: "Details" },
+  ],
+  slug: "test",
+};
 
 function ControlledContents() {
   const [open, setOpen] = useState(false);
@@ -44,14 +49,7 @@ describe("TocDrawer navigation", () => {
     document.body.appendChild(heading);
 
     render(
-      <ArticleNavProvider>
-        <PublishArticleNav
-          headings={[
-            { depth: 2, id: "intro", text: "Intro" },
-            { depth: 2, id: "details", text: "Details" },
-          ]}
-          slug="test"
-        />
+      <ArticleNavProvider nav={NAV}>
         <TocDrawer />
       </ArticleNavProvider>
     );
@@ -65,14 +63,7 @@ describe("TocDrawer navigation", () => {
 
   it("opens from an external controlled trigger and closes after heading selection", async () => {
     render(
-      <ArticleNavProvider>
-        <PublishArticleNav
-          headings={[
-            { depth: 2, id: "intro", text: "Intro" },
-            { depth: 2, id: "details", text: "Details" },
-          ]}
-          slug="test"
-        />
+      <ArticleNavProvider nav={NAV}>
         <ControlledContents />
       </ArticleNavProvider>
     );

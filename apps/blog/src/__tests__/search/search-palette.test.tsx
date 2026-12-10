@@ -16,10 +16,7 @@ import {
 } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
-import {
-  ArticleNavProvider,
-  PublishArticleNav,
-} from "@/components/article-nav-context";
+import { ArticleNavProvider } from "@/components/article-nav-context";
 import * as searchData from "@/components/search/search-data";
 import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
 
@@ -88,21 +85,21 @@ function PaletteHarness({
 }) {
   const [open, setOpen] = useState(startOpen);
   const palette = <SearchPalette onOpenChange={setOpen} open={open} />;
-  return withArticle ? (
-    <ArticleNavProvider>
-      <PublishArticleNav headings={[]} slug="test-article" />
-      <div data-article-body>
-        <p>loop, loop, loop</p>
-      </div>
+  return (
+    <ArticleNavProvider
+      nav={withArticle ? { headings: [], slug: "test-article" } : null}
+    >
+      {withArticle ? (
+        <div data-article-body>
+          <p>loop, loop, loop</p>
+        </div>
+      ) : (
+        <button onClick={() => setOpen(true)} type="button">
+          Open search
+        </button>
+      )}
       {palette}
     </ArticleNavProvider>
-  ) : (
-    <>
-      <button onClick={() => setOpen(true)} type="button">
-        Open search
-      </button>
-      {palette}
-    </>
   );
 }
 

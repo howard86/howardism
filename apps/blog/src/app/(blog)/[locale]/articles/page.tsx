@@ -196,6 +196,7 @@ export default async function ZhArticlesIndex() {
         </p>
       }
       headerData={headerData}
+      lang="zh-TW"
       plate="articles"
       title="文章，"
       titleAccent="繁體中文。"

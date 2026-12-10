@@ -1,0 +1,119 @@
+import { describe, expect, it } from "bun:test";
+import type { ComponentProps, ReactNode } from "react";
+import { isValidElement } from "react";
+import { PlatePage } from "@/app/(blog)/_shell/plate-page";
+import { BlogShell } from "@/app/(blog)/(layout)/blog-shell";
+import ZhArticle, {
+  generateStaticParams as translatedParams,
+} from "@/app/(blog)/[locale]/articles/[slug]/page";
+import ZhArticlesIndex from "@/app/(blog)/[locale]/articles/page";
+import LocaleLayout from "@/app/(blog)/[locale]/layout";
+import Article from "@/app/(blog)/articles/[slug]/page";
+import DomainIndex, {
+  generateStaticParams as domainParams,
+} from "@/app/(blog)/articles/domain/[domain]/page";
+import ArticlesIndex from "@/app/(blog)/articles/page";
+import KindIndex, {
+  generateStaticParams as kindParams,
+} from "@/app/(blog)/articles/tag/[tag]/page";
+import TagIndex, {
+  generateStaticParams as tagParams,
+} from "@/app/(blog)/articles/tagged/[tag]/page";
+import CompareLayout from "@/app/(blog)/compare/layout";
+import Compare from "@/app/(blog)/compare/page";
+import Home from "@/app/(blog)/page";
+import Questions from "@/app/(blog)/questions/page";
+import Shelf from "@/app/(blog)/shelf/page";
+
+function getShellProps(page: ReactNode) {
+  if (!isValidElement<ComponentProps<typeof BlogShell>>(page)) {
+    throw new Error("Expected a route shell element");
+  }
+  expect(page.type).toBe(BlogShell);
+  return page.props;
+}
+
+function getPlateShellProps(page: ReactNode) {
+  if (!isValidElement<ComponentProps<typeof PlatePage>>(page)) {
+    throw new Error("Expected a plate page element");
+  }
+  expect(page.type).toBe(PlatePage);
+  return getShellProps(PlatePage(page.props));
+}
+
+function firstParams<Params extends object>(params: Params[]): Params {
+  const [first] = params;
+  if (!first) {
+    throw new Error("Expected a prerendered route in the prepared content");
+  }
+  return first;
+}
+
+describe("blog route shells", () => {
+  it.each([
+    ["/", Home],
+    ["/articles", ArticlesIndex],
+    [
+      "/articles/domain/[domain]",
+      () =>
+        DomainIndex({ params: Promise.resolve(firstParams(domainParams())) }),
+    ],
+    [
+      "/articles/tag/[tag]",
+      () => KindIndex({ params: Promise.resolve(firstParams(kindParams())) }),
+    ],
+    [
+      "/articles/tagged/[tag]",
+      async () =>
+        TagIndex({ params: Promise.resolve(firstParams(await tagParams())) }),
+    ],
+    ["/questions", Questions],
+    ["/shelf", Shelf],
+  ] as const)("provides the shared shell for %s", async (_path, page) => {
+    const shell = getPlateShellProps(await page());
+    expect(shell.lang).toBeUndefined();
+    expect(shell.articleNav).toBeUndefined();
+  });
+
+  it("provides the shared shell outside the compare body", () => {
+    const body = <Compare />;
+    const shell = getShellProps(CompareLayout({ children: body }));
+    expect(shell.children).toBe(body);
+    expect(shell.articleNav).toBeUndefined();
+  });
+
+  it("marks only the translated index content as zh-TW", async () => {
+    const page = await LocaleLayout({
+      children: await ZhArticlesIndex(),
+      params: Promise.resolve({ locale: "zh-TW" }),
+    });
+    const shell = getPlateShellProps(page);
+    expect(shell.lang).toBe("zh-TW");
+    expect(shell.articleNav).toBeUndefined();
+  });
+
+  it("renders the English and translated articles with reciprocal language links", async () => {
+    const params = firstParams(translatedParams());
+    const { slug } = params;
+    const english = getShellProps(
+      await Article({ params: Promise.resolve({ slug }) })
+    );
+    const translated = getShellProps(
+      await LocaleLayout({
+        children: await ZhArticle({ params: Promise.resolve(params) }),
+        params: Promise.resolve(params),
+      })
+    );
+
+    expect(english.lang).toBeUndefined();
+    expect(translated.lang).toBe("zh-TW");
+    expect(english.articleNav).toMatchObject({
+      slug,
+      translationHref: `/zh-TW/articles/${slug}`,
+    });
+    expect(translated.articleNav).toMatchObject({
+      slug,
+      translationHref: `/articles/${slug}`,
+    });
+  });
+});

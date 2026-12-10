@@ -1,21 +1,14 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-import {
-  ArticleNavProvider,
-  PublishArticleNav,
-} from "@/components/article-nav-context";
+import { ArticleNavProvider } from "@/components/article-nav-context";
 import { ArticleFindBar } from "@/components/find/article-find";
 
-// Real context rather than `mock.module`: a module mock is process-wide in
-// Bun, so stubbing `useArticleNav` here emptied the headings of every later
-// file's nav — toc-drawer.test.tsx then rendered no TOC trigger in CI.
-const headings: never[] = [];
+const nav = { headings: [], slug: "x" };
 
 function renderFind(onClose = () => undefined) {
   render(
-    <ArticleNavProvider>
-      <PublishArticleNav headings={headings} slug="x" />
+    <ArticleNavProvider nav={nav}>
       <ArticleFindBar onClose={onClose} query="loop" />
     </ArticleNavProvider>
   );

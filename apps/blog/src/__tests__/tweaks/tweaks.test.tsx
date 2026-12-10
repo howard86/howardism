@@ -8,12 +8,11 @@ import {
   within,
 } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
+import type { ReactNode } from "react";
 
 import { resolveTapAction } from "@/app/(blog)/articles/[slug]/tap-scroll-zones";
-import {
-  ArticleNavProvider,
-  PublishArticleNav,
-} from "@/components/article-nav-context";
+import type { ArticleNav } from "@/components/article-nav-context";
+import { ArticleNavProvider } from "@/components/article-nav-context";
 import {
   INIT_TWEAKS_SCRIPT,
   InitTweaksScript,
@@ -29,9 +28,6 @@ import { resetReadingStoreCache } from "@/lib/reading-store";
 import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
 
 let pathname = "/";
-mock.module("next/navigation", () =>
-  createNextNavigationMock({ usePathname: () => pathname })
-);
 
 afterEach(() => {
   cleanup();
@@ -202,17 +198,34 @@ describe("tweaks-provider", () => {
 
 // ── ReaderSettings (Aa popover + `t` shortcut) ──────────────────────────────
 
+function ReaderSettingsHarness({
+  children,
+  nav = null,
+}: {
+  children?: ReactNode;
+  nav?: ArticleNav | null;
+}) {
+  return (
+    <TweaksProvider>
+      <ArticleNavProvider nav={nav}>
+        <ReaderSettings />
+        {children}
+      </ArticleNavProvider>
+    </TweaksProvider>
+  );
+}
+
 describe("reader-settings", () => {
   beforeEach(() => {
     localStorage.clear();
+    pathname = "/";
+    mock.module("next/navigation", () =>
+      createNextNavigationMock({ usePathname: () => pathname })
+    );
   });
 
   it("renders the Aa trigger", () => {
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness />);
     expect(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     ).not.toBeNull();
@@ -220,11 +233,7 @@ describe("reader-settings", () => {
 
   it("lets an SDK agent open display settings and change the theme", async () => {
     const agent = createAgent();
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness />);
 
     const [, opened] = await Promise.all([
       screen.findByRole("dialog", { name: READER_SETTINGS_LABEL }),
@@ -247,11 +256,7 @@ describe("reader-settings", () => {
 
   it("shows theme and text size on non-article pages and applies theme", async () => {
     pathname = "/";
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness />);
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
@@ -276,11 +281,7 @@ describe("reader-settings", () => {
 
   it("links to English from a Chinese route", async () => {
     pathname = "/zh-TW/articles";
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness />);
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
@@ -300,16 +301,13 @@ describe("reader-settings", () => {
   it("uses the translation href and closes after selecting it", async () => {
     pathname = "/articles/example";
     render(
-      <TweaksProvider>
-        <ArticleNavProvider>
-          <PublishArticleNav
-            headings={[]}
-            slug="example"
-            translationHref="/zh-TW/articles/example"
-          />
-          <ReaderSettings />
-        </ArticleNavProvider>
-      </TweaksProvider>
+      <ReaderSettingsHarness
+        nav={{
+          headings: [],
+          slug: "example",
+          translationHref: "/zh-TW/articles/example",
+        }}
+      />
     );
     const trigger = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
     fireEvent.click(trigger);
@@ -323,11 +321,7 @@ describe("reader-settings", () => {
 
   it("labels the Chinese index fallback on an English non-article route", async () => {
     pathname = "/questions";
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness />);
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
@@ -344,15 +338,8 @@ describe("reader-settings", () => {
     ).toBe("/zh-TW/articles");
   });
 
-  it("shows article reading controls when article navigation is published", async () => {
-    render(
-      <TweaksProvider>
-        <ArticleNavProvider>
-          <PublishArticleNav headings={[]} slug="sample" />
-          <ReaderSettings />
-        </ArticleNavProvider>
-      </TweaksProvider>
-    );
+  it("shows reading controls when the route supplies article navigation", async () => {
+    render(<ReaderSettingsHarness nav={{ headings: [], slug: "sample" }} />);
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
@@ -366,14 +353,7 @@ describe("reader-settings", () => {
 
   it("keeps the Chinese index link inside the scrollable article settings", async () => {
     pathname = "/articles/example";
-    render(
-      <TweaksProvider>
-        <ArticleNavProvider>
-          <PublishArticleNav headings={[]} slug="example" />
-          <ReaderSettings />
-        </ArticleNavProvider>
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness nav={{ headings: [], slug: "example" }} />);
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
@@ -385,11 +365,7 @@ describe("reader-settings", () => {
   });
 
   it("opens the popover on trigger click", async () => {
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness />);
     const btn = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
     fireEvent.click(btn);
     await waitFor(() => expect(btn.getAttribute("aria-expanded")).toBe("true"));
@@ -425,14 +401,7 @@ describe("reader-settings", () => {
   });
 
   it("enters focus mode from the panel and closes it", async () => {
-    render(
-      <TweaksProvider>
-        <ArticleNavProvider>
-          <PublishArticleNav headings={[]} slug="sample" />
-          <ReaderSettings />
-        </ArticleNavProvider>
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness nav={{ headings: [], slug: "sample" }} />);
     const btn = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
     fireEvent.click(btn);
     fireEvent.click(await screen.findByRole("switch", { name: FOCUS_LABEL }));

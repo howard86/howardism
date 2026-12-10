@@ -248,7 +248,7 @@ function RunningHead({
 }
 
 /**
- * Persistent, context-aware top bar. Owns route nav + theme on every page, and
+ * Shared, context-aware top bar. Owns route nav + theme on every page, and
  * on article pages gains reader controls (TOC, find, reader settings) plus the
  * reading-progress bar rendered as its bottom edge. Condenses to a 48px bar on
  * scroll; on article pages it slides away while scrolling down, leaving the

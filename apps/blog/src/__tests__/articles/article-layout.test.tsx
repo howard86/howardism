@@ -8,7 +8,6 @@ import {
   formatBacklinkLabel,
 } from "@/app/(blog)/articles/[slug]/backlinks-disclosure";
 import type { ArticleMeta } from "@/app/(blog)/articles/service";
-import { ArticleNavProvider } from "@/components/article-nav-context";
 import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
 
 // Value copy of the real backlinks-disclosure exports, taken before the stub
@@ -38,14 +37,8 @@ afterEach(() => {
   cleanup();
 });
 
-// ArticleLayout mounts reader-control clients (tap-to-scroll, resume) that read
-// the Tweaks + article-nav contexts — render it within both, as the app does.
 function Providers({ children }: { children: ReactNode }) {
-  return (
-    <TweaksProvider>
-      <ArticleNavProvider>{children}</ArticleNavProvider>
-    </TweaksProvider>
-  );
+  return <TweaksProvider>{children}</TweaksProvider>;
 }
 
 const BASE_META: ArticleMeta = {
