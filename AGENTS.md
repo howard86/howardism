@@ -64,7 +64,7 @@ Static export forbids runtime request data, so every route must prerender: `dyna
 
 ### howardism.dev
 
-`howardism.dev`, `www.howardism.dev` and `blog.howardism.dev` serve no site: Squarespace Domains (registrar and DNS) forwards each to `www.howard86.com` with a 301 that keeps the path; forwarding drops query strings. The domain's DNS also carries the Mailgun MX, SPF and `smtp._domainkey` records behind the `howard@howardism.dev` contact address. The Vercel noindex fallback that used to serve it was removed in 2026-12, along with `vercel.json`, its generator and Vercel Analytics.
+`howardism.dev`, `www.howardism.dev` and `blog.howardism.dev` serve no site: Squarespace Domains (registrar and DNS) forwards each to `www.howard86.com` with a 302 that keeps the path; forwarding drops query strings. The domain's DNS also carries the Mailgun MX, SPF and `smtp._domainkey` records behind the `howard@howardism.dev` contact address. The Vercel noindex fallback that used to serve it was removed in 2026-12, along with `vercel.json`, its generator and Vercel Analytics.
 
 ## Code Style
 
