@@ -202,7 +202,10 @@ export function QuestionsWorklist({
   const stanzas = useMemo(() => buildStanzas(concepts), [concepts]);
 
   const focusSearch = useCallback(() => inputRef.current?.focus(), []);
-  useKeyboardShortcut("/", focusSearch);
+  const searchShortcutRef = useKeyboardShortcut<HTMLDivElement>(
+    "/",
+    focusSearch
+  );
 
   // Filtering and highlighting walk every line in the backlog, so let the
   // input paint the typed character first and narrow against the settled
@@ -281,7 +284,10 @@ export function QuestionsWorklist({
 
   return (
     <>
-      <div className="border-border bg-background/85 sticky top-12 z-30 -mx-3 mt-8 border-b px-3 backdrop-blur-md">
+      <div
+        className="border-border bg-background/85 sticky top-12 z-30 -mx-3 mt-8 border-b px-3 backdrop-blur-md"
+        ref={searchShortcutRef}
+      >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 pb-2.5">
           <div className="border-border focus-within:border-ring flex min-w-[220px] flex-1 items-center gap-2 rounded-lg border px-3 py-1.5">
             <span aria-hidden="true" className={META_CLASS}>

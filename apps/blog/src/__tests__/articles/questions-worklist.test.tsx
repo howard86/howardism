@@ -144,6 +144,14 @@ describe("QuestionsWorklist", () => {
     expect(searchBox().value).toBe("drift");
   });
 
+  it("focuses the search with slash only while mounted", () => {
+    const { unmount } = render(<QuestionsWorklist concepts={concepts} />);
+    fireEvent.keyDown(document.body, { key: "/" });
+    expect(document.activeElement).toBe(searchBox());
+    unmount();
+    expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(true);
+  });
+
   it("renders every line and tallies each triage bucket", () => {
     render(<QuestionsWorklist concepts={concepts} />);
     expect(lines()).toContain("Does the loop terminate");

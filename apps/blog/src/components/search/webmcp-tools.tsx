@@ -1,7 +1,6 @@
 "use client";
 
 import { createFuse, searchEntries } from "@howardism/article-contract/search";
-import { useEffect } from "react";
 import type { SearchEntry } from "./search-data";
 import { loadSearchIndex } from "./search-data";
 
@@ -140,87 +139,87 @@ export function getArticle(
  * agentic browser can query the article knowledge base directly, without
  * scraping rendered pages. A complete no-op wherever `document.modelContext`
  * is absent (every browser without the WebMCP flag, and any non-secure
- * context) — renders nothing either way.
+ * context).
  */
-export function WebMcpTools() {
-  useEffect(() => {
-    if (typeof document === "undefined" || !document.modelContext) {
-      return;
+function attachTools(node: HTMLSpanElement | null) {
+  const modelContext = node?.ownerDocument.modelContext;
+  if (typeof modelContext?.registerTool !== "function") {
+    return;
+  }
+
+  const controller = new AbortController();
+
+  /**
+   * WebMCP is experimental and its return contract is unstable — Chrome 150
+   * returns `undefined` where the explainer promises a Promise, so chaining
+   * `.catch` directly throws and takes the whole render down with it. Both
+   * shapes are normalised here, and any throw is swallowed: failing to
+   * register an optional agent tool must never break the page.
+   */
+  const register = <TInput,>(
+    descriptor: ModelContextToolDescriptor<TInput>
+  ) => {
+    try {
+      Promise.resolve(
+        modelContext.registerTool<TInput>(descriptor, {
+          signal: controller.signal,
+        })
+      ).catch(() => {
+        // Registration can also lose a race with unmount (the signal aborts
+        // before it resolves) — nothing to do but drop the rejection.
+      });
+    } catch {
+      // Synchronous throw from an unstable experimental API.
     }
+  };
 
-    const { modelContext } = document;
-    const controller = new AbortController();
-
-    /**
-     * WebMCP is experimental and its return contract is unstable — Chrome 150
-     * returns `undefined` where the explainer promises a Promise, so chaining
-     * `.catch` directly throws and takes the whole render down with it. Both
-     * shapes are normalised here, and any throw is swallowed: failing to
-     * register an optional agent tool must never break the page.
-     */
-    const register = <TInput,>(
-      descriptor: ModelContextToolDescriptor<TInput>
-    ) => {
-      try {
-        Promise.resolve(
-          modelContext.registerTool<TInput>(descriptor, {
-            signal: controller.signal,
-          })
-        ).catch(() => {
-          // Registration can also lose a race with unmount (the signal aborts
-          // before it resolves) — nothing to do but drop the rejection.
-        });
-      } catch {
-        // Synchronous throw from an unstable experimental API.
-      }
-    };
-
-    register<SearchArticlesInput>({
-      name: SEARCH_ARTICLES_TOOL,
-      description:
-        "Search the howardism.dev article knowledge base by keyword. Returns matching articles' metadata (title, description, domain, tag, url) ranked by relevance — not the full article body.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          query: { type: "string", description: "Search keywords." },
-          limit: {
-            type: "number",
-            description: "Maximum number of results (default 12, max 50).",
-          },
+  register<SearchArticlesInput>({
+    name: SEARCH_ARTICLES_TOOL,
+    description:
+      "Search the howardism.dev article knowledge base by keyword. Returns matching articles' metadata (title, description, domain, tag, url) ranked by relevance — not the full article body.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Search keywords." },
+        limit: {
+          type: "number",
+          description: "Maximum number of results (default 12, max 50).",
         },
-        required: ["query"],
       },
-      annotations: { readOnlyHint: true },
-      // `loadSearchIndex()` pulls the index chunk; it is called only here,
-      // inside `execute`, never at registration/mount time.
-      execute: async (input) => {
-        const entries = await loadSearchIndex();
-        return searchArticles(entries, input, window.location.origin);
-      },
-    });
+      required: ["query"],
+    },
+    annotations: { readOnlyHint: true },
+    // `loadSearchIndex()` pulls the index chunk; it is called only here,
+    // inside `execute`, never at registration/mount time.
+    execute: async (input) => {
+      const entries = await loadSearchIndex();
+      return searchArticles(entries, input, window.location.origin);
+    },
+  });
 
-    register<GetArticleInput>({
-      name: GET_ARTICLE_TOOL,
-      description:
-        "Fetch one howardism.dev article's metadata by slug, as returned by search_articles: summary, domain, kind, tags, and the keywords of neighbouring articles. This is not the article text — fetch the returned url for that.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          slug: { type: "string", description: "The article slug." },
-        },
-        required: ["slug"],
+  register<GetArticleInput>({
+    name: GET_ARTICLE_TOOL,
+    description:
+      "Fetch one howardism.dev article's metadata by slug, as returned by search_articles: summary, domain, kind, tags, and the keywords of neighbouring articles. This is not the article text — fetch the returned url for that.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", description: "The article slug." },
       },
-      annotations: { readOnlyHint: true },
-      execute: async (input) => {
-        const entries = await loadSearchIndex();
-        return getArticle(entries, input, window.location.origin);
-      },
-    });
+      required: ["slug"],
+    },
+    annotations: { readOnlyHint: true },
+    execute: async (input) => {
+      const entries = await loadSearchIndex();
+      return getArticle(entries, input, window.location.origin);
+    },
+  });
 
-    return () => {
-      controller.abort();
-    };
-  }, []);
+  return () => {
+    controller.abort();
+  };
+}
 
-  return null;
+export function WebMcpTools() {
+  return <span hidden ref={attachTools} />;
 }

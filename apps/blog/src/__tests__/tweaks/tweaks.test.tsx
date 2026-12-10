@@ -444,11 +444,9 @@ describe("reader-settings", () => {
   });
 
   it("toggles the popover on T keydown", async () => {
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    const { unmount } = render(<ReaderSettingsHarness />, {
+      reactStrictMode: true,
+    });
     const btn = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
     fireEvent.keyDown(document, { key: "t" });
     await waitFor(() => expect(btn.getAttribute("aria-expanded")).toBe("true"));
@@ -456,20 +454,31 @@ describe("reader-settings", () => {
     await waitFor(() =>
       expect(btn.getAttribute("aria-expanded")).toBe("false")
     );
+    unmount();
+    expect(fireEvent.keyDown(document, { key: "t" })).toBe(true);
   });
 
-  it("does not toggle when T is pressed inside an input", async () => {
+  it("does not capture T from editable fields", () => {
     render(
-      <TweaksProvider>
-        <ReaderSettings />
-        <input data-testid="text-input" type="text" />
-      </TweaksProvider>
+      <ReaderSettingsHarness>
+        <input aria-label="Title" type="text" />
+        <textarea aria-label="Description" />
+        <select aria-label="Choice">
+          <option>First</option>
+        </select>
+        <div contentEditable data-testid="editor" />
+      </ReaderSettingsHarness>
     );
     const btn = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
-    const input = screen.getByTestId("text-input");
-    fireEvent.keyDown(input, { key: "t", target: input });
-    await new Promise((r) => setTimeout(r, 50));
-    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    for (const field of [
+      screen.getByLabelText("Title"),
+      screen.getByLabelText("Description"),
+      screen.getByLabelText("Choice"),
+      screen.getByTestId("editor"),
+    ]) {
+      expect(fireEvent.keyDown(field, { key: "t" })).toBe(true);
+      expect(btn.getAttribute("aria-expanded")).toBe("false");
+    }
   });
 
   it("enters focus mode from the panel and closes it", async () => {

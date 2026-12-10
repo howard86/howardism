@@ -1,7 +1,14 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { cleanup, render } from "@testing-library/react";
+import { createElement } from "react";
 
 import type { SearchEntry } from "@/components/search/search-data";
-import { getArticle, searchArticles } from "@/components/search/webmcp-tools";
+import * as searchData from "@/components/search/search-data";
+import {
+  getArticle,
+  searchArticles,
+  WebMcpTools,
+} from "@/components/search/webmcp-tools";
 
 const ORIGIN = "https://www.howardism.dev";
 
@@ -25,6 +32,65 @@ const entries: SearchEntry[] = [
     keywords: "safety evaluation reward-modelling",
   },
 ];
+
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(document, "modelContext");
+});
+
+describe("WebMcpTools", () => {
+  it("renders no visible UI when the browser has no API", () => {
+    const { container } = render(createElement(WebMcpTools));
+    expect(container.textContent).toBe("");
+    expect(container.querySelector(":not([hidden])")).toBeNull();
+  });
+
+  it("keeps loading lazy and aborts every registered tool signal on detach", async () => {
+    const registerTool = mock(
+      (
+        tool: {
+          execute: (input: { query: string }) => Promise<string>;
+          name: string;
+        },
+        _options: { signal: AbortSignal }
+      ) => (tool.name === "get_article" ? Promise.resolve() : undefined)
+    );
+    Object.defineProperty(document, "modelContext", {
+      configurable: true,
+      value: { registerTool },
+    });
+    const load = spyOn(searchData, "loadSearchIndex").mockResolvedValue(
+      entries
+    );
+    try {
+      const { unmount } = render(createElement(WebMcpTools), {
+        reactStrictMode: true,
+      });
+      expect(load).toHaveBeenCalledTimes(0);
+      expect(registerTool.mock.calls.map(([tool]) => tool.name)).toEqual([
+        "search_articles",
+        "get_article",
+        "search_articles",
+        "get_article",
+      ]);
+      expect(
+        registerTool.mock.calls.map(([, { signal }]) => signal.aborted)
+      ).toEqual([true, true, false, false]);
+      const [, , [searchTool]] = registerTool.mock.calls;
+      expect(await searchTool.execute({ query: "loop" })).toContain(
+        "agent-loop-pattern"
+      );
+      expect(load).toHaveBeenCalledTimes(1);
+
+      unmount();
+      expect(
+        registerTool.mock.calls.every(([, { signal }]) => signal.aborted)
+      ).toBe(true);
+    } finally {
+      load.mockRestore();
+    }
+  });
+});
 
 describe("searchArticles", () => {
   it("returns matching slugs, shaped for an agent, without match-only fields", () => {
