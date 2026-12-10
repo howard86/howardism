@@ -21,11 +21,13 @@ import TagIndex, {
 } from "@/app/(blog)/articles/tagged/[tag]/page";
 import CompareLayout from "@/app/(blog)/compare/layout";
 import Compare from "@/app/(blog)/compare/page";
+import RouteError from "@/app/(blog)/error";
+import NotFound from "@/app/(blog)/not-found";
 import Home from "@/app/(blog)/page";
 import Questions from "@/app/(blog)/questions/page";
 import Shelf from "@/app/(blog)/shelf/page";
-import RouteError from "@/app/error";
-import NotFound from "@/app/not-found";
+import AppRouteError from "@/app/error";
+import AppNotFound from "@/app/not-found";
 
 function getShellProps(page: ReactNode) {
   if (!isValidElement<ComponentProps<typeof BlogShell>>(page)) {
@@ -92,6 +94,17 @@ describe("blog route shells", () => {
       const shell = getShellProps(page);
       expect(shell.lang).toBeUndefined();
       expect(shell.articleNav).toBeUndefined();
+    }
+  });
+
+  it("keeps app-level boundaries free of the shell above the root layout", () => {
+    // The shell's header needs TweaksProvider from the (blog) root layout,
+    // which does not wrap the app-level boundaries or the /_not-found page.
+    for (const page of [
+      AppNotFound(),
+      AppRouteError({ error: new Error("boom"), reset: () => undefined }),
+    ]) {
+      expect(isValidElement(page) && page.type === BlogShell).toBe(false);
     }
   });
 
