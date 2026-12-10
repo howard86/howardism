@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createAgent } from "@ui-sdk/react/agent";
 import type { OpenQuestionConcept } from "@/app/(blog)/articles/service";
 import { QuestionsWorklist } from "@/app/(blog)/questions/questions-worklist";
 
@@ -30,6 +31,7 @@ const FOUR_LINES = /4 lines/u;
 const TWO_OF_FOUR = /2 of 4/u;
 const NO_MATCH = /Nothing in the backlog matches/u;
 const CLEAR = /Clear filters/u;
+const agent = createAgent();
 
 const searchBox = () => screen.getByLabelText("Search open questions");
 
@@ -64,7 +66,7 @@ describe("QuestionsWorklist", () => {
 
   it("narrows to the lines matching every search token", () => {
     render(<QuestionsWorklist concepts={concepts} />);
-    fireEvent.change(searchBox(), { target: { value: "benchmark" } });
+    fireEvent.input(searchBox(), { target: { value: "benchmark" } });
     expect(lines()).toContain("Who first published");
     expect(lines()).toContain("Will the benchmark be rerun");
     expect(lines()).not.toContain("Does the loop terminate");
@@ -74,7 +76,7 @@ describe("QuestionsWorklist", () => {
 
   it("matches a line through its concept title", () => {
     render(<QuestionsWorklist concepts={concepts} />);
-    fireEvent.change(searchBox(), { target: { value: "eval drift" } });
+    fireEvent.input(searchBox(), { target: { value: "eval drift" } });
     expect(lines()).toContain("Will the benchmark be rerun");
     expect(lines()).not.toContain("Who first published");
   });
@@ -111,10 +113,57 @@ describe("QuestionsWorklist", () => {
     render(<QuestionsWorklist concepts={concepts} />);
     fireEvent.click(screen.getByText("Evals & Benchmarks"));
     expect(lines()).not.toContain("Does the loop terminate");
-    fireEvent.change(searchBox(), { target: { value: "zzzz" } });
+    fireEvent.input(searchBox(), { target: { value: "zzzz" } });
     expect(screen.getByText(NO_MATCH)).toBeDefined();
     fireEvent.click(screen.getByText(CLEAR));
     expect(lines()).toContain("Does the loop terminate");
+  });
+
+  it("lets an SDK agent search and sort the worklist", async () => {
+    render(<QuestionsWorklist concepts={[...concepts].reverse()} />);
+
+    const controls = agent.snapshot().filter((entry) => !entry.offPage);
+    const labels = controls.map((entry) => entry.label);
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        "Search open questions",
+        "Sort concepts",
+        "Filter by triage",
+        "Filter by domain",
+      ])
+    );
+    const sort = controls.find((entry) => entry.label === "Sort concepts");
+    const weight = sort?.items?.find((item) => item.label === "Most open");
+    expect(weight?.value).toBe("weight");
+
+    const [, sorted] = await Promise.all([
+      screen.findByRole("radio", { name: "Most open", checked: true }),
+      agent.act({
+        steps: [
+          { ref: "Sort concepts", action: "setValue", args: [weight?.value] },
+        ],
+      }),
+    ]);
+    expect(sorted.ok, sorted.error?.message).toBe(true);
+    expect(stanzaOrder()[0]).toBe(
+      "/articles/agent-loop-pattern#open-questions"
+    );
+
+    const [, searched] = await Promise.all([
+      screen.findByText(TWO_OF_FOUR),
+      agent.act({
+        steps: [
+          {
+            ref: "Search open questions",
+            action: "setValue",
+            args: ["benchmark"],
+          },
+        ],
+      }),
+    ]);
+    expect(searched.ok, searched.error?.message).toBe(true);
+    expect(lines()).toContain("Who first published");
+    expect(lines()).not.toContain("Does the loop terminate");
   });
 
   it("renders the vault's inline markup as elements, not as characters", () => {
@@ -159,7 +208,7 @@ describe("QuestionsWorklist", () => {
       },
     ];
     render(<QuestionsWorklist concepts={marked} />);
-    fireEvent.change(searchBox(), { target: { value: "normalization" } });
+    fireEvent.input(searchBox(), { target: { value: "normalization" } });
     expect(lines()).toContain("Does normalization hold?");
     expect(document.querySelector("strong mark")?.textContent).toBe(
       "normalization"
