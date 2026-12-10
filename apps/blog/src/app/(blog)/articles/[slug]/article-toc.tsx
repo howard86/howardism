@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@howardism/ui/lib/utils";
+import type { Ref } from "react";
 import { useMemo, useSyncExternalStore } from "react";
 
 import useScrollSpy from "@/hooks/use-scroll-spy";
@@ -8,9 +9,11 @@ import useScrollSpy from "@/hooks/use-scroll-spy";
 import type { ArticleHeading } from "../service";
 
 interface ArticleTocProps {
+  activeLinkRef?: Ref<HTMLAnchorElement>;
   headings: ArticleHeading[];
   hideLabel?: boolean;
   onNavigate?: (id: string) => void;
+  surface?: "rail" | "drawer";
 }
 
 function createRailMediaStore() {
@@ -31,9 +34,11 @@ function createRailMediaStore() {
 }
 
 export function ArticleToc({
+  activeLinkRef,
   headings,
   hideLabel = false,
   onNavigate,
+  surface = "rail",
 }: ArticleTocProps) {
   const sectionIds = useMemo(() => headings.map((h) => h.id), [headings]);
   const rail = useMemo(createRailMediaStore, []);
@@ -44,7 +49,7 @@ export function ArticleToc({
   );
   const activeId = useScrollSpy({
     defaultSectionId: sectionIds[0] ?? null,
-    enabled: railMatches,
+    enabled: headings.length >= 2 && (surface === "drawer" || railMatches),
     sectionIds,
   });
 
@@ -88,6 +93,7 @@ export function ArticleToc({
                       }
                     : undefined
                 }
+                ref={isActive ? activeLinkRef : undefined}
               >
                 {heading.text}
               </a>
