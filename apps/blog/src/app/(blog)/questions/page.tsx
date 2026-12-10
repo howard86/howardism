@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 
 /**
  * The shell only: the headline counts are computed here, but the backlog itself
- * is fetched by {@link QuestionsBacklog} as its own chunk. Passing the corpus
+ * is fetched by {@link QuestionsBacklog} as static JSON. Passing the corpus
  * down as a prop would serialise all 312 concepts twice into every hit — once
  * as rendered HTML, once as the flight payload beside it.
  */

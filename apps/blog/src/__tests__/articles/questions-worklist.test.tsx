@@ -1,5 +1,12 @@
-import { afterEach, describe, expect, it } from "bun:test";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
 import type { OpenQuestionConcept } from "@/app/(blog)/articles/service";
 import { QuestionsWorklist } from "@/app/(blog)/questions/questions-worklist";
@@ -33,7 +40,14 @@ const NO_MATCH = /Nothing in the backlog matches/u;
 const CLEAR = /Clear filters/u;
 const agent = createAgent();
 
-const searchBox = () => screen.getByLabelText("Search open questions");
+const searchBox = () =>
+  screen.getByLabelText<HTMLInputElement>("Search open questions");
+const originalUrl = window.location.href;
+const questionsUrl = "http://localhost/questions/";
+const setURL = (url: string) =>
+  (
+    window as unknown as { happyDOM: { setURL: (next: string) => void } }
+  ).happyDOM.setURL(url);
 
 /**
  * Line text, read off the rendered rows. Search wraps every match in a `mark`,
@@ -50,9 +64,86 @@ const stanzaOrder = (): string[] =>
     (node) => node.getAttribute("href") ?? ""
   );
 
-afterEach(cleanup);
+beforeEach(() => setURL(questionsUrl));
+
+afterEach(() => {
+  cleanup();
+  setURL(originalUrl);
+});
 
 describe("QuestionsWorklist", () => {
+  it("restores a direct link without writing history and preserves other parameters", () => {
+    const url = `${questionsUrl}?q=loop&kind=now&domain=agent-systems&sort=weight&extra=keep#backlog`;
+    setURL(url);
+    const push = spyOn(window.history, "pushState");
+    const replace = spyOn(window.history, "replaceState");
+
+    try {
+      render(<QuestionsWorklist concepts={concepts} />);
+      expect(push).toHaveBeenCalledTimes(0);
+      expect(replace).toHaveBeenCalledTimes(0);
+      expect(window.location.href).toBe(url);
+      expect(searchBox().value).toBe("loop");
+      expect(document.querySelectorAll("li li")).toHaveLength(1);
+      expect(lines()).toContain(
+        "Does the loop terminate on a partial tool result?"
+      );
+      expect(
+        screen.getByRole("radio", { name: "Most open", checked: true })
+      ).toBeDefined();
+
+      fireEvent.input(searchBox(), { target: { value: "partial" } });
+      expect(window.location.search).toBe(
+        "?q=partial&kind=now&domain=agent-systems&sort=weight&extra=keep"
+      );
+      expect(window.location.hash).toBe("#backlog");
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(replace).toHaveBeenCalledTimes(0);
+    } finally {
+      push.mockRestore();
+      replace.mockRestore();
+    }
+  });
+
+  it("restores the input and filters through Back and Forward", async () => {
+    window.history.pushState(null, "", "/questions/?q=benchmark");
+    render(<QuestionsWorklist concepts={concepts} />);
+
+    fireEvent.click(screen.getByText("Evals & Benchmarks"));
+    expect(window.location.search).toBe(
+      "?q=benchmark&domain=evals-and-benchmarks"
+    );
+    expect(lines()).not.toContain("Who first published");
+    fireEvent.input(searchBox(), { target: { value: "drift" } });
+    expect(searchBox().value).toBe("drift");
+
+    const traverse = async (move: () => void, search: string) => {
+      await act(async () => {
+        move();
+        await waitFor(() => expect(window.location.search).toBe(search));
+      });
+    };
+
+    await traverse(
+      () => window.history.back(),
+      "?q=benchmark&domain=evals-and-benchmarks"
+    );
+    expect(searchBox().value).toBe("benchmark");
+    expect(lines()).not.toContain("Who first published");
+    await traverse(() => window.history.back(), "?q=benchmark");
+    expect(lines()).toContain("Who first published");
+    await traverse(
+      () => window.history.forward(),
+      "?q=benchmark&domain=evals-and-benchmarks"
+    );
+    expect(lines()).not.toContain("Who first published");
+    await traverse(
+      () => window.history.forward(),
+      "?q=drift&domain=evals-and-benchmarks"
+    );
+    expect(searchBox().value).toBe("drift");
+  });
+
   it("renders every line and tallies each triage bucket", () => {
     render(<QuestionsWorklist concepts={concepts} />);
     expect(lines()).toContain("Does the loop terminate");
