@@ -21,9 +21,6 @@ These are the rules the code depends on but doesn't explain.
 - **No age-only lifecycle rule on `objects/`.** Objects are shared across
   releases, so an old object can still belong to the current release. Deletion
   goes through reference-based GC only.
-- **The object cache is an optimization, not storage.** Vercel caps
-  `.next/cache` at 1 GB and keeps it for a month. Durability comes from R2 plus
-  independent backups.
 
 ## External setup
 
@@ -42,36 +39,21 @@ Bucket-scoped S3 tokens:
 | Token             | Permission                              | Lives in                                                                                                                                      |
 | ----------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Full publisher    | Read & Write on `-prod` and `-fixtures` | macOS keychain item `howardism-r2-publisher`, read by `../bin/with-r2 publisher`                                                              |
-| Full build        | Read only on `-prod`                    | Vercel production env vars; the `content-integration` GitHub environment; keychain item `howardism-r2-build`                                  |
+| Full build        | Read only on `-prod`                    | `github-pages` and `content-integration` GitHub environments, keychain item `howardism-r2-build`                                              |
 | Fixture publisher | Read & Write on `-fixtures`             | `../.r2-fixture-publisher.env`, mode 0600 — its key pair is blank; the sample is published with the full publisher's pair instead (see below) |
 
 The S3 keys come only from the dashboard (R2 → Manage API tokens): Wrangler's
 OAuth login handles bucket admin and cannot issue them. Never put keys in a PR,
 a chat or `NEXT_PUBLIC_*`. R2 is metered, and usage alerts are not billing caps.
 
-**Vercel.** The Hobby plan allows no custom environments, so no pre-merge path
-deploys a full build: previews reject `full`, and `content-integration.yml`
-builds but doesn't deploy. A full build is first verified on production, with
-the previous deployment kept for instant rollback.
-
-- Production gets the read-only keys and `CONTENT_PROFILE=full`; previews get
-  neither.
-- Make sure no ignored-build-step rule skips a commit that only changes
-  `content.lock.json`, because publishing content is exactly that kind of commit.
-- Restrict manual promotion in the dashboard: code can't stop an admin from
-  promoting a sample build. Promote only builds that pass
-  `content:verify-deployment`.
-- Previews restore the production build cache, including the object cache. For
-  strict preview isolation, use a separate preview project with no R2 secrets.
-- `vercel redeploy` skips the build cache, so it says nothing about object-cache
-  reuse; only a Git-triggered build does. A preview restoring a cache saved by a
-  redeploy has failed with `ENOENT` on a traced `node_modules` file; a cache-less
-  redeploy of the same commit passed.
-
 **GitHub.** The `content-integration` environment needs required reviewers and
 the read-only keys. No PR-triggered job may receive R2 secrets.
 
+**Domains.** Keep the canonical Pages hostname DNS-only in Cloudflare so GitHub can verify it and renew its certificate. Preserve the `howardism.dev` registrar forwards and Mailgun records when editing the legacy domain.
+
 ## Publishing
+
+Stage an indexed article's retirement by deploying it as `unlisted` first. Mark it `local` in a subsequent release and record only previously published locales in `retiredLocales`. The author decides which URLs qualify.
 
 Import into the authoring root, never into `apps/blog/src`. Use the same
 authoring root as `--maintenance-root` for publish and GC: they share one lock,
@@ -117,9 +99,7 @@ corpus (last commit per date), for the one-time backfill.
 1. Dispatch `content-integration.yml` for the exact commit.
 2. Run `content:verify-deployment` against the candidate.
 3. Run `content:verify-parity` with `docs/r2-migration/parity-probes.json`,
-   after reviewing the probes against the chosen baseline. Pass two
-   `*.vercel.app` deployment URLs: the custom domain's canonical URL is
-   normalized on one side only and produces false mismatches.
+   after reviewing the probes against the chosen baseline.
 
 An empty parity diff doesn't cover graph interaction, search behaviour,
 on-demand routes or independence from R2 at runtime. Check those in a browser.
@@ -140,7 +120,7 @@ release exists.
 | ------------------------------ | ------------------------------------------------------------------------------------- |
 | Content regression             | Point `content.lock.json` at a retained compatible release and rebuild                |
 | Renderer or schema regression  | Roll application and content back together; an older manifest may not suit newer code |
-| Activation fails               | Restore the previous Vercel deployment and verify its marker and routes               |
+| Activation fails               | Redeploy the previous known-good Pages revision and verify its marker and routes      |
 | Build can't read R2            | Keep the running deployment and retry after the repair                                |
 | Credential compromise          | Rotate the keys, review writes, and re-verify digests before publishing again         |
 | Retained release won't rebuild | Restore it from backup, record what was missing, and suspend GC                       |
