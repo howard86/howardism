@@ -11,10 +11,11 @@ import {
 } from "@ui-sdk/react/segmented-control";
 import { Switch } from "@ui-sdk/react/switch";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { useArticleNav } from "@/components/article-nav-context";
 import { InternalLink } from "@/components/internal-link";
+import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import { languageSwitch } from "@/utils/locale";
 
 import { useTweaks } from "./tweaks-provider";
@@ -75,25 +76,13 @@ export function ReaderSettings() {
     [setFocusMode]
   );
 
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    if (e.key !== "t" && e.key !== "T") {
-      return;
-    }
-    const target = e.target as HTMLElement;
-    if (
-      target.tagName === "INPUT" ||
-      target.tagName === "TEXTAREA" ||
-      target.isContentEditable
-    ) {
-      return;
-    }
+  const toggleSettings = useCallback(() => {
     setOpen((prev) => !prev);
   }, []);
-
-  useEffect(() => {
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [handleKeyDown]);
+  const settingsShortcutRef = useKeyboardShortcut<HTMLSpanElement>(
+    "t",
+    toggleSettings
+  );
 
   return (
     <Popover onOpenChange={setOpen} open={open}>
@@ -102,7 +91,9 @@ export function ReaderSettings() {
         className="font-display text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 items-center justify-center rounded-full text-[15px] transition-colors"
         data-appearance="editorial"
       >
-        <span aria-hidden="true">Aa</span>
+        <span aria-hidden="true" ref={settingsShortcutRef}>
+          Aa
+        </span>
       </PopoverTrigger>
       <PopoverContent
         align="end"

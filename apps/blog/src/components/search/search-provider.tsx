@@ -6,7 +6,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -64,26 +63,37 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setOpen(true);
   }, []);
 
-  useKeyboardShortcut("k", openSearch, { ctrlOrMeta: true });
-
-  useEffect(() => {
-    if ("modelContext" in document) {
-      setWebMcpSupported(true);
+  const searchShortcutRef = useKeyboardShortcut<HTMLSpanElement>(
+    "k",
+    openSearch,
+    {
+      ctrlOrMeta: true,
     }
-  }, []);
-
-  useEffect(() => {
-    // Keyboard users never hover the trigger, so warm on the first Cmd/Ctrl
-    // chord instead: holding the modifier lands a keydown before the "k".
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey) {
-        warmSearch();
-        document.removeEventListener("keydown", onKeyDown);
+  );
+  const attachSearch = useCallback(
+    (node: HTMLSpanElement | null) => {
+      if (!node) {
+        return;
       }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [warmSearch]);
+      const { ownerDocument } = node;
+      setWebMcpSupported(
+        typeof ownerDocument.modelContext?.registerTool === "function"
+      );
+      const detachShortcut = searchShortcutRef(node);
+      const warmOnModifier = (event: KeyboardEvent) => {
+        if (event.metaKey || event.ctrlKey) {
+          ownerDocument.removeEventListener("keydown", warmOnModifier);
+          warmSearch();
+        }
+      };
+      ownerDocument.addEventListener("keydown", warmOnModifier);
+      return () => {
+        ownerDocument.removeEventListener("keydown", warmOnModifier);
+        detachShortcut?.();
+      };
+    },
+    [searchShortcutRef, warmSearch]
+  );
 
   const value = useMemo(
     () => ({ openSearch, warmSearch }),
@@ -93,6 +103,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   return (
     <SearchContext value={value}>
       {children}
+      <span hidden ref={attachSearch} />
       {paletteMounted ? (
         <SearchPalette onOpenChange={setOpen} open={open} />
       ) : null}

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback } from "react";
 
 interface ShortcutOptions {
   /** Require the key to be chorded with Cmd (mac) or Ctrl. */
@@ -13,36 +13,42 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * Fire `handler` on a global keydown for `key`. Bare-key shortcuts are ignored
- * while the user is typing in a field; chorded (Cmd/Ctrl) shortcuts always
- * fire, since they can't be mistaken for text entry. `handler` should be stable
- * (wrap in `useCallback`).
+ * Attach the returned ref to own a global keydown listener for a stable
+ * `handler`. Bare keys are ignored in editable fields; Cmd/Ctrl chords work
+ * there too.
  */
-export function useKeyboardShortcut(
+export function useKeyboardShortcut<T extends HTMLElement>(
   key: string,
   handler: () => void,
   options: ShortcutOptions = {}
-): void {
+) {
   const { ctrlOrMeta = false } = options;
 
-  useEffect(() => {
-    const lowerKey = key.toLowerCase();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== lowerKey) {
+  return useCallback(
+    (node: T | null) => {
+      if (!node) {
         return;
       }
-      if (ctrlOrMeta) {
-        if (!(event.metaKey || event.ctrlKey)) {
+      const { ownerDocument } = node;
+      const lowerKey = key.toLowerCase();
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key.toLowerCase() !== lowerKey) {
           return;
         }
-      } else if (isTypingTarget(event.target)) {
-        return;
-      }
-      event.preventDefault();
-      handler();
-    };
+        if (ctrlOrMeta) {
+          if (!(event.metaKey || event.ctrlKey)) {
+            return;
+          }
+        } else if (isTypingTarget(event.target)) {
+          return;
+        }
+        event.preventDefault();
+        handler();
+      };
 
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [key, ctrlOrMeta, handler]);
+      ownerDocument.addEventListener("keydown", onKeyDown);
+      return () => ownerDocument.removeEventListener("keydown", onKeyDown);
+    },
+    [key, ctrlOrMeta, handler]
+  );
 }

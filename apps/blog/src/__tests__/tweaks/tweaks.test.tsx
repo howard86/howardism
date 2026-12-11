@@ -8,12 +8,13 @@ import {
   within,
 } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
+import type { ReactNode } from "react";
+import { StrictMode } from "react";
+import { renderToString } from "react-dom/server";
 
 import { resolveTapAction } from "@/app/(blog)/articles/[slug]/tap-scroll-zones";
-import {
-  ArticleNavProvider,
-  PublishArticleNav,
-} from "@/components/article-nav-context";
+import type { ArticleNav } from "@/components/article-nav-context";
+import { ArticleNavProvider } from "@/components/article-nav-context";
 import {
   INIT_TWEAKS_SCRIPT,
   InitTweaksScript,
@@ -29,9 +30,6 @@ import { resetReadingStoreCache } from "@/lib/reading-store";
 import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
 
 let pathname = "/";
-mock.module("next/navigation", () =>
-  createNextNavigationMock({ usePathname: () => pathname })
-);
 
 afterEach(() => {
   cleanup();
@@ -108,6 +106,21 @@ function TweaksDisplay() {
   );
 }
 
+function UpdateTweaks() {
+  const { setFocusMode, setMode, setTapToScroll, setTextSize } = useTweaks();
+  function update() {
+    setFocusMode(true);
+    setMode("light");
+    setTapToScroll(false);
+    setTextSize("s");
+  }
+  return (
+    <button onClick={update} type="button">
+      Update tweaks
+    </button>
+  );
+}
+
 describe("tweaks-provider", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -163,6 +176,61 @@ describe("tweaks-provider", () => {
     expect(document.documentElement.dataset.textSize).toBe("l");
   });
 
+  it("hydrates from server defaults, restores preferences, and persists mutations once", () => {
+    const stored = {
+      ...DEFAULT_TWEAKS,
+      mode: "dark",
+      textSize: "l",
+      tapToScroll: true,
+    };
+    localStorage.setItem(TWEAKS_STORAGE_KEY, JSON.stringify(stored));
+    const app = (
+      <StrictMode>
+        <TweaksProvider>
+          <TweaksDisplay />
+          <UpdateTweaks />
+        </TweaksProvider>
+      </StrictMode>
+    );
+    const container = document.createElement("div");
+    document.body.append(container);
+    const setItem = localStorage.setItem.bind(localStorage);
+    const write = mock(setItem);
+    Object.defineProperty(localStorage, "setItem", { value: write });
+    const recover = mock();
+    try {
+      container.innerHTML = renderToString(app);
+      expect(container.textContent).toContain("light/m/false");
+      expect(document.documentElement.classList.contains("dark")).toBe(false);
+      render(app, { container, hydrate: true, onRecoverableError: recover });
+
+      expect(recover).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      expect(screen.getByTestId("tweaks-display").textContent).toBe(
+        "dark/l/true"
+      );
+      expect(document.documentElement.classList.contains("dark")).toBe(true);
+      expect(document.documentElement.dataset.textSize).toBe("l");
+
+      const update = screen.getByRole("button", { name: "Update tweaks" });
+      fireEvent.click(update);
+      fireEvent.click(update);
+      expect(write).toHaveBeenCalledTimes(4);
+      expect(readStorage()).toEqual({
+        ...DEFAULT_TWEAKS,
+        focusMode: true,
+        textSize: "s",
+      });
+      expect(screen.getByTestId("tweaks-display").textContent).toBe(
+        "light/s/false"
+      );
+      expect(document.documentElement.classList.contains("dark")).toBe(false);
+      expect(document.documentElement.dataset.textSize).toBe("s");
+    } finally {
+      Object.defineProperty(localStorage, "setItem", { value: setItem });
+    }
+  });
+
   it("falls back to defaults on malformed JSON in storage", async () => {
     localStorage.setItem(TWEAKS_STORAGE_KEY, "not-json");
     render(
@@ -202,17 +270,34 @@ describe("tweaks-provider", () => {
 
 // ── ReaderSettings (Aa popover + `t` shortcut) ──────────────────────────────
 
+function ReaderSettingsHarness({
+  children,
+  nav = null,
+}: {
+  children?: ReactNode;
+  nav?: ArticleNav | null;
+}) {
+  return (
+    <TweaksProvider>
+      <ArticleNavProvider nav={nav}>
+        <ReaderSettings />
+        {children}
+      </ArticleNavProvider>
+    </TweaksProvider>
+  );
+}
+
 describe("reader-settings", () => {
   beforeEach(() => {
     localStorage.clear();
+    pathname = "/";
+    mock.module("next/navigation", () =>
+      createNextNavigationMock({ usePathname: () => pathname })
+    );
   });
 
   it("renders the Aa trigger", () => {
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness />);
     expect(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     ).not.toBeNull();
@@ -220,11 +305,7 @@ describe("reader-settings", () => {
 
   it("lets an SDK agent open display settings and change the theme", async () => {
     const agent = createAgent();
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness />);
 
     const [, opened] = await Promise.all([
       screen.findByRole("dialog", { name: READER_SETTINGS_LABEL }),
@@ -247,11 +328,7 @@ describe("reader-settings", () => {
 
   it("shows theme and text size on non-article pages and applies theme", async () => {
     pathname = "/";
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness />);
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
@@ -276,11 +353,7 @@ describe("reader-settings", () => {
 
   it("links to English from a Chinese route", async () => {
     pathname = "/zh-TW/articles";
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness />);
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
@@ -300,16 +373,13 @@ describe("reader-settings", () => {
   it("uses the translation href and closes after selecting it", async () => {
     pathname = "/articles/example";
     render(
-      <TweaksProvider>
-        <ArticleNavProvider>
-          <PublishArticleNav
-            headings={[]}
-            slug="example"
-            translationHref="/zh-TW/articles/example"
-          />
-          <ReaderSettings />
-        </ArticleNavProvider>
-      </TweaksProvider>
+      <ReaderSettingsHarness
+        nav={{
+          headings: [],
+          slug: "example",
+          translationHref: "/zh-TW/articles/example",
+        }}
+      />
     );
     const trigger = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
     fireEvent.click(trigger);
@@ -323,11 +393,7 @@ describe("reader-settings", () => {
 
   it("labels the Chinese index fallback on an English non-article route", async () => {
     pathname = "/questions";
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness />);
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
@@ -344,15 +410,8 @@ describe("reader-settings", () => {
     ).toBe("/zh-TW/articles");
   });
 
-  it("shows article reading controls when article navigation is published", async () => {
-    render(
-      <TweaksProvider>
-        <ArticleNavProvider>
-          <PublishArticleNav headings={[]} slug="sample" />
-          <ReaderSettings />
-        </ArticleNavProvider>
-      </TweaksProvider>
-    );
+  it("shows reading controls when the route supplies article navigation", async () => {
+    render(<ReaderSettingsHarness nav={{ headings: [], slug: "sample" }} />);
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
@@ -366,14 +425,7 @@ describe("reader-settings", () => {
 
   it("keeps the Chinese index link inside the scrollable article settings", async () => {
     pathname = "/articles/example";
-    render(
-      <TweaksProvider>
-        <ArticleNavProvider>
-          <PublishArticleNav headings={[]} slug="example" />
-          <ReaderSettings />
-        </ArticleNavProvider>
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness nav={{ headings: [], slug: "example" }} />);
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
@@ -385,22 +437,16 @@ describe("reader-settings", () => {
   });
 
   it("opens the popover on trigger click", async () => {
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness />);
     const btn = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
     fireEvent.click(btn);
     await waitFor(() => expect(btn.getAttribute("aria-expanded")).toBe("true"));
   });
 
   it("toggles the popover on T keydown", async () => {
-    render(
-      <TweaksProvider>
-        <ReaderSettings />
-      </TweaksProvider>
-    );
+    const { unmount } = render(<ReaderSettingsHarness />, {
+      reactStrictMode: true,
+    });
     const btn = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
     fireEvent.keyDown(document, { key: "t" });
     await waitFor(() => expect(btn.getAttribute("aria-expanded")).toBe("true"));
@@ -408,31 +454,35 @@ describe("reader-settings", () => {
     await waitFor(() =>
       expect(btn.getAttribute("aria-expanded")).toBe("false")
     );
+    unmount();
+    expect(fireEvent.keyDown(document, { key: "t" })).toBe(true);
   });
 
-  it("does not toggle when T is pressed inside an input", async () => {
+  it("does not capture T from editable fields", () => {
     render(
-      <TweaksProvider>
-        <ReaderSettings />
-        <input data-testid="text-input" type="text" />
-      </TweaksProvider>
+      <ReaderSettingsHarness>
+        <input aria-label="Title" type="text" />
+        <textarea aria-label="Description" />
+        <select aria-label="Choice">
+          <option>First</option>
+        </select>
+        <div contentEditable data-testid="editor" />
+      </ReaderSettingsHarness>
     );
     const btn = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
-    const input = screen.getByTestId("text-input");
-    fireEvent.keyDown(input, { key: "t", target: input });
-    await new Promise((r) => setTimeout(r, 50));
-    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    for (const field of [
+      screen.getByLabelText("Title"),
+      screen.getByLabelText("Description"),
+      screen.getByLabelText("Choice"),
+      screen.getByTestId("editor"),
+    ]) {
+      expect(fireEvent.keyDown(field, { key: "t" })).toBe(true);
+      expect(btn.getAttribute("aria-expanded")).toBe("false");
+    }
   });
 
   it("enters focus mode from the panel and closes it", async () => {
-    render(
-      <TweaksProvider>
-        <ArticleNavProvider>
-          <PublishArticleNav headings={[]} slug="sample" />
-          <ReaderSettings />
-        </ArticleNavProvider>
-      </TweaksProvider>
-    );
+    render(<ReaderSettingsHarness nav={{ headings: [], slug: "sample" }} />);
     const btn = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
     fireEvent.click(btn);
     fireEvent.click(await screen.findByRole("switch", { name: FOCUS_LABEL }));

@@ -8,7 +8,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@ui-sdk/react/button";
 import { Input } from "@ui-sdk/react/input";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { useArticleNav } from "@/components/article-nav-context";
 
@@ -24,6 +24,29 @@ function matchStatus(count: number, current: number, query: string): string {
   return "";
 }
 
+function focusInput(input: HTMLInputElement | null) {
+  if (!input) {
+    return;
+  }
+  const inert = input.closest("[inert]");
+  if (!inert) {
+    input.focus({ preventScroll: true });
+    return;
+  }
+
+  const observer = new MutationObserver(() => {
+    if (!input.closest("[inert]")) {
+      observer.disconnect();
+      input.focus({ preventScroll: true });
+    }
+  });
+  observer.observe(input.ownerDocument.body, {
+    attributeFilter: ["inert"],
+    subtree: true,
+  });
+  return () => observer.disconnect();
+}
+
 /**
  * Find bar opened from the palette's This article scope.
  */
@@ -37,7 +60,6 @@ export function ArticleFindBar({
   const nav = useArticleNav();
   const [open, setOpen] = useState(true);
   const [localQuery, setLocalQuery] = useState(query);
-  const inputRef = useRef<HTMLInputElement>(null);
   const { count, current, goNext, goPrev } = useFindHighlights(
     localQuery,
     open,
@@ -48,10 +70,6 @@ export function ArticleFindBar({
     setOpen(false);
     onClose();
   }, [onClose]);
-
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -90,7 +108,7 @@ export function ArticleFindBar({
         onKeyDown={handleKeyDown}
         onValueChange={setLocalQuery}
         placeholder="Find in article"
-        ref={inputRef}
+        ref={focusInput}
         type="text"
         value={localQuery}
       />

@@ -1,6 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import type { ReactElement } from "react";
-
 import { isRouteActive } from "@/app/(blog)/(layout)/header";
 import LocaleLayout from "@/app/(blog)/[locale]/layout";
 import { languageHref, languageSwitch } from "@/utils/locale";
@@ -42,12 +40,11 @@ describe("header route and language helpers", () => {
     expect(languageSwitch("/questions").targetIsIndex).toBe(true);
   });
 
-  it("sets the locale language without adding a layout box", async () => {
-    const result = (await LocaleLayout({
+  it("allows the supported locale through to the route shell", async () => {
+    const result = await LocaleLayout({
       children: "content",
       params: Promise.resolve({ locale: "zh-TW" }),
-    })) as ReactElement<{ className: string; lang: string }>;
-    expect(result.props.lang).toBe("zh-TW");
-    expect(result.props.className).toBe("contents");
+    });
+    expect(result).toBe("content");
   });
 });

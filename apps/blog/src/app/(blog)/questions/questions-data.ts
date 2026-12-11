@@ -1,35 +1,67 @@
-import type {
-  OpenQuestionConcept,
-  OpenQuestionsManifest,
-} from "@howardism/article-contract/manifests/open-questions";
+import type { OpenQuestionConcept } from "@howardism/article-contract/manifests/open-questions";
 
-let backlogPromise: Promise<OpenQuestionConcept[]> | null = null;
+type BacklogState =
+  | { status: "loading" | "failed" }
+  | { status: "ready"; concepts: OpenQuestionConcept[] };
 
-/**
- * Lazily fetch the open-questions backlog. The dynamic import keeps the 800 KB
- * manifest out of the page payload — the server page renders the shell and its
- * counts, and the corpus arrives as its own browser-cacheable chunk instead of
- * being serialised twice (rendered HTML plus flight data) into every hit of
- * `/questions`. The cached promise means a remount never refetches.
- *
- * The shape is owned by `@howardism/article-contract` and gated at write time
- * by the CLI — and re-parsed on the server by `articles/service.ts`, which the
- * page itself imports, so manifest drift still fails the build. This chunk
- * loads in the browser, so it is read against the shared type without a second
- * zod parse, exactly as `components/search/search-data.ts` reads its index.
- */
-export function loadOpenQuestions(): Promise<OpenQuestionConcept[]> {
-  if (!backlogPromise) {
-    backlogPromise = import("@/data/open-questions.json")
-      .then(
-        (mod) => (mod.default as unknown as OpenQuestionsManifest).byConcept
-      )
-      .catch((err) => {
-        // Drop the cached rejection so a remount retries the chunk fetch
-        // instead of being stuck with a permanently-failed promise.
-        backlogPromise = null;
-        throw err;
-      });
+const LOADING: BacklogState = { status: "loading" };
+const FAILED: BacklogState = { status: "failed" };
+
+async function fetchBacklog(signal: AbortSignal): Promise<BacklogState> {
+  const { pathname } = window.location;
+  const directory = pathname.endsWith("/") ? pathname : `${pathname}/`;
+  const response = await fetch(`${directory}backlog.json`, { signal });
+  if (!response.ok) {
+    return FAILED;
   }
-  return backlogPromise;
+  const concepts: OpenQuestionConcept[] = await response.json();
+  return { status: "ready", concepts };
+}
+
+export function createBacklogStore() {
+  let snapshot: BacklogState = LOADING;
+  let notify: (() => void) | undefined;
+  let request: AbortController | undefined;
+
+  const load = () => {
+    if (!notify || request) {
+      return;
+    }
+    const controller = new AbortController();
+    request = controller;
+    snapshot = LOADING;
+    notify();
+
+    fetchBacklog(controller.signal)
+      .catch(() => FAILED)
+      .then((result) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        request = undefined;
+        snapshot = result;
+        notify?.();
+      });
+  };
+
+  return {
+    getSnapshot: () => snapshot,
+    getServerSnapshot: () => LOADING,
+    subscribe(onChange: () => void) {
+      notify = onChange;
+      if (snapshot.status === "loading") {
+        load();
+      }
+      return () => {
+        notify = undefined;
+        request?.abort();
+        request = undefined;
+      };
+    },
+    retry() {
+      if (snapshot.status === "failed") {
+        load();
+      }
+    },
+  };
 }

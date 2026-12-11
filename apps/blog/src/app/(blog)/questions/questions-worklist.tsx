@@ -13,10 +13,9 @@ import type { CSSProperties } from "react";
 import {
   useCallback,
   useDeferredValue,
-  useEffect,
   useMemo,
   useRef,
-  useState,
+  useSyncExternalStore,
 } from "react";
 
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
@@ -42,6 +41,68 @@ const SORTS: [Sort, string][] = [
 
 const WHITESPACE = /\s+/u;
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/gu;
+const QUESTIONS_HISTORY_CHANGE = "questions:history-change";
+
+const getSearch = () => window.location.search;
+const getServerSearch = () => "";
+
+function readFilters(search: string) {
+  const params = new URLSearchParams(search);
+  const sort: Sort = params.get("sort") === "weight" ? "weight" : "concept";
+  return {
+    query: params.get("q") ?? "",
+    bucket: TRIAGE_ORDER.find((key) => key === params.get("kind")) ?? null,
+    domain: DOMAIN_ORDER.find((key) => key === params.get("domain")) ?? null,
+    sort,
+  };
+}
+
+function updateFilters(
+  changes: Partial<Record<"q" | "kind" | "domain" | "sort", string | null>>,
+  replace = false
+) {
+  const url = new URL(window.location.href);
+  for (const [name, value] of Object.entries(changes)) {
+    if (value) {
+      url.searchParams.set(name, value);
+    } else {
+      url.searchParams.delete(name);
+    }
+  }
+  if (url.href !== window.location.href) {
+    if (replace) {
+      window.history.replaceState(null, "", url);
+    } else {
+      window.history.pushState(null, "", url);
+    }
+    window.dispatchEvent(new Event(QUESTIONS_HISTORY_CHANGE));
+    return url.href;
+  }
+}
+
+function clearAll() {
+  updateFilters({ q: null, kind: null, domain: null });
+}
+
+function handleBucketChange([next]: TriageBucket[]) {
+  updateFilters({ kind: next ?? null });
+}
+
+function handleDomainChange([next]: (WikiDomain | "all")[]) {
+  updateFilters({ domain: next === "all" ? null : (next ?? null) });
+}
+
+function handleSortChange(value: Sort | null) {
+  if (value !== null) {
+    updateFilters({ sort: value === "concept" ? null : value });
+  }
+}
+
+function handleQueryKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+  if (event.key === "Escape") {
+    updateFilters({ q: null });
+  }
+}
 
 /** A line matches only when its concept title or its text holds every token. */
 const tokenize = (query: string): string[] =>
@@ -123,68 +184,49 @@ export function QuestionsWorklist({
 }: {
   concepts: OpenQuestionConcept[];
 }) {
-  const [query, setQuery] = useState("");
-  const [bucket, setBucket] = useState<TriageBucket | null>(null);
-  const [domain, setDomain] = useState<WikiDomain | null>(null);
-  const [sort, setSort] = useState<Sort>("concept");
+  // The first edit makes the previous view reachable via Back. Subsequent
+  // edits replace that entry until focus leaves or the current URL changes.
+  const lastQueryEdit = useRef<string | undefined>(undefined);
+  const endQueryEdit = useCallback(() => {
+    lastQueryEdit.current = undefined;
+  }, []);
+  const subscribeToSearch = useCallback(
+    (onChange: () => void) => {
+      const restore = () => {
+        endQueryEdit();
+        onChange();
+      };
+      window.addEventListener("popstate", restore);
+      window.addEventListener(QUESTIONS_HISTORY_CHANGE, onChange);
+      return () => {
+        window.removeEventListener("popstate", restore);
+        window.removeEventListener(QUESTIONS_HISTORY_CHANGE, onChange);
+      };
+    },
+    [endQueryEdit]
+  );
+  const search = useSyncExternalStore(
+    subscribeToSearch,
+    getSearch,
+    getServerSearch
+  );
+  const { query, bucket, domain, sort } = readFilters(search);
   const inputRef = useRef<HTMLInputElement>(null);
-  // Guards the URL writer so it cannot blank the query string on first commit,
-  // before the reader below has restored the state a shared link carried in.
-  const hydrated = useRef(false);
+  const handleQueryChange = useCallback((value: string) => {
+    const replace = lastQueryEdit.current === window.location.href;
+    const updated = updateFilters({ q: value }, replace);
+    if (updated) {
+      lastQueryEdit.current = updated;
+    }
+  }, []);
 
   const stanzas = useMemo(() => buildStanzas(concepts), [concepts]);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const nextQuery = params.get("q");
-    const nextBucket = params.get("kind");
-    const nextDomain = params.get("domain");
-    const nextSort = params.get("sort");
-    if (nextQuery) {
-      setQuery(nextQuery);
-    }
-    if (nextBucket && TRIAGE_ORDER.includes(nextBucket as TriageBucket)) {
-      setBucket(nextBucket as TriageBucket);
-    }
-    if (nextDomain && DOMAIN_ORDER.includes(nextDomain as WikiDomain)) {
-      setDomain(nextDomain as WikiDomain);
-    }
-    if (nextSort === "weight") {
-      setSort("weight");
-    }
-    hydrated.current = true;
-  }, []);
-
-  // Filters live in the URL so a worked-down view stays linkable and survives a
-  // reload — the page is prerendered, so this is a client-side replace only.
-  useEffect(() => {
-    // biome-ignore lint/suspicious/noUnnecessaryConditions: the ref is flipped by the hydration effect above, which biome does not track across effects
-    if (!hydrated.current) {
-      return;
-    }
-    const params = new URLSearchParams();
-    if (query) {
-      params.set("q", query);
-    }
-    if (bucket) {
-      params.set("kind", bucket);
-    }
-    if (domain) {
-      params.set("domain", domain);
-    }
-    if (sort !== "concept") {
-      params.set("sort", sort);
-    }
-    const search = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      search ? `?${search}` : window.location.pathname
-    );
-  }, [query, bucket, domain, sort]);
-
   const focusSearch = useCallback(() => inputRef.current?.focus(), []);
-  useKeyboardShortcut("/", focusSearch);
+  const searchShortcutRef = useKeyboardShortcut<HTMLDivElement>(
+    "/",
+    focusSearch
+  );
 
   // Filtering and highlighting walk every line in the backlog, so let the
   // input paint the typed character first and narrow against the settled
@@ -261,38 +303,12 @@ export function QuestionsWorklist({
     TRIAGE_ORDER.filter((key) => (counts.get(key) ?? 0) > 0).length > 1;
   const peak = Math.max(1, ...activeBuckets.map((key) => counts.get(key) ?? 0));
 
-  const clearAll = useCallback(() => {
-    setQuery("");
-    setBucket(null);
-    setDomain(null);
-  }, []);
-
-  const handleBucketChange = useCallback(([next]: TriageBucket[]) => {
-    setBucket(next ?? null);
-  }, []);
-
-  const handleDomainChange = useCallback(([next]: (WikiDomain | "all")[]) => {
-    setDomain(next === "all" ? null : (next ?? null));
-  }, []);
-
-  const handleSortChange = useCallback((value: Sort | null) => {
-    if (value !== null) {
-      setSort(value);
-    }
-  }, []);
-
-  const handleQueryKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === "Escape") {
-        setQuery("");
-      }
-    },
-    []
-  );
-
   return (
     <>
-      <div className="border-border bg-background/85 sticky top-12 z-30 -mx-3 mt-8 border-b px-3 backdrop-blur-md">
+      <div
+        className="border-border bg-background/85 sticky top-12 z-30 -mx-3 mt-8 border-b px-3 backdrop-blur-md"
+        ref={searchShortcutRef}
+      >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 pb-2.5">
           <div className="border-border focus-within:border-ring flex min-w-[220px] flex-1 items-center gap-2 rounded-lg border px-3 py-1.5">
             <span aria-hidden="true" className={META_CLASS}>
@@ -302,8 +318,9 @@ export function QuestionsWorklist({
               aria-label="Search open questions"
               className="font-body text-foreground placeholder:text-foreground-subtle min-w-0 flex-1 bg-transparent text-[15px] outline-none"
               data-appearance="editorial"
+              onBlur={endQueryEdit}
               onKeyDown={handleQueryKeyDown}
-              onValueChange={setQuery}
+              onValueChange={handleQueryChange}
               placeholder="a word in the question, or a concept…"
               ref={inputRef}
               type="search"

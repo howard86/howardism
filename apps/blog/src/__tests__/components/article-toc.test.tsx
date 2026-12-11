@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "bun:test";
-import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { act, cleanup, render, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 
 import { ArticleToc } from "@/app/(blog)/articles/[slug]/article-toc";
 import type { ArticleHeading } from "@/app/(blog)/articles/service";
@@ -64,5 +65,55 @@ describe("ArticleToc aria-current", () => {
     // (the first section), so the first anchor is the active one.
     expect(anchors[0]?.getAttribute("aria-current")).toBe("location");
     expect(anchors[1]?.getAttribute("aria-current")).toBeNull();
+  });
+
+  it("hydrates the first heading and follows changes to the rail breakpoint", () => {
+    const media = Object.assign(new EventTarget(), { matches: false });
+    const matchMedia = spyOn(window, "matchMedia").mockReturnValue(
+      media as unknown as MediaQueryList
+    );
+    const removeListener = spyOn(media, "removeEventListener");
+    const article = document.createElement("article");
+    article.innerHTML =
+      '<h2 id="intro">Intro</h2><h2 id="details">Details</h2>';
+    document.body.append(article);
+    const headings = [heading("intro", "Intro"), heading("details", "Details")];
+    const element = <ArticleToc headings={headings} />;
+    const container = document.createElement("div");
+    document.body.append(container);
+
+    try {
+      container.innerHTML = renderToString(element);
+      const markup = within(container);
+      const intro = markup.getByRole("link", { name: "Intro" });
+      const details = markup.getByRole("link", { name: "Details" });
+      expect(intro.getAttribute("aria-current")).toBe("location");
+      expect(matchMedia).not.toHaveBeenCalled();
+
+      const onRecoverableError = mock();
+      const { unmount } = render(element, {
+        container,
+        hydrate: true,
+        onRecoverableError,
+      });
+      expect(intro.getAttribute("aria-current")).toBe("location");
+      act(() => {
+        media.matches = true;
+        media.dispatchEvent(new Event("change"));
+      });
+      expect(details.getAttribute("aria-current")).toBe("location");
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      unmount();
+      expect(removeListener).toHaveBeenCalledWith(
+        "change",
+        expect.any(Function)
+      );
+    } finally {
+      cleanup();
+      container.remove();
+      article.remove();
+      removeListener.mockRestore();
+      matchMedia.mockRestore();
+    }
   });
 });

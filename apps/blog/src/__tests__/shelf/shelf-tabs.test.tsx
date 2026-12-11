@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import {
   act,
   cleanup,
@@ -8,10 +8,16 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
+import { renderToString } from "react-dom/server";
 import { ClearReadingData } from "@/app/(blog)/shelf/clear-reading-data";
+import { ContinueReading } from "@/app/(blog)/shelf/continue-reading";
 import { ShelfStats } from "@/app/(blog)/shelf/shelf-stats";
 import { ShelfTabs } from "@/app/(blog)/shelf/shelf-tabs";
-import { resetReadingStoreCache } from "@/lib/reading-store";
+import {
+  clearReadingData,
+  recordProgress,
+  resetReadingStoreCache,
+} from "@/lib/reading-store";
 import { resetShelfManifestCache } from "@/lib/shelf-manifest";
 import type { ShelfManifestEntry } from "@/lib/shelf-rows";
 
@@ -26,6 +32,7 @@ mock.module("next/navigation", () => ({
 
 afterEach(() => {
   cleanup();
+  globalThis.fetch = previousFetch;
   localStorage.clear();
   resetShelfManifestCache();
   resetReadingStoreCache();
@@ -68,12 +75,16 @@ const manifest: ShelfManifestEntry[] = [
   },
 ];
 
-// ShelfTabs no longer takes a manifest prop — it fetches
-// /shelf/manifest.json (see lib/shelf-manifest.ts) once there's history or a
-// saved list to resolve.
-globalThis.fetch = mock(() =>
-  Promise.resolve(Response.json(manifest))
-) as unknown as typeof fetch;
+let previousFetch: typeof fetch;
+const fetchManifest = mock<() => Promise<Response>>();
+beforeEach(() => {
+  previousFetch = globalThis.fetch;
+  fetchManifest.mockReset();
+  fetchManifest.mockImplementation(() =>
+    Promise.resolve(Response.json(manifest))
+  );
+  globalThis.fetch = fetchManifest as unknown as typeof fetch;
+});
 
 const HISTORY_KEY = "howardism:reading-history";
 const SAVED_KEY = "howardism:reading-saved";
@@ -95,6 +106,9 @@ const CLEAR_DATA = /clear reading data/iu;
 const CONFIRM_CLEAR = /confirm clear/iu;
 const HISTORY_TAB = /^history/iu;
 const SAVED_TAB = /^saved/iu;
+const CONTINUE_READING = /continue reading/iu;
+const RETRY = /try again/iu;
+const LOAD_ERROR = /could not load your shelf/iu;
 const agent = createAgent();
 
 function seedHistory(
@@ -135,21 +149,29 @@ describe("ShelfTabs history tab", () => {
 
   it("clears shelf lists immediately after explicit confirmation", async () => {
     seedHistory([{ slug: "alpha", pct: 0.6 }]);
+    seedSaved(["beta"]);
     render(
       <>
         <ClearReadingData />
         <ShelfStats />
+        <ContinueReading />
         <ShelfTabs />
       </>
     );
-    await screen.findByRole("link", { name: ROW_TITLE });
+    await screen.findByRole("button", { name: REMOVE_ALPHA });
     await screen.findByText("notes read");
+    await screen.findByRole("region", { name: CONTINUE_READING });
+    expect(fetchManifest).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: CLEAR_DATA }));
     expect(localStorage.getItem(HISTORY_KEY)).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: CONFIRM_CLEAR }));
     await waitFor(() => expect(screen.getByText(EMPTY_STATE)).not.toBeNull());
     await waitFor(() => expect(screen.queryByText("notes read")).toBeNull());
+    expect(
+      screen.queryAllByRole("region", { name: CONTINUE_READING })
+    ).toHaveLength(0);
     expect(localStorage.getItem(HISTORY_KEY)).toBeNull();
+    expect(localStorage.getItem(SAVED_KEY)).toBeNull();
   });
 
   it("requires human approval when an SDK agent confirms clearing data", async () => {
@@ -207,14 +229,104 @@ describe("ShelfTabs history tab", () => {
   });
 
   it("offers only an invitation when nothing is read or saved", async () => {
-    render(<ShelfTabs />);
+    render(
+      <>
+        <ShelfStats />
+        <ContinueReading />
+        <ShelfTabs />
+      </>
+    );
 
     await waitFor(() => expect(screen.getByText(EMPTY_STATE)).not.toBeNull());
+    expect(fetchManifest).not.toHaveBeenCalled();
     expect(screen.queryByRole("radio", { name: PROGRESS_SORT })).toBeNull();
     expect(screen.queryByRole("button", { name: ALL_CHIP })).toBeNull();
     expect(
       screen.getByRole("link", { name: BROWSE_LINK }).getAttribute("href")
     ).toBe("/articles");
+  });
+
+  it("shows failures and retries the shared manifest request", async () => {
+    seedHistory([{ slug: "alpha", pct: 0.6 }]);
+    fetchManifest
+      .mockResolvedValueOnce(Response.json([], { status: 503 }))
+      .mockRejectedValueOnce(new Error("offline"));
+    render(
+      <>
+        <ShelfStats />
+        <ContinueReading />
+        <ShelfTabs />
+      </>
+    );
+
+    expect(screen.getByText("Loading your shelf…").getAttribute("role")).toBe(
+      "status"
+    );
+    await screen.findByText(LOAD_ERROR);
+    expect(fetchManifest).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: RETRY }));
+    expect(screen.getByText("Loading your shelf…").getAttribute("role")).toBe(
+      "status"
+    );
+    await screen.findByText(LOAD_ERROR);
+    expect(fetchManifest).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole("button", { name: RETRY }));
+    await screen.findByRole("button", { name: REMOVE_ALPHA });
+    expect(screen.getByText("notes read")).not.toBeNull();
+    expect(
+      screen.getByRole("region", { name: CONTINUE_READING })
+    ).not.toBeNull();
+    expect(fetchManifest).toHaveBeenCalledTimes(3);
+  });
+
+  it("starts fetching when an empty shelf gains a read and stays empty after clearing during the request", async () => {
+    const response = Promise.withResolvers<Response>();
+    fetchManifest.mockReturnValueOnce(response.promise);
+    render(<ShelfTabs />);
+    expect(screen.getByText(EMPTY_STATE)).not.toBeNull();
+    expect(fetchManifest).not.toHaveBeenCalled();
+
+    act(() => recordProgress("alpha", 0.6));
+    expect(screen.getByText("Loading your shelf…").getAttribute("role")).toBe(
+      "status"
+    );
+    act(() => clearReadingData());
+    expect(screen.getByText(EMPTY_STATE)).not.toBeNull();
+
+    await act(() => {
+      response.resolve(Response.json(manifest));
+      return response.promise;
+    });
+    expect(screen.queryAllByRole("link", { name: ROW_TITLE })).toHaveLength(0);
+
+    act(() => recordProgress("alpha", 0.6));
+    expect(screen.getByRole("link", { name: ROW_TITLE })).not.toBeNull();
+    expect(fetchManifest).toHaveBeenCalledTimes(1);
+  });
+
+  it("hydrates empty server markup before showing stored reads", async () => {
+    seedHistory([{ slug: "alpha", pct: 0.6 }]);
+    const element = (
+      <>
+        <ShelfStats />
+        <ContinueReading />
+        <ShelfTabs />
+      </>
+    );
+    const container = document.createElement("div");
+    document.body.append(container);
+    container.innerHTML = renderToString(element);
+    const onRecoverableError = mock();
+    expect(container.innerHTML).toBe("");
+    expect(fetchManifest).not.toHaveBeenCalled();
+
+    render(element, { container, hydrate: true, onRecoverableError });
+
+    await screen.findByRole("button", { name: REMOVE_ALPHA });
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(fetchManifest).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the per-tab empty state when the other list has entries", async () => {
@@ -238,6 +350,51 @@ describe("ShelfTabs history tab", () => {
 
     await waitFor(() => expect(screen.queryByText(ROW_TITLE)).toBeNull());
     expect(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]")).toEqual([]);
+  });
+
+  it("keeps a selection until its article disappears from both lists", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4 },
+      { slug: "gamma", pct: 0.5 },
+    ]);
+    seedSaved(["alpha"]);
+    render(<ShelfTabs />);
+
+    const checkbox = (title: string) =>
+      screen.getByRole("checkbox", {
+        name: `Select ${title} Article to compare`,
+      });
+    fireEvent.click(await screen.findByRole("button", { name: "Select" }));
+    fireEvent.click(checkbox("Alpha"));
+    fireEvent.click(checkbox("Beta"));
+    fireEvent.click(checkbox("Gamma"));
+    expect(screen.getByRole("button", { name: "Compare (3) →" })).toBeDefined();
+
+    act(() => {
+      seedHistory([
+        { slug: "beta", pct: 0.4 },
+        { slug: "gamma", pct: 0.5 },
+      ]);
+      window.dispatchEvent(new StorageEvent("storage", { key: HISTORY_KEY }));
+    });
+    expect(screen.getByRole("button", { name: "Compare (3) →" })).toBeDefined();
+
+    act(() => {
+      localStorage.removeItem(SAVED_KEY);
+      window.dispatchEvent(new StorageEvent("storage", { key: SAVED_KEY }));
+    });
+    expect(screen.getByRole("button", { name: "Compare (2) →" })).toBeDefined();
+
+    act(() => recordProgress("alpha", 0.6));
+    expect(
+      screen.getByRole("checkbox", {
+        checked: false,
+        name: "Select Alpha Article to compare",
+      })
+    ).toBeDefined();
+    fireEvent.click(checkbox("Alpha"));
+    expect(screen.getByRole("button", { name: "Compare (3) →" })).toBeDefined();
   });
 
   it("tags an archived read and still links it", async () => {

@@ -1,9 +1,23 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 import type { ShelfManifestEntry } from "./shelf-rows";
 
-let manifestPromise: Promise<ReadonlyMap<string, ShelfManifestEntry>> | null =
-  null;
+type ShelfManifest = ReadonlyMap<string, ShelfManifestEntry>;
+type ManifestSnapshot =
+  | { status: "idle" | "loading" | "error" }
+  | { status: "ready"; entries: ShelfManifest };
+
+const IDLE: ManifestSnapshot = { status: "idle" };
+let manifestSnapshot: ManifestSnapshot = IDLE;
+let manifestPromise: Promise<ShelfManifest> | null = null;
+const listeners = new Set<() => void>();
+
+function publishManifest(snapshot: ManifestSnapshot): void {
+  manifestSnapshot = snapshot;
+  for (const listener of listeners) {
+    listener();
+  }
+}
 
 /**
  * Lazily fetch the Shelf's article manifest (a static JSON route — see
@@ -12,55 +26,66 @@ let manifestPromise: Promise<ReadonlyMap<string, ShelfManifestEntry>> | null =
  * client components share one fetch instead of each re-fetching or building
  * their own slug-keyed Map.
  */
-export function loadShelfManifest(): Promise<
-  ReadonlyMap<string, ShelfManifestEntry>
-> {
-  if (!manifestPromise) {
-    manifestPromise = fetch("/shelf/manifest.json")
-      .then((res) => res.json() as Promise<ShelfManifestEntry[]>)
-      .then((entries) => new Map(entries.map((entry) => [entry.slug, entry])))
-      .catch((err) => {
-        // Drop the cached rejection so a later attempt retries the fetch
-        // instead of being stuck with a permanently-failed promise.
-        manifestPromise = null;
-        throw err;
-      });
+export function loadShelfManifest(): Promise<ShelfManifest> {
+  if (manifestPromise) {
+    return manifestPromise;
   }
-  return manifestPromise;
+
+  const request = Promise.resolve()
+    .then(() => fetch("/shelf/manifest.json"))
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(`Shelf manifest request failed (${response.status})`);
+      }
+      return response.json() as Promise<ShelfManifestEntry[]>;
+    })
+    .then((entries) => {
+      const indexed = new Map(entries.map((entry) => [entry.slug, entry]));
+      if (manifestPromise === request) {
+        publishManifest({ status: "ready", entries: indexed });
+      }
+      return indexed;
+    })
+    .catch((error: unknown) => {
+      if (manifestPromise === request) {
+        manifestPromise = null;
+        publishManifest({ status: "error" });
+      }
+      throw error;
+    });
+  manifestPromise = request;
+  publishManifest({ status: "loading" });
+  return request;
+}
+
+export function requestShelfManifest(): void {
+  loadShelfManifest().catch(() => undefined);
 }
 
 /** Test-only: clears the module-level cache so the next call refetches. */
 export function resetShelfManifestCache(): void {
   manifestPromise = null;
+  manifestSnapshot = IDLE;
 }
 
-/**
- * The manifest, fetched only once `active` — an empty shelf (no history, no
- * saved articles) never fetches. Every caller shares the one cached promise
- * above, so this is cheap to call from several components in the same tree.
- */
-export function useShelfManifest(
-  active: boolean
-): ReadonlyMap<string, ShelfManifestEntry> | null {
-  const [manifest, setManifest] = useState<ReadonlyMap<
-    string,
-    ShelfManifestEntry
-  > | null>(null);
+function subscribeManifest(listener: () => void): () => void {
+  listeners.add(listener);
+  if (manifestSnapshot.status === "idle") {
+    requestShelfManifest();
+  }
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
-  useEffect(() => {
-    if (!active) {
-      return;
-    }
-    let cancelled = false;
-    loadShelfManifest().then((loaded) => {
-      if (!cancelled) {
-        setManifest(loaded);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [active]);
+const subscribeInactive = () => () => undefined;
+const getIdleSnapshot = (): ManifestSnapshot => IDLE;
+const getManifestSnapshot = (): ManifestSnapshot => manifestSnapshot;
 
-  return manifest;
+export function useShelfManifest(active: boolean): ManifestSnapshot {
+  return useSyncExternalStore(
+    active ? subscribeManifest : subscribeInactive,
+    active ? getManifestSnapshot : getIdleSnapshot,
+    getIdleSnapshot
+  );
 }

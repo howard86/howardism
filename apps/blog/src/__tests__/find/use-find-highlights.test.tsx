@@ -1,11 +1,14 @@
-import { afterEach, beforeAll, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import {
   act,
   cleanup,
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
+import { StrictMode, Suspense, useDeferredValue } from "react";
+import { renderToString } from "react-dom/server";
 
 import { useFindHighlights } from "@/components/find/use-find-highlights";
 
@@ -17,26 +20,53 @@ class FakeHighlight {
   }
 }
 
-beforeAll(() => {
-  (globalThis as unknown as { Highlight: unknown }).Highlight = FakeHighlight;
+const highlights = new Map<string, FakeHighlight>();
+const cssDescriptor = Object.getOwnPropertyDescriptor(globalThis, "CSS");
+const highlightDescriptor = Object.getOwnPropertyDescriptor(
+  globalThis,
+  "Highlight"
+);
+const { scrollIntoView } = Element.prototype;
+
+beforeEach(() => {
+  Object.defineProperty(globalThis, "Highlight", {
+    configurable: true,
+    value: FakeHighlight,
+  });
   // happy-dom's `CSS` is a getter returning a fresh object per access, so mutating
   // it doesn't stick — replace it with a static stub carrying a highlights map.
   Object.defineProperty(globalThis, "CSS", {
     configurable: true,
-    value: { highlights: new Map() },
+    value: { highlights },
   });
   Element.prototype.scrollIntoView = () => undefined;
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  highlights.clear();
+  if (cssDescriptor) {
+    Object.defineProperty(globalThis, "CSS", cssDescriptor);
+  } else {
+    Reflect.deleteProperty(globalThis, "CSS");
+  }
+  if (highlightDescriptor) {
+    Object.defineProperty(globalThis, "Highlight", highlightDescriptor);
+  } else {
+    Reflect.deleteProperty(globalThis, "Highlight");
+  }
+  Element.prototype.scrollIntoView = scrollIntoView;
+});
 
 function Harness({
   query,
   active,
   slug = "first",
   body,
+  blockDeferredQuery,
 }: {
   active: boolean;
+  blockDeferredQuery?: (query: string) => void;
   body?: string;
   query: string;
   slug?: string;
@@ -46,6 +76,8 @@ function Harness({
     active,
     slug
   );
+  const deferredQuery = useDeferredValue(query);
+  blockDeferredQuery?.(deferredQuery);
   return (
     <div>
       <div data-article-body>
@@ -137,5 +169,73 @@ describe("useFindHighlights", () => {
 
     rerender(<Harness active query="x" />);
     expect(screen.getByTestId("status").textContent).toBe("0");
+  });
+
+  it("keeps navigation on committed matches until the deferred query commits", async () => {
+    const gate = Promise.withResolvers<void>();
+    let blocked = true;
+    const blockDeferredQuery = (query: string) => {
+      if (blocked && query === "two") {
+        throw gate.promise;
+      }
+    };
+    const article = (query: string) => (
+      <Suspense fallback={<span>pending</span>}>
+        <Harness active blockDeferredQuery={blockDeferredQuery} query={query} />
+      </Suspense>
+    );
+
+    const { rerender } = render(article("loop"));
+    const original = highlights.get("article-find");
+    expect(screen.getByTestId("status").textContent).toBe("1/3");
+    rerender(article("two"));
+    expect(highlights.get("article-find")).toBe(original);
+    fireEvent.click(screen.getByText("next"));
+    expect(screen.getByTestId("status").textContent).toBe("2/3");
+
+    await act(() => {
+      blocked = false;
+      gate.resolve();
+      return gate.promise;
+    });
+    expect(highlights.get("article-find")).not.toBe(original);
+    expect(screen.getByTestId("status").textContent).toBe("1/1");
+  });
+
+  it("keeps the newer owner's highlights when an older find bar navigates or unmounts", () => {
+    const older = render(<Harness active query="loop" />);
+    const newer = render(
+      <StrictMode>
+        <Harness active query="two" />
+      </StrictMode>
+    );
+    const owner = highlights.get("article-find");
+    const active = highlights.get("article-find-active");
+    expect(owner?.ranges).toHaveLength(1);
+
+    fireEvent.click(within(older.container).getByText("next"));
+    expect(highlights.get("article-find-active")).toBe(active);
+    older.unmount();
+    expect(highlights.get("article-find")).toBe(owner);
+    expect(highlights.get("article-find-active")).toBe(active);
+
+    newer.unmount();
+    expect(highlights.size).toBe(0);
+    const remounted = render(<Harness active query="loop" />);
+    expect(highlights.get("article-find")?.ranges).toHaveLength(3);
+    remounted.rerender(<Harness active={false} query="loop" />);
+    expect(highlights.size).toBe(0);
+  });
+
+  it("leaves the DOM and registry alone on the server", () => {
+    const findBody = spyOn(document, "querySelector");
+    try {
+      const html = renderToString(<Harness active query="loop" />);
+      expect(html).toContain('data-testid="status">0');
+      expect(findBody).not.toHaveBeenCalledWith("[data-article-body]");
+      expect(highlights.size).toBe(0);
+    } finally {
+      findBody.mockRestore();
+    }
   });
 });

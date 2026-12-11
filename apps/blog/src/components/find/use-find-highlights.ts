@@ -3,9 +3,8 @@
 import {
   useCallback,
   useDeferredValue,
-  useEffect,
-  useRef,
-  useState,
+  useMemo,
+  useSyncExternalStore,
 } from "react";
 
 const HIGHLIGHT_ALL = "article-find";
@@ -20,13 +19,8 @@ const STYLE_ELEMENT_ID = "article-find-highlight-styles";
 const HIGHLIGHT_CSS = `::highlight(${HIGHLIGHT_ALL}){background-color:oklch(from var(--brand) l c h / 0.22);}
 ::highlight(${HIGHLIGHT_ACTIVE}){background-color:var(--brand);color:var(--primary-foreground);}
 .dark ::highlight(${HIGHLIGHT_ALL}){background-color:oklch(from var(--brand) l c h / 0.34);}`;
-let highlightOwner: object | null = null;
-
-function ensureHighlightStyles(): void {
-  if (
-    typeof document === "undefined" ||
-    document.getElementById(STYLE_ELEMENT_ID)
-  ) {
+function ensureHighlightStyles(document: Document): void {
+  if (document.getElementById(STYLE_ELEMENT_ID)) {
     return;
   }
   const style = document.createElement("style");
@@ -44,18 +38,6 @@ export interface FindHighlights {
   goPrev: () => void;
 }
 
-function supportsHighlights(): boolean {
-  return typeof CSS !== "undefined" && "highlights" in CSS;
-}
-
-function clearHighlights(): void {
-  if (!supportsHighlights()) {
-    return;
-  }
-  CSS.highlights.delete(HIGHLIGHT_ALL);
-  CSS.highlights.delete(HIGHLIGHT_ACTIVE);
-}
-
 interface TextNodeEntry {
   lower: string;
   node: Node;
@@ -68,7 +50,10 @@ interface TextNodeEntry {
  */
 function indexTextNodes(root: HTMLElement): TextNodeEntry[] {
   const entries: TextNodeEntry[] = [];
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const walker = root.ownerDocument.createTreeWalker(
+    root,
+    NodeFilter.SHOW_TEXT
+  );
 
   let node = walker.nextNode();
   while (node) {
@@ -80,6 +65,7 @@ function indexTextNodes(root: HTMLElement): TextNodeEntry[] {
 
 /** Build a Range for every case-insensitive occurrence of `query`, in order. */
 function collectRanges(
+  document: Document,
   entries: readonly TextNodeEntry[],
   query: string
 ): Range[] {
@@ -99,6 +85,106 @@ function collectRanges(
   return ranges;
 }
 
+const NO_MATCHES = { count: 0, current: -1 };
+const getServerSnapshot = () => NO_MATCHES;
+
+function showMatch(range: Range): void {
+  range.startContainer.parentElement?.scrollIntoView({
+    block: "center",
+    behavior: "smooth",
+  });
+}
+
+function createFindController() {
+  let indexedRoot: HTMLElement | null = null;
+  let entries: TextNodeEntry[] = [];
+  let scrolledFor: string | null = null;
+  let snapshot = NO_MATCHES;
+  let notify: (() => void) | null = null;
+  let move: ((offset: number) => void) | null = null;
+
+  const publish = (next: typeof NO_MATCHES) => {
+    snapshot = next;
+    notify?.();
+  };
+
+  const match = (document: Document, query: string) => {
+    const root = document.querySelector<HTMLElement>(BODY_SELECTOR);
+    if (indexedRoot !== root) {
+      indexedRoot = root;
+      entries = root ? indexTextNodes(root) : [];
+      scrolledFor = null;
+    }
+
+    if (
+      !root ||
+      query.length < MIN_QUERY_LENGTH ||
+      typeof CSS === "undefined" ||
+      !CSS.highlights ||
+      typeof Highlight === "undefined"
+    ) {
+      scrolledFor = null;
+      publish(NO_MATCHES);
+      return;
+    }
+
+    const ranges = collectRanges(document, entries, query);
+    if (ranges.length === 0) {
+      scrolledFor = null;
+      publish(NO_MATCHES);
+      return;
+    }
+
+    ensureHighlightStyles(document);
+    const registry = CSS.highlights;
+    const all = new Highlight(...ranges);
+    let current = 0;
+    registry.set(HIGHLIGHT_ALL, all);
+    registry.set(HIGHLIGHT_ACTIVE, new Highlight(ranges[current]));
+    if (scrolledFor !== query) {
+      scrolledFor = query;
+      showMatch(ranges[current]);
+    }
+    publish({ count: ranges.length, current });
+
+    const moveMatch = (offset: number) => {
+      if (registry.get(HIGHLIGHT_ALL) !== all) {
+        return;
+      }
+      current = (current + offset + ranges.length) % ranges.length;
+      const range = ranges[current];
+      registry.set(HIGHLIGHT_ACTIVE, new Highlight(range));
+      showMatch(range);
+      publish({ count: ranges.length, current });
+    };
+    move = moveMatch;
+
+    return () => {
+      if (move === moveMatch) {
+        move = null;
+      }
+      if (registry.get(HIGHLIGHT_ALL) === all) {
+        registry.delete(HIGHLIGHT_ACTIVE);
+        registry.delete(HIGHLIGHT_ALL);
+      }
+    };
+  };
+
+  return {
+    getSnapshot: () => snapshot,
+    goNext: () => move?.(1),
+    goPrev: () => move?.(-1),
+    subscribe: (query: string, onChange: () => void) => {
+      notify = onChange;
+      const disposeMatches = match(document, query);
+      return () => {
+        disposeMatches?.();
+        notify = null;
+      };
+    },
+  };
+}
+
 /**
  * Highlight every occurrence of `query` in the article body via the CSS Custom
  * Highlight API — no DOM mutation, so it never fights React's ownership of the
@@ -112,128 +198,29 @@ export function useFindHighlights(
   active: boolean,
   slug: string | null
 ): FindHighlights {
-  const rangesRef = useRef<Range[]>([]);
-  const ownerRef = useRef<object>({});
-  const currentRef = useRef(-1);
-  /** The body index, tagged with the article it was built from. */
-  const indexRef = useRef<{ entries: TextNodeEntry[]; slug: string } | null>(
-    null
-  );
-  const scrolledForRef = useRef<string | null>(null);
-  const [state, setState] = useState({ count: 0, current: -1 });
   // Rebuilding the ranges is synchronous over the whole article body, so let
   // the find input paint the typed character before matching against it.
-  const deferredQuery = useDeferredValue(query);
-
-  const setActive = useCallback((index: number) => {
-    const ranges = rangesRef.current;
-    if (!(supportsHighlights() && ranges.length > 0)) {
-      return;
-    }
-    const wrapped = ((index % ranges.length) + ranges.length) % ranges.length;
-    const range = ranges[wrapped];
-    CSS.highlights.set(HIGHLIGHT_ACTIVE, new Highlight(range));
-    range.startContainer.parentElement?.scrollIntoView({
-      block: "center",
-      behavior: "smooth",
-    });
-    currentRef.current = wrapped;
-    setState((prev) => ({ count: prev.count, current: wrapped }));
-  }, []);
-
-  // Index the body once per article per open panel. Keyed on `slug` as well as
-  // `active` because the find bar lives in the site header: a client-side
-  // navigation to another article replaces the body under an open panel, and an
-  // index built from the previous one holds text nodes that are no longer in the
-  // document. Declared before the rebuild effect so it has run by the time that
-  // one reads the index on the same commit.
-  useEffect(() => {
-    const root =
-      active && slug !== null
-        ? document.querySelector<HTMLElement>(BODY_SELECTOR)
-        : null;
-    indexRef.current =
-      root && slug !== null ? { entries: indexTextNodes(root), slug } : null;
-    // A new body means the term has not been scrolled to in it yet.
-    scrolledForRef.current = null;
-  }, [active, slug]);
-
-  // Rebuild highlights whenever the query (or open state) changes.
-  useEffect(() => {
-    const trimmed = deferredQuery.trim();
-    // `index.slug === slug` is the guard, not just a memo key: an index built
-    // from the previous article's body must never be matched against.
-    const index = indexRef.current;
-    const entries =
-      active &&
-      index?.slug === slug &&
-      supportsHighlights() &&
-      trimmed.length >= MIN_QUERY_LENGTH
-        ? index.entries
-        : null;
-
-    if (!entries) {
-      if (highlightOwner === ownerRef.current) {
-        clearHighlights();
-        highlightOwner = null;
-      }
-      rangesRef.current = [];
-      currentRef.current = -1;
-      scrolledForRef.current = null;
-      setState({ count: 0, current: -1 });
-      return;
-    }
-
-    ensureHighlightStyles();
-    highlightOwner = ownerRef.current;
-    const ranges = collectRanges(entries, trimmed);
-    rangesRef.current = ranges;
-
-    if (ranges.length === 0) {
-      if (highlightOwner === ownerRef.current) {
-        clearHighlights();
-        highlightOwner = null;
-      }
-      currentRef.current = -1;
-      setState({ count: 0, current: -1 });
-      return;
-    }
-
-    CSS.highlights.set(HIGHLIGHT_ALL, new Highlight(...ranges));
-    CSS.highlights.set(HIGHLIGHT_ACTIVE, new Highlight(ranges[0]));
-    // Only when the search term itself moved: a rebuild that lands on the same
-    // term (a trailing space, the panel re-opening on it) would otherwise
-    // restart the smooth scroll from wherever the last one had got to.
-    if (scrolledForRef.current !== trimmed) {
-      scrolledForRef.current = trimmed;
-      ranges[0].startContainer.parentElement?.scrollIntoView({
-        block: "center",
-        behavior: "smooth",
-      });
-    }
-    currentRef.current = 0;
-    setState({ count: ranges.length, current: 0 });
-  }, [deferredQuery, active, slug]);
-
-  // Tear highlights down on unmount.
-  useEffect(
-    () => () => {
-      if (highlightOwner === ownerRef.current) {
-        clearHighlights();
-        highlightOwner = null;
-      }
-    },
-    []
+  const deferredQuery = useDeferredValue(query).trim();
+  const controller = useMemo(
+    () => (active && slug !== null ? createFindController() : null),
+    [active, slug]
+  );
+  const subscribe = useCallback(
+    (onChange: () => void) =>
+      controller?.subscribe(deferredQuery, onChange) ?? noMove,
+    [controller, deferredQuery]
+  );
+  const matches = useSyncExternalStore(
+    subscribe,
+    controller?.getSnapshot ?? getServerSnapshot,
+    getServerSnapshot
   );
 
-  const goNext = useCallback(
-    () => setActive(currentRef.current + 1),
-    [setActive]
-  );
-  const goPrev = useCallback(
-    () => setActive(currentRef.current - 1),
-    [setActive]
-  );
-
-  return { count: state.count, current: state.current, goNext, goPrev };
+  return {
+    ...matches,
+    goNext: controller?.goNext ?? noMove,
+    goPrev: controller?.goPrev ?? noMove,
+  };
 }
+
+const noMove = () => undefined;

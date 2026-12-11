@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 export interface UseScrollSpyParams {
   defaultSectionId?: string | null;
@@ -10,6 +10,8 @@ export interface UseScrollSpyParams {
 }
 
 const DEFAULT_FALLBACK_OFFSET_PX = 96;
+
+const subscribeWhenDisabled = () => () => undefined;
 
 /**
  * Tracks which section is "in view" via IntersectionObserver. When multiple
@@ -31,73 +33,84 @@ export default function useScrollSpy({
   enabled = true,
   sectionIds,
 }: UseScrollSpyParams): string | null {
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(
-    defaultSectionId
+  const store = useMemo(
+    () => createScrollSpyStore(sectionIds, defaultSectionId, fallbackOffsetPx),
+    [sectionIds, defaultSectionId, fallbackOffsetPx]
   );
-  const visibleRef = useRef<Set<string>>(new Set());
 
-  useEffect(() => {
-    if (!enabled) {
-      return;
-    }
-    if (sectionIds.length === 0) {
-      setActiveSectionId(null);
-      return;
-    }
+  return useSyncExternalStore(
+    enabled ? store.subscribe : subscribeWhenDisabled,
+    store.getSnapshot,
+    store.getServerSnapshot
+  );
+}
 
-    const elements = collectElements(sectionIds);
-    if (elements.length === 0) {
-      return;
-    }
-    // The effect already resolved every id; the callbacks below read from this
-    // rather than going back to `document.getElementById` per tick.
-    const byId = new Map(elements.map((el) => [el.id, el]));
+function createScrollSpyStore(
+  sectionIds: string[],
+  defaultSectionId: string | null,
+  fallbackOffsetPx: number
+) {
+  let activeSectionId = defaultSectionId;
 
-    visibleRef.current = new Set();
-
-    const recompute = (rects?: Map<Element, DOMRectReadOnly>) => {
-      const topMostId = findTopMostVisibleId(visibleRef.current, byId);
-      if (topMostId) {
-        setActiveSectionId(topMostId);
-        return;
-      }
-      setActiveSectionId(
-        findLastAboveAnchorId(elements, fallbackOffsetPx, rects) ??
-          elements[0].id
-      );
-    };
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        // The observer already measured its own targets this tick, so the
-        // fallback scan can use those rects instead of forcing a layout read.
-        const rects = new Map<Element, DOMRectReadOnly>();
-        for (const entry of entries) {
-          rects.set(entry.target, entry.boundingClientRect);
-          const { id } = entry.target;
-          if (entry.isIntersecting) {
-            visibleRef.current.add(id);
-          } else {
-            visibleRef.current.delete(id);
-          }
+  return {
+    getServerSnapshot: () => defaultSectionId,
+    getSnapshot: () => activeSectionId,
+    subscribe(notify: () => void) {
+      const update = (id: string | null) => {
+        if (id !== activeSectionId) {
+          activeSectionId = id;
+          notify();
         }
-        recompute(rects);
-      },
-      { rootMargin: `-${fallbackOffsetPx}px 0px -65% 0px`, threshold: 0 }
-    );
+      };
+      const elements = collectElements(sectionIds);
+      if (elements.length === 0) {
+        update(sectionIds.length === 0 ? null : defaultSectionId);
+        return () => undefined;
+      }
 
-    for (const el of elements) {
-      observer.observe(el);
-    }
+      const byId = new Map(elements.map((el) => [el.id, el]));
+      const visible = new Set<string>();
+      const recompute = (rects?: Map<Element, DOMRectReadOnly>) => {
+        update(
+          findTopMostVisibleId(visible, byId) ??
+            findLastAboveAnchorId(elements, fallbackOffsetPx, rects) ??
+            elements[0].id
+        );
+      };
 
-    recompute();
+      let subscribed = true;
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (!subscribed) {
+            return;
+          }
+          // Reuse the observer's measurements in the fallback scan.
+          const rects = new Map<Element, DOMRectReadOnly>();
+          for (const entry of entries) {
+            rects.set(entry.target, entry.boundingClientRect);
+            const { id } = entry.target;
+            if (entry.isIntersecting) {
+              visible.add(id);
+            } else {
+              visible.delete(id);
+            }
+          }
+          recompute(rects);
+        },
+        { rootMargin: `-${fallbackOffsetPx}px 0px -65% 0px`, threshold: 0 }
+      );
 
-    return () => {
-      observer.disconnect();
-    };
-  }, [sectionIds, fallbackOffsetPx, enabled]);
+      for (const el of elements) {
+        observer.observe(el);
+      }
 
-  return activeSectionId;
+      recompute();
+      return () => {
+        subscribed = false;
+        observer.disconnect();
+      };
+    },
+  };
 }
 
 function collectElements(ids: string[]): HTMLElement[] {

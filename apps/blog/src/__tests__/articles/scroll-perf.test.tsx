@@ -8,17 +8,16 @@
  * dirtied it) and React commits. Both are exact integers, so the before/after
  * pair is reproducible rather than timing noise.
  */
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { Profiler, useEffect, useMemo, useState } from "react";
+import { Profiler } from "react";
 
 import { ResumeReading } from "@/app/(blog)/articles/[slug]/resume-reading";
 import type { ArticleHeading } from "@/app/(blog)/articles/service";
 import { ReadingProgress } from "@/components/howardism/reading-progress";
-import {
-  findActiveHeadingIndex,
-  subscribeToArticleScroll,
-} from "@/hooks/use-article-scroll";
+import { useArticleReadingState } from "@/hooks/use-article-reading-state";
+import type { ArticleScrollFrame } from "@/hooks/use-article-scroll";
+import { subscribeToArticleScroll } from "@/hooks/use-article-scroll";
 import { resetReadingStoreCache } from "@/lib/reading-store";
 
 const HEADING_COUNT = 15;
@@ -203,36 +202,10 @@ async function settleMeasure(): Promise<void> {
  * the whole header (and its next/navigation surface) into the measurement.
  */
 function FocusPlateStandIn({ items }: { items: ArticleHeading[] }) {
-  const [activeSection, setActiveSection] = useState<string | null>(null);
-  const [progress, setProgress] = useState(0);
-
-  const h2Headings = useMemo(() => items.filter((h) => h.depth === 2), [items]);
-  const h2Ids = useMemo(() => h2Headings.map((h) => h.id), [h2Headings]);
-  const textById = useMemo(
-    () => new Map(h2Headings.map((h) => [h.id, h.text])),
-    [h2Headings]
-  );
-
-  useEffect(
-    () =>
-      subscribeToArticleScroll(h2Ids, (frame) => {
-        if (!frame) {
-          setProgress(0);
-          setActiveSection(null);
-          return;
-        }
-        setProgress(frame.progress);
-        const index = findActiveHeadingIndex(frame);
-        setActiveSection(
-          index < 0 ? null : (textById.get(frame.headings[index].id) ?? null)
-        );
-      }),
-    [h2Ids, textById]
-  );
-
+  const { activeSection, progress } = useArticleReadingState(items);
   return (
     <div>
-      {activeSection} {Math.round(progress * 100)}
+      {activeSection} {progress}
     </div>
   );
 }
@@ -260,6 +233,47 @@ afterEach(() => {
 });
 
 describe("article scroll chrome cost per tick", () => {
+  it("reuses a frame at the same offset and disconnects the last observer", async () => {
+    window.innerHeight = VIEWPORT_HEIGHT;
+    const width = Object.getOwnPropertyDescriptor(window, "innerWidth");
+    articleInDom();
+    instrumentDocument();
+    const disconnect = spyOn(ResizeObserver.prototype, "disconnect");
+    const frames: (ArticleScrollFrame | null)[] = [];
+    const unsubscribe = subscribeToArticleScroll(
+      headings.map(({ id }) => id),
+      (frame) => frames.push(frame)
+    );
+    try {
+      await settleMeasure();
+      expect(frames[0]?.headings).toHaveLength(HEADING_COUNT);
+      expect(disconnect).toHaveBeenCalledTimes(0);
+      act(() => fireEvent.scroll(window));
+      expect(frames).toHaveLength(2);
+      expect(frames[1]).toBe(frames[0]);
+
+      Object.defineProperty(window, "innerWidth", {
+        configurable: true,
+        value: window.innerWidth + 1,
+      });
+      act(() => fireEvent.resize(window));
+      unsubscribe();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      resetCounters();
+      await settleMeasure();
+      expect(layoutReads()).toBe(0);
+      expect(frames).toHaveLength(2);
+    } finally {
+      unsubscribe();
+      disconnect.mockRestore();
+      if (width) {
+        Object.defineProperty(window, "innerWidth", width);
+      } else {
+        Reflect.deleteProperty(window, "innerWidth");
+      }
+    }
+  });
+
   it("coalesces concurrent subscriptions and skips geometry reads on height-only resize", async () => {
     window.innerHeight = VIEWPORT_HEIGHT;
     Object.defineProperty(window, "innerWidth", {
@@ -333,6 +347,7 @@ describe("article scroll chrome cost per tick", () => {
     // The gate: a scroll tick reads window.scrollY and nothing that forces
     // layout. Geometry is measured on mount and on resize only.
     expect(layoutReads()).toBe(0);
+    expect(commits).toBeLessThanOrEqual(SCROLL_TICKS);
   });
 
   it("keeps the progress bar and focus plate off the layout path", async () => {
@@ -362,6 +377,7 @@ describe("article scroll chrome cost per tick", () => {
     report("ReadingProgress + FocusPlate", layoutReads(), commits);
     // Two subscribers no longer means two independent measurement passes.
     expect(layoutReads()).toBe(0);
+    expect(commits).toBeLessThanOrEqual(SCROLL_TICKS);
   });
 
   it("keeps ResumeReading off the render path while scrolling", async () => {

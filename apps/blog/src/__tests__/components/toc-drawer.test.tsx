@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import {
   cleanup,
   fireEvent,
@@ -7,17 +7,22 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { useState } from "react";
-
-import {
-  ArticleNavProvider,
-  PublishArticleNav,
-} from "@/components/article-nav-context";
+import type { ArticleNav } from "@/components/article-nav-context";
+import { ArticleNavProvider } from "@/components/article-nav-context";
 import { TocDrawer } from "@/components/toc-drawer";
 
 afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
 });
+
+const NAV: ArticleNav = {
+  headings: [
+    { depth: 2, id: "intro", text: "Intro" },
+    { depth: 2, id: "details", text: "Details" },
+  ],
+  slug: "test",
+};
 
 function ControlledContents() {
   const [open, setOpen] = useState(false);
@@ -32,6 +37,49 @@ function ControlledContents() {
 }
 
 describe("TocDrawer navigation", () => {
+  it("marks and centers the current section when opened below the rail breakpoint", async () => {
+    const media = Object.assign(new EventTarget(), { matches: false });
+    const matchMedia = spyOn(window, "matchMedia").mockReturnValue(
+      media as unknown as MediaQueryList
+    );
+    const linkRect = spyOn(
+      HTMLAnchorElement.prototype,
+      "getBoundingClientRect"
+    ).mockImplementation(function (this: HTMLAnchorElement) {
+      return new DOMRect(0, this.hash === "#details" ? 300 : 0, 0, 0);
+    });
+
+    try {
+      render(
+        <>
+          <article>
+            <h2 id="intro">Intro</h2>
+            <h2 id="details">Details</h2>
+          </article>
+          <ArticleNavProvider nav={NAV}>
+            <TocDrawer />
+          </ArticleNavProvider>
+        </>
+      );
+
+      // Both headings have scrolled past the observer's top offset.
+      for (const heading of screen.getAllByRole("heading", { level: 2 })) {
+        heading.getBoundingClientRect = () => new DOMRect(0, -20, 0, 0);
+      }
+      fireEvent.click(screen.getByRole("button", { name: "On this page" }));
+      const details = await screen.findByRole("link", { name: "Details" });
+      expect(details.getAttribute("aria-current")).toBe("location");
+      expect(
+        screen.getByRole("link", { name: "Intro" }).getAttribute("aria-current")
+      ).toBeNull();
+      expect(details.closest("nav")?.parentElement?.scrollTop).toBe(300);
+    } finally {
+      cleanup();
+      linkRect.mockRestore();
+      matchMedia.mockRestore();
+    }
+  });
+
   it("closes before scrolling to the selected heading and updates the hash", async () => {
     const heading = document.createElement("h2");
     heading.id = "details";
@@ -44,14 +92,7 @@ describe("TocDrawer navigation", () => {
     document.body.appendChild(heading);
 
     render(
-      <ArticleNavProvider>
-        <PublishArticleNav
-          headings={[
-            { depth: 2, id: "intro", text: "Intro" },
-            { depth: 2, id: "details", text: "Details" },
-          ]}
-          slug="test"
-        />
+      <ArticleNavProvider nav={NAV}>
         <TocDrawer />
       </ArticleNavProvider>
     );
@@ -65,14 +106,7 @@ describe("TocDrawer navigation", () => {
 
   it("opens from an external controlled trigger and closes after heading selection", async () => {
     render(
-      <ArticleNavProvider>
-        <PublishArticleNav
-          headings={[
-            { depth: 2, id: "intro", text: "Intro" },
-            { depth: 2, id: "details", text: "Details" },
-          ]}
-          slug="test"
-        />
+      <ArticleNavProvider nav={NAV}>
         <ControlledContents />
       </ArticleNavProvider>
     );

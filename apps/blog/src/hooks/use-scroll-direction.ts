@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import { subscribeToArticleScroll } from "@/hooks/use-article-scroll";
 
@@ -35,70 +35,94 @@ export function advanceScrollDirection(
   return { direction, lastY: scrollY, anchorY: scrollY };
 }
 
-const INITIAL_STATE: ScrollDirectionState = {
-  direction: null,
-  lastY: 0,
-  anchorY: 0,
-};
+const BAR_OVERLAY_SELECTOR =
+  '[data-slot="dialog-content"][data-open], [data-slot="drawer-content"][data-open], [data-slot="popover-content"][data-open], [data-slot="hover-card-content"][data-open], search[aria-label="Find in article"]';
 
-function hasOpenBarOverlay(): boolean {
-  return Boolean(
-    document.querySelector(
-      '[data-slot="dialog-content"][data-open], [data-slot="drawer-content"][data-open], [data-slot="popover-content"][data-open], [data-slot="hover-card-content"][data-open], search[aria-label="Find in article"]'
-    )
+function opensBarOverlay(record: MutationRecord): boolean {
+  if (record.type === "attributes") {
+    return (
+      record.target instanceof Element &&
+      record.target.isConnected &&
+      record.target.matches(BAR_OVERLAY_SELECTOR)
+    );
+  }
+  return Array.from(record.addedNodes).some(
+    (node) =>
+      node instanceof Element &&
+      node.isConnected &&
+      (node.matches(BAR_OVERLAY_SELECTOR) ||
+        node.querySelector(BAR_OVERLAY_SELECTOR) !== null)
   );
+}
+
+function atScrollPosition(scrollY: number): ScrollDirectionState {
+  const anchorY = Math.max(0, scrollY);
+  return { anchorY, direction: null, lastY: anchorY };
+}
+
+function createDirectionStore(active: boolean) {
+  let direction: ScrollDirection = null;
+  return {
+    getServerSnapshot: () => null,
+    getSnapshot: () => direction,
+    subscribe(notify: () => void) {
+      if (!active) {
+        return () => undefined;
+      }
+
+      let state = atScrollPosition(window.scrollY);
+      const update = (next: ScrollDirectionState) => {
+        state = next;
+        if (next.direction !== direction) {
+          ({ direction } = next);
+          notify();
+        }
+      };
+      update(state);
+
+      const unsubscribe = subscribeToArticleScroll([], (frame) => {
+        if (!frame) {
+          update(atScrollPosition(window.scrollY));
+          return;
+        }
+        const next = advanceScrollDirection(state, frame.scrollY);
+        if (
+          next.direction !== null &&
+          next.direction !== state.direction &&
+          document.querySelector(BAR_OVERLAY_SELECTOR)
+        ) {
+          update(atScrollPosition(frame.scrollY));
+          return;
+        }
+        update(next);
+      });
+      const observer = new MutationObserver((records) => {
+        if (records.some(opensBarOverlay)) {
+          update(atScrollPosition(window.scrollY));
+        }
+      });
+      observer.observe(document.body, {
+        attributeFilter: ["data-open"],
+        childList: true,
+        subtree: true,
+      });
+      return () => {
+        observer.disconnect();
+        unsubscribe();
+      };
+    },
+  };
 }
 
 export function useScrollDirection(
   enabled: boolean,
   paused: boolean
 ): ScrollDirection {
-  const [direction, setDirection] = useState<ScrollDirection>(null);
-
-  useEffect(() => {
-    if (!enabled || paused) {
-      setDirection(null);
-      return;
-    }
-    let state = INITIAL_STATE;
-    const unsubscribe = subscribeToArticleScroll([], (frame) => {
-      if (!frame) {
-        return;
-      }
-      const next = advanceScrollDirection(state, frame.scrollY);
-      if (
-        next.direction === "down" &&
-        state.direction !== "down" &&
-        hasOpenBarOverlay()
-      ) {
-        state = {
-          ...state,
-          direction: null,
-          lastY: frame.scrollY,
-          anchorY: frame.scrollY,
-        };
-        setDirection(null);
-        return;
-      }
-      state = next;
-      setDirection(state.direction);
-    });
-    const observer = new MutationObserver(() => {
-      if (!hasOpenBarOverlay()) {
-        return;
-      }
-      const scrollY = Math.max(0, window.scrollY);
-      state = { anchorY: scrollY, direction: null, lastY: scrollY };
-      setDirection(null);
-    });
-    observer.observe(document.body, {
-      childList: true,
-    });
-    return () => {
-      observer.disconnect();
-      unsubscribe();
-    };
-  }, [enabled, paused]);
-
-  return direction;
+  const active = enabled && !paused;
+  const store = useMemo(() => createDirectionStore(active), [active]);
+  return useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot
+  );
 }

@@ -28,7 +28,7 @@ const EXPECTED_NOT_FOUND = new Set([
   "404/index.html",
   "_not-found/index.html",
 ]);
-// The Pages export is the canonical, indexed deployment, so its pages must NOT carry a robots noindex meta (a stray one silently de-indexes the site). The exceptions are pages that opt out on purpose via their own metadata (/compare, /shelf, archived articles), so the indexability check covers the pages that must be indexed, listed in MUST_BE_INDEXABLE. src/app/not-found.tsx renders outside (blog)/layout.tsx, so it has no CSP meta and robots is exactly `noindex`; the blog layout always emits a CSP meta. A route that calls notFound() at build (e.g. a zh-TW slug with no translation, or a URL-encoded tag) exports that render at its own path, so detect it by shape rather than by path.
+// These routes must stay indexed. Other routes can opt out via their metadata.
 const MUST_BE_INDEXABLE = [
   "index.html",
   "articles/index.html",
@@ -44,10 +44,18 @@ const VERIFY_REFRESH = /http-equiv="refresh"/iu;
 const VERIFY_SITEMAP = /^\s*Sitemap:/imu;
 const VERIFY_CSP_META = /http-equiv="Content-Security-Policy"/iu;
 const VERIFY_ARTICLE_BODY = "data-article-body";
+// The blog fallback inherits the layout's CSP. Match its rendered heading
+// so merely serializing the boundary in a Flight payload does not flag a page.
+const BLOG_NOT_FOUND = /<h1\b[^>]*\sdata-blog-not-found=""(?=[\s>])/u;
+const BLOG_NOT_FOUND_FLAG = '<h1 data-blog-not-found="">';
+
+// The app-level fallback has bare noindex and renders outside the CSP layout.
+const isAppNotFoundRender = (html: string): boolean =>
+  !CSP_META.test(html) && ROBOTS_NOINDEX_ONLY.test(html);
 
 const isNotFoundRender = (html: string): boolean =>
-  !(CSP_META.test(html) || VERIFY_REFRESH.test(html)) &&
-  ROBOTS_NOINDEX_ONLY.test(html);
+  !VERIFY_REFRESH.test(html) &&
+  (BLOG_NOT_FOUND.test(html) || isAppNotFoundRender(html));
 
 const QUERY_OR_HASH = /[?#]/u;
 const ANCHOR_HREF = /<a\b[^>]*?\shref="(?<href>\/[^"]*)"/giu;
@@ -113,7 +121,7 @@ const capped = (paths: readonly string[]) =>
     ? `${paths.slice(0, SAMPLE_CAP).join(", ")} (+${paths.length - SAMPLE_CAP} more)`
     : paths.join(", ");
 
-function pageCheckFlags(
+export function pageCheckFlags(
   path: string,
   text: string,
   includeArticleBody: boolean
@@ -130,13 +138,14 @@ function pageCheckFlags(
   const csp = VERIFY_CSP_META.test(text)
     ? 'http-equiv="Content-Security-Policy"'
     : "";
+  const blogNotFound = BLOG_NOT_FOUND.test(text) ? BLOG_NOT_FOUND_FLAG : "";
   const articleBody =
     includeArticleBody &&
     ARTICLE_PAGE.test(path) &&
     text.includes(VERIFY_ARTICLE_BODY);
   return {
     articleBody,
-    flags: `${refresh ? 'http-equiv="refresh"' : ""}${robots}${csp}${articleBody ? VERIFY_ARTICLE_BODY : ""}`,
+    flags: `${refresh ? 'http-equiv="refresh"' : ""}${robots}${csp}${blogNotFound}${articleBody ? VERIFY_ARTICLE_BODY : ""}`,
   };
 }
 
@@ -184,14 +193,14 @@ export function checkExport(
     if (NOINDEX_META.test(html) && MUST_BE_INDEXABLE.includes(path)) {
       noindexed.push(path);
     }
-    if (!CSP_META.test(html)) {
-      if (isNotFoundRender(html)) {
-        if (!EXPECTED_NOT_FOUND.has(path)) {
-          notFound.push(path);
-        }
-      } else {
-        noCsp.push(path);
-      }
+    if (isNotFoundRender(html) && !EXPECTED_NOT_FOUND.has(path)) {
+      notFound.push(path);
+    }
+    if (
+      !CSP_META.test(html) &&
+      (BLOG_NOT_FOUND.test(html) || !isAppNotFoundRender(html))
+    ) {
+      noCsp.push(path);
     }
   }
   if (notFound.length) {

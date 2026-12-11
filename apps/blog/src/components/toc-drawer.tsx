@@ -21,10 +21,8 @@ import { ArticleToc } from "@/app/(blog)/articles/[slug]/article-toc";
 
 import { useArticleNav } from "./article-nav-context";
 
-function centerActiveHeading(container: HTMLDivElement | null) {
-  const active = container?.querySelector<HTMLElement>(
-    '[aria-current="location"]'
-  );
+function centerActiveHeading(active: HTMLAnchorElement | null) {
+  const container = active?.closest<HTMLElement>("[data-toc-scroll]");
   if (container && active) {
     container.scrollTop +=
       active.getBoundingClientRect().top -
@@ -122,9 +120,15 @@ export function TocDrawer({
         </div>
         <div
           className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
-          ref={centerActiveHeading}
+          data-toc-scroll=""
         >
-          <ArticleToc headings={nav.headings} hideLabel onNavigate={navigate} />
+          <ArticleToc
+            activeLinkRef={centerActiveHeading}
+            headings={nav.headings}
+            hideLabel
+            onNavigate={navigate}
+            surface="drawer"
+          />
         </div>
       </DrawerContent>
     </Drawer>

@@ -9,6 +9,7 @@ import type { FC } from "react";
 import { SITE_NAME } from "@/app/constants";
 import JsonLd from "@/components/json-ld";
 import { env } from "@/config/env";
+import { BlogShell } from "../(layout)/blog-shell";
 import { SOCIAL_LINKS } from "../social-links";
 import { ArticleLayout } from "./[slug]/article-layout";
 import { DOMAIN_META } from "./domain-meta";
@@ -132,41 +133,30 @@ export async function renderArticle({ slug, locale }: RenderArticleArgs) {
     importArticleModule(slug, locale).catch(() => notFound()),
     importHeroVariants(slug),
   ]);
-  if (locale === "zh-TW") {
-    return (
-      <>
-        <ArticleJsonLd
-          heroImage={mod.heroImage}
-          heroVariants={heroVariants}
-          locale="zh-TW"
-          meta={mod.meta}
-          slug={slug}
-        />
-        <ArticleLayout
-          headings={mod.headings}
-          heroImage={mod.heroImage}
-          heroVariants={heroVariants}
-          isStale={isTranslationStale(slug)}
-          locale="zh-TW"
-          meta={mod.meta}
-          slug={slug}
-          translationHref={`/articles/${slug}`}
-        >
-          <mod.default />
-        </ArticleLayout>
-      </>
-    );
+  const isTranslated = locale === "zh-TW";
+  let translationHref: string | undefined;
+  if (isTranslated) {
+    translationHref = `/articles/${slug}`;
+  } else if (hasTranslation(slug)) {
+    translationHref = `/zh-TW/articles/${slug}`;
   }
-  const [siblings, navigable] = await Promise.all([
-    getSiblings(slug),
-    getNavigableTagSet(),
-  ]);
+  const [siblings, navigable] = isTranslated
+    ? []
+    : await Promise.all([getSiblings(slug), getNavigableTagSet()]);
   return (
-    <>
+    <BlogShell
+      articleNav={{
+        headings: mod.headings,
+        readingTime: mod.meta.readingTime,
+        slug,
+        translationHref,
+      }}
+      lang={isTranslated ? locale : undefined}
+    >
       <ArticleJsonLd
         heroImage={mod.heroImage}
         heroVariants={heroVariants}
-        locale="en"
+        locale={locale}
         meta={mod.meta}
         slug={slug}
       />
@@ -174,17 +164,16 @@ export async function renderArticle({ slug, locale }: RenderArticleArgs) {
         headings={mod.headings}
         heroImage={mod.heroImage}
         heroVariants={heroVariants}
-        locale="en"
+        isStale={isTranslated && isTranslationStale(slug)}
+        locale={locale}
         meta={mod.meta}
         navigable={navigable}
         siblings={siblings}
         slug={slug}
-        translationHref={
-          hasTranslation(slug) ? `/zh-TW/articles/${slug}` : undefined
-        }
+        translationHref={translationHref}
       >
         <mod.default />
       </ArticleLayout>
-    </>
+    </BlogShell>
   );
 }

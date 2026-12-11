@@ -1,11 +1,13 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import {
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { ShelfTabs } from "@/app/(blog)/shelf/shelf-tabs";
 import { SaveButton } from "@/components/save-button";
 import { isSaved, resetReadingStoreCache } from "@/lib/reading-store";
@@ -23,6 +25,7 @@ mock.module("next/navigation", () => ({
 
 afterEach(() => {
   cleanup();
+  globalThis.fetch = previousFetch;
   localStorage.clear();
   resetShelfManifestCache();
   resetReadingStoreCache();
@@ -48,12 +51,13 @@ const manifest: ShelfManifestEntry[] = [
   },
 ];
 
-// ShelfTabs no longer takes a manifest prop — it fetches
-// /shelf/manifest.json (see lib/shelf-manifest.ts) once there's history or a
-// saved list to resolve.
-globalThis.fetch = mock(() =>
-  Promise.resolve(Response.json(manifest))
-) as unknown as typeof fetch;
+let previousFetch: typeof fetch;
+beforeEach(() => {
+  previousFetch = globalThis.fetch;
+  globalThis.fetch = mock(() =>
+    Promise.resolve(Response.json(manifest))
+  ) as unknown as typeof fetch;
+});
 
 function seedSaved(): void {
   localStorage.setItem(
@@ -90,6 +94,50 @@ describe("SaveButton", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: SAVED })).not.toBeNull()
     );
+  });
+
+  it("keeps sibling buttons for the same article in sync", () => {
+    render(
+      <>
+        <fieldset>
+          <legend>First location</legend>
+          <SaveButton slug="alpha" />
+        </fieldset>
+        <fieldset>
+          <legend>Second location</legend>
+          <SaveButton slug="alpha" />
+        </fieldset>
+        <SaveButton slug="beta" />
+      </>
+    );
+
+    const first = within(screen.getByRole("group", { name: "First location" }));
+    const second = within(
+      screen.getByRole("group", { name: "Second location" })
+    );
+    fireEvent.click(first.getByRole("button", { name: SAVE }));
+    expect(screen.getAllByRole("button", { name: SAVED })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: SAVE })).toHaveLength(1);
+
+    fireEvent.click(second.getByRole("button", { name: SAVED }));
+    expect(screen.getAllByRole("button", { name: SAVE })).toHaveLength(3);
+  });
+
+  it("hydrates unsaved server markup and then reflects browser storage", () => {
+    seedSaved();
+    const element = <SaveButton slug="alpha" />;
+    const container = document.createElement("div");
+    document.body.append(container);
+    container.innerHTML = renderToString(element);
+    const onRecoverableError = mock();
+    expect(
+      container.querySelector("button")?.getAttribute("aria-pressed")
+    ).toBe("false");
+
+    render(element, { container, hydrate: true, onRecoverableError });
+
+    expect(screen.getByRole("button", { name: SAVED })).not.toBeNull();
+    expect(onRecoverableError).not.toHaveBeenCalled();
   });
 });
 

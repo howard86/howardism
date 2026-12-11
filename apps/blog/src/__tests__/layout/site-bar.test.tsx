@@ -10,22 +10,16 @@ import {
 } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 
+import { BlogShell } from "@/app/(blog)/(layout)/blog-shell";
 import type { ArticleHeading } from "@/app/(blog)/articles/service";
-import {
-  ArticleNavProvider,
-  PublishArticleNav,
-} from "@/components/article-nav-context";
-import { SearchProvider } from "@/components/search/search-provider";
+import type { ArticleNav } from "@/components/article-nav-context";
+import { useArticleNav } from "@/components/article-nav-context";
 import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
 import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
 
 let pathname = "/";
-mock.module("next/navigation", () =>
-  createNextNavigationMock({ usePathname: () => pathname })
-);
-
-const { SiteBar } = await import("@/app/(blog)/(layout)/header");
 
 const HEADINGS: ArticleHeading[] = [
   { depth: 2, id: "intro", text: "Introduction" },
@@ -36,13 +30,28 @@ const THEME_SWITCH_NAME = /switch to (?:light|dark) mode/iu;
 const RSS_LINK_NAME = /rss/iu;
 const REMOVED_LANGUAGE_LINK_NAME = /Read in (?<language>English|Chinese)/iu;
 const CHINESE_LANGUAGE_LINK_NAME = /繁體中文/iu;
+const CURRENT_ARTICLE_LABEL = "Current article";
 
-function Providers({ children }: { children: ReactNode }) {
+function ArticleNavDetails() {
+  const nav = useArticleNav();
+  return <output aria-label={CURRENT_ARTICLE_LABEL}>{nav?.slug}</output>;
+}
+
+function page(
+  nav: ArticleNav | null,
+  {
+    children,
+    lang,
+  }: {
+    children?: ReactNode;
+    lang?: string;
+  } = {}
+) {
   return (
     <TweaksProvider>
-      <ArticleNavProvider>
-        <SearchProvider>{children}</SearchProvider>
-      </ArticleNavProvider>
+      <BlogShell articleNav={nav} lang={lang}>
+        {children}
+      </BlogShell>
     </TweaksProvider>
   );
 }
@@ -54,17 +63,16 @@ function renderSiteBar(
 ) {
   pathname = route;
   return render(
-    <Providers>
-      {article ? (
-        <PublishArticleNav
-          headings={HEADINGS}
-          readingTime={8}
-          slug="example"
-          translationHref={translationHref}
-        />
-      ) : null}
-      <SiteBar />
-    </Providers>
+    page(
+      article
+        ? {
+            headings: HEADINGS,
+            readingTime: 8,
+            slug: "example",
+            translationHref,
+          }
+        : null
+    )
   );
 }
 
@@ -84,6 +92,10 @@ function expectGlobalControls() {
 // Other files persist tweaks (e.g. focusMode: true) that TweaksProvider would read.
 beforeEach(() => {
   localStorage.clear();
+  pathname = "/";
+  mock.module("next/navigation", () =>
+    createNextNavigationMock({ usePathname: () => pathname })
+  );
 });
 
 afterEach(() => {
@@ -140,13 +152,93 @@ describe("SiteBar", () => {
 
   it("keeps the empty running head non-interactive", () => {
     pathname = "/articles/empty";
-    render(
-      <Providers>
-        <PublishArticleNav headings={[]} slug="empty" />
-        <SiteBar />
-      </Providers>
-    );
+    render(page({ headings: [], slug: "empty" }));
     expect(screen.queryByRole("button", { name: "Contents" })).toBeNull();
+  });
+
+  it("prerenders the reader controls and body under one shell", () => {
+    pathname = "/articles/example";
+    const html = renderToString(
+      page(
+        { headings: HEADINGS, slug: "example" },
+        { children: <ArticleNavDetails /> }
+      )
+    );
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    const markup = within(container);
+    expect(markup.getAllByRole("banner")).toHaveLength(1);
+    expect(markup.getAllByRole("contentinfo")).toHaveLength(1);
+    expect(markup.getByRole("button", { name: "Contents" })).toBeTruthy();
+    expect(
+      within(markup.getByRole("main")).getByRole("status", {
+        name: CURRENT_ARTICLE_LABEL,
+      }).textContent
+    ).toBe("example");
+
+    container.innerHTML = renderToString(<ArticleNavDetails />);
+    expect(
+      markup.getByRole("status", { name: CURRENT_ARTICLE_LABEL }).textContent
+    ).toBe("");
+    render(<ArticleNavDetails />);
+    expect(
+      screen.getByRole("status", { name: CURRENT_ARTICLE_LABEL }).textContent
+    ).toBe("");
+  });
+
+  it("uses the next article's nav, then drops it on the translated index", async () => {
+    pathname = "/articles/example";
+    const { rerender } = render(
+      page(
+        { headings: HEADINGS, slug: "example" },
+        { children: <ArticleNavDetails /> }
+      )
+    );
+    expect(
+      screen.getByRole("status", { name: CURRENT_ARTICLE_LABEL }).textContent
+    ).toBe("example");
+    expect(screen.getByRole("button", { name: "Contents" })).toBeTruthy();
+
+    pathname = "/zh-TW/articles/translated";
+    rerender(
+      page(
+        {
+          headings: [
+            { depth: 2, id: "summary", text: "摘要" },
+            { depth: 2, id: "references", text: "參考資料" },
+          ],
+          slug: "translated",
+          translationHref: "/articles/translated",
+        },
+        { children: <ArticleNavDetails />, lang: "zh-TW" }
+      )
+    );
+    expect(
+      screen.getByRole("status", { name: CURRENT_ARTICLE_LABEL }).textContent
+    ).toBe("translated");
+    expect(screen.getByRole("main").lang).toBe("zh-TW");
+    expect(screen.getByRole("banner").lang).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Contents" }));
+    const contents = await screen.findByRole("dialog", {
+      name: "On this page",
+    });
+    expect(within(contents).getByRole("link", { name: "摘要" })).toBeTruthy();
+    expect(
+      within(contents).queryByRole("link", { name: "Details" })
+    ).toBeNull();
+    fireEvent.keyDown(contents, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    pathname = "/zh-TW/articles";
+    rerender(page(null, { children: <ArticleNavDetails />, lang: "zh-TW" }));
+    expect(
+      screen.getByRole("status", { name: CURRENT_ARTICLE_LABEL }).textContent
+    ).toBe("");
+    expect(screen.queryByRole("button", { name: "Contents" })).toBeNull();
+    expect(screen.getAllByRole("banner")).toHaveLength(1);
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    expect(screen.getAllByRole("contentinfo")).toHaveLength(1);
+    expectGlobalControls();
   });
 
   it("opens the mobile menu with routes and no language choices", async () => {
