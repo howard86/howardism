@@ -94,15 +94,25 @@ manifest existed stay valid: `content:prepare` materializes an empty history.
 `--seed-git REPO [--out FILE]` rebuilds the history from the git log of the
 corpus (last commit per date), for the one-time backfill.
 
-## Before promoting a full build
+## Verifying a Pages release
 
-1. Dispatch `content-integration.yml` for the exact commit.
-2. Run `content:verify-deployment` against the candidate.
-3. Run `content:verify-parity` with `docs/r2-migration/parity-probes.json`,
-   after reviewing the probes against the chosen baseline.
+Before deploying, dispatch `content-integration.yml` for the exact commit and
+check its full-content build receipt. The workflow builds and validates the
+pinned release without deploying it.
 
-An empty parity diff doesn't cover graph interaction, search behaviour,
-on-demand routes or independence from R2 at runtime. Check those in a browser.
+After `pages.yml` deploys, set `DEPLOYED_SHA` to the full commit SHA and run the
+command below from that checkout. The verifier compares the live marker with
+the commit and the checkout's content lock.
+
+```sh
+bun run content:verify-deployment --url https://www.howard86.com --commit "$DEPLOYED_SHA"
+```
+
+Check the deployed article and translation routes, graph interaction, and
+search in a browser. If you have separate baseline and candidate HTTPS origins,
+you can also use `content:verify-parity` with probes matched to both exports.
+The historical probes in `docs/r2-migration/parity-probes.json` need review for
+the current article URLs, trailing slashes, and asset paths.
 
 ## Cutover
 

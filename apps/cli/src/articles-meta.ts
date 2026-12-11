@@ -78,11 +78,16 @@ function byDateDescThenSlug(
  */
 async function readArticleDir<T>(
   dir: string,
-  schema: { safeParse: (data: unknown) => z.ZodSafeParseResult<T> }
+  schema: { safeParse: (data: unknown) => z.ZodSafeParseResult<T> },
+  allowMissingDirectory = false
 ): Promise<{ meta: T; parsed: ParsedFrontmatter; slug: string }[]> {
-  const filenames = (await readdir(dir))
-    .filter((name) => MDX_SUFFIX.test(name))
-    .sort();
+  const entries = await readdir(dir).catch((error: NodeJS.ErrnoException) => {
+    if (allowMissingDirectory && error.code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  });
+  const filenames = entries.filter((name) => MDX_SUFFIX.test(name)).sort();
 
   return await runWithConcurrency(
     filenames,
@@ -127,7 +132,7 @@ export async function buildLocalizedArticlesMeta(
   locale: string,
   dir: string
 ): Promise<LocalizedArticlesMetaManifest> {
-  const read = await readArticleDir(dir, LocalizedArticleMetaSchema);
+  const read = await readArticleDir(dir, LocalizedArticleMetaSchema, true);
   const articles = read.map(({ slug, meta }) => ({ slug, meta }));
   articles.sort(byDateDescThenSlug);
 

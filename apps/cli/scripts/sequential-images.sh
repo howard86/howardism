@@ -23,6 +23,11 @@ set -uo pipefail
 #   python3 "$VAULT/_system/build.py" --root "$SNAP"   # snapshot's own catalog
 #   WIKI_PATH="$SNAP/wiki" CONTENT_ROOT=/abs/content bun run wiki:images
 
+if [ "${DRY_RUN:-0}" = "1" ]; then
+  echo "wiki:images requires write access and does not support DRY_RUN=1." >&2
+  exit 1
+fi
+
 : "${WIKI_PATH:?set WIKI_PATH to your Obsidian wiki root}"
 : "${CONTENT_ROOT:?set CONTENT_ROOT to the external authoring directory}"
 [ -d "$WIKI_PATH" ] || { echo "WIKI_PATH not a directory: $WIKI_PATH" >&2; exit 1; }

@@ -152,13 +152,17 @@ async function main(): Promise<void> {
     await Promise.all([
       checkAuthoringDirectory(opts.blogArticlesPath),
       checkAuthoringDirectory(opts.blogAssetsPath),
-      checkAuthoringDirectory(opts.blogZhArticlesPath),
-      resolveAuthoringPath(opts.graphOutputPath),
-      resolveAuthoringPath(opts.sourcesOutputPath),
-      resolveAuthoringPath(opts.openQuestionsOutputPath),
-      resolveAuthoringPath(
-        join(dirname(opts.graphOutputPath), "search-index.json")
-      ),
+      ...(opts.onlySlug
+        ? []
+        : [
+            checkAuthoringDirectory(opts.blogZhArticlesPath),
+            resolveAuthoringPath(opts.graphOutputPath),
+            resolveAuthoringPath(opts.sourcesOutputPath),
+            resolveAuthoringPath(opts.openQuestionsOutputPath),
+            resolveAuthoringPath(
+              join(dirname(opts.graphOutputPath), "search-index.json")
+            ),
+          ]),
     ]);
     await mkdir(opts.blogArticlesPath, { recursive: true });
     await mkdir(opts.blogAssetsPath, { recursive: true });
