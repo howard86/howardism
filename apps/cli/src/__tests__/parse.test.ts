@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { titleFromSlug } from "@howardism/article-contract/markup";
 import matter from "gray-matter";
+import { digestArticle } from "../content/history";
 import type { ParsedWikiFile } from "../import-wiki/parse.ts";
 import {
   buildSlugTitleMap,
@@ -411,6 +412,12 @@ describe("loadRawDoc", () => {
 });
 
 describe("gray-matter parse cache", () => {
+  it("does not retain article bodies while building release history", () => {
+    matterInternals.clearCache();
+    digestArticle("---\ntitle: Cache regression\n---\nRelease body");
+    expect(Object.keys(matterInternals.cache)).toHaveLength(0);
+  });
+
   it("stays empty — both parsers pass an options object", async () => {
     matterInternals.clearCache();
     const wikiPath = await tempFile(

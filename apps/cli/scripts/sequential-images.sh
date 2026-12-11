@@ -7,7 +7,7 @@ set -uo pipefail
 # runs one `codex exec` per slug, so each image is timed and a single
 # failure is isolated (logged, skipped) instead of killing the run.
 #
-# Usage:  WIKI_PATH=/abs/path/to/vault  bash sequential-images.sh
+# Usage: WIKI_PATH=/abs/vault/wiki CONTENT_ROOT=/abs/content bun run wiki:images
 # Run from the monorepo root (or apps/cli). No paths are hardcoded —
 # WIKI_PATH is supplied by the caller, apps/cli is located from the CWD.
 # Requires: codex CLI on PATH and logged in; bun; WIKI_PATH = Obsidian wiki root.
@@ -21,9 +21,15 @@ set -uo pipefail
 #   rsync -a --exclude assets "$VAULT/wiki/" "$SNAP/wiki/"
 #   rsync -a --exclude assets "$VAULT/raw/"  "$SNAP/raw/"
 #   python3 "$VAULT/_system/build.py" --root "$SNAP"   # snapshot's own catalog
-#   WIKI_PATH="$SNAP/wiki" bash sequential-images.sh
+#   WIKI_PATH="$SNAP/wiki" CONTENT_ROOT=/abs/content bun run wiki:images
+
+if [ "${DRY_RUN:-0}" = "1" ]; then
+  echo "wiki:images requires write access and does not support DRY_RUN=1." >&2
+  exit 1
+fi
 
 : "${WIKI_PATH:?set WIKI_PATH to your Obsidian wiki root}"
+: "${CONTENT_ROOT:?set CONTENT_ROOT to the external authoring directory}"
 [ -d "$WIKI_PATH" ] || { echo "WIKI_PATH not a directory: $WIKI_PATH" >&2; exit 1; }
 # Resolve to absolute now, before we cd into apps/cli.
 WIKI_PATH="$(cd "$WIKI_PATH" && pwd)"

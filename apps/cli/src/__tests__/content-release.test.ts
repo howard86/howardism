@@ -21,8 +21,10 @@ import {
 import { retentionPlan } from "../content/retention";
 import type { ObjectStore } from "../content/store";
 import {
+  checkAuthoringDirectory,
   exportBaseline,
   maintenanceLockPath,
+  resolveAuthoringPath,
   withDirectoryLock,
 } from "../content/workspace";
 import { buildIndex } from "../search-index";
@@ -38,6 +40,25 @@ afterAll(async () => {
   await rm(fixtures, { recursive: true, force: true });
 });
 const temps: string[] = [];
+test("authoring rejects paths under the checkout through a symlink", async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), "authoring-path-"));
+  temps.push(directory);
+  const alias = resolve(directory, "checkout");
+  await symlink(REPO_ROOT, alias);
+  await expect(checkAuthoringDirectory(directory)).rejects.toThrow(
+    "outside the application repository"
+  );
+  await symlink(resolve(directory, "missing"), resolve(directory, "dangling"));
+  await expect(
+    resolveAuthoringPath(resolve(directory, "dangling"))
+  ).rejects.toThrow("Cannot resolve authoring path");
+  await expect(
+    resolveAuthoringPath(resolve(alias, "uncreated/manifest.json"))
+  ).rejects.toThrow("outside the application repository");
+  expect(await resolveAuthoringPath(resolve(directory, "external"))).toEndWith(
+    "/external"
+  );
+});
 afterEach(async () => {
   await Promise.all(
     temps.splice(0).map((path) => rm(path, { recursive: true, force: true }))

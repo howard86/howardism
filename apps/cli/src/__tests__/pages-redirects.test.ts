@@ -14,6 +14,19 @@ import {
 describe("expandRedirects", () => {
   const expanded = expandRedirects(redirects);
 
+  it("emits at least one concrete page for each finite redirect rule", () => {
+    for (const rule of redirects.filter(
+      ({ source }) => source !== "/zh-tw/:path*"
+    )) {
+      const concrete = expandRedirects([rule]);
+      expect(concrete.length).toBeGreaterThan(0);
+      for (const { source, destination } of concrete) {
+        expect(source).not.toContain(":");
+        expect(destination).not.toContain(":");
+      }
+    }
+  });
+
   it("expands moc-:domain per domain", () => {
     expect(expanded).toContainEqual({
       source: "/articles/moc-agent-systems",

@@ -5,6 +5,10 @@ import { dirname, join, resolve } from "node:path";
 import { surfaceHash } from "@howardism/article-contract/surface";
 import { runWithConcurrency } from "../concurrency.ts";
 import { contentPaths } from "../content/paths";
+import {
+  checkAuthoringDirectory,
+  resolveAuthoringPath,
+} from "../content/workspace";
 import type { GlossaryEntry } from "../glossary/store.ts";
 import {
   addTerms,
@@ -278,6 +282,10 @@ async function main(): Promise<void> {
 
   await assertExists(opts.sourceDir, "source dir");
   if (!opts.dryRun) {
+    await Promise.all([
+      checkAuthoringDirectory(opts.outputDir),
+      resolveAuthoringPath(opts.projectionPath),
+    ]);
     await mkdir(opts.outputDir, { recursive: true });
   }
 
