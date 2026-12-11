@@ -33,6 +33,7 @@ import { SearchIndexSchema } from "@howardism/article-contract/manifests/search-
 import matter from "gray-matter";
 import { runWithConcurrency } from "./concurrency.ts";
 import { contentPaths } from "./content/paths";
+import { resolveAuthoringPath } from "./content/workspace";
 
 export type {
   SearchIndex,
@@ -245,6 +246,9 @@ export async function writeSearchIndex(options?: {
 }
 
 if (import.meta.main) {
+  if (process.env.DRY_RUN !== "1") {
+    await resolveAuthoringPath(OUTPUT_PATH);
+  }
   writeSearchIndex().catch((err) => {
     console.error(err);
     process.exit(1);

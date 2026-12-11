@@ -1,5 +1,13 @@
 /** biome-ignore-all lint/performance/noAwaitInLoops: Filesystem operations are deliberately serialized to bound memory and preserve snapshot/replacement order. */
-import { cp, lstat, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import {
+  cp,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  realpath,
+  rm,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, resolve, sep } from "node:path";
 import { contentPaths, REPO_ROOT } from "./paths";
@@ -32,6 +40,21 @@ async function canonicalPath(
     ) {
       throw error;
     }
+    if (
+      await lstat(path).then(
+        () => true,
+        (cause: NodeJS.ErrnoException) => {
+          if (cause.code === "ENOENT") {
+            return false;
+          }
+          throw cause;
+        }
+      )
+    ) {
+      throw new Error(`Cannot resolve authoring path: ${path}`, {
+        cause: error,
+      });
+    }
     const parent = dirname(path);
     if (parent === path) {
       throw error;
@@ -40,9 +63,32 @@ async function canonicalPath(
   }
 }
 
-export async function maintenanceLockPath(root: string): Promise<string> {
+export async function resolveAuthoringPath(root: string): Promise<string> {
   const canonical = await canonicalPath(requireAuthoringRoot(root));
-  return `${requireAuthoringRoot(canonical)}.maintenance-lock`;
+  return requireAuthoringRoot(canonical);
+}
+
+export async function maintenanceLockPath(root: string): Promise<string> {
+  return `${await resolveAuthoringPath(root)}.maintenance-lock`;
+}
+
+export async function checkAuthoringDirectory(
+  directory: string
+): Promise<void> {
+  const path = await resolveAuthoringPath(directory);
+  const entries = await readdir(path, { withFileTypes: true }).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") {
+        return [];
+      }
+      throw error;
+    }
+  );
+  await Promise.all(
+    entries
+      .filter((entry) => entry.isSymbolicLink())
+      .map((entry) => resolveAuthoringPath(resolve(path, entry.name)))
+  );
 }
 
 export async function assertFullContentRoot(root: string): Promise<void> {

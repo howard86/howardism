@@ -36,6 +36,7 @@ import YAML from "yaml";
 import type { z } from "zod";
 import { runWithConcurrency } from "./concurrency";
 import { contentPaths } from "./content/paths";
+import { resolveAuthoringPath } from "./content/workspace";
 
 const MDX_SUFFIX = /\.mdx$/u;
 /** Enough to keep the disk busy without exhausting file descriptors. */
@@ -174,6 +175,7 @@ export async function writeArticlesMeta(): Promise<{
 }
 
 if (import.meta.main) {
+  await Promise.all([OUTPUT_PATH, ZH_OUTPUT_PATH].map(resolveAuthoringPath));
   writeArticlesMeta().catch((err) => {
     console.error(err);
     process.exit(1);

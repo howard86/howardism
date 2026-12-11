@@ -11,6 +11,10 @@ import { titleFromSlug } from "@howardism/article-contract/markup";
 import { RetiredLocalesSchema } from "@howardism/article-contract/schema";
 import { runWithConcurrency } from "../concurrency.ts";
 import { contentPaths } from "../content/paths";
+import {
+  checkAuthoringDirectory,
+  resolveAuthoringPath,
+} from "../content/workspace";
 import { writeSearchIndex } from "../search-index.ts";
 import { ensureHeroVariants, pngToWebp, writeHeroVariants } from "../webp.ts";
 import { generateHeroImage as generateAgyHeroImage } from "./agy/index.ts";
@@ -145,6 +149,17 @@ async function main(): Promise<void> {
   await assertExists(opts.rawPath, "raw path");
   await assertExists(opts.catalogPath, "catalog path");
   if (!opts.dryRun) {
+    await Promise.all([
+      checkAuthoringDirectory(opts.blogArticlesPath),
+      checkAuthoringDirectory(opts.blogAssetsPath),
+      checkAuthoringDirectory(opts.blogZhArticlesPath),
+      resolveAuthoringPath(opts.graphOutputPath),
+      resolveAuthoringPath(opts.sourcesOutputPath),
+      resolveAuthoringPath(opts.openQuestionsOutputPath),
+      resolveAuthoringPath(
+        join(dirname(opts.graphOutputPath), "search-index.json")
+      ),
+    ]);
     await mkdir(opts.blogArticlesPath, { recursive: true });
     await mkdir(opts.blogAssetsPath, { recursive: true });
   }
