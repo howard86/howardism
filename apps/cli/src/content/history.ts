@@ -66,7 +66,7 @@ export function normalizeBody(raw: string): string {
 export function digestArticle(raw: string): ArticleDigest {
   let parsed: matter.GrayMatterFile<string>;
   try {
-    parsed = matter(raw);
+    parsed = matter(raw, {});
   } catch {
     // Unparseable frontmatter (old corpus revisions): hash the whole text.
     return { hash: shortHash(normalizeBody(raw)), titles: [] };
