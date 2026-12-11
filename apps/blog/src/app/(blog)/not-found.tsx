@@ -6,7 +6,10 @@ export default function NotFound() {
   return (
     <BlogShell>
       <Container className="mt-16 flex flex-col items-center text-center sm:mt-32">
-        <h1 className="font-display text-foreground text-5xl font-semibold tracking-tight sm:text-6xl">
+        <h1
+          className="font-display text-foreground text-5xl font-semibold tracking-tight sm:text-6xl"
+          data-blog-not-found=""
+        >
           404
         </h1>
         <p className="font-body text-muted-foreground mt-4 max-w-prose">

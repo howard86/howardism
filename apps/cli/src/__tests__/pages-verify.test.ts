@@ -4,6 +4,7 @@ import {
   brokenLinks,
   checkExport,
   internalLinks,
+  pageCheckFlags,
 } from "../pages-export/verify";
 
 const REQUIRED = [
@@ -104,6 +105,30 @@ describe("checkExport", () => {
     expect(warnings).toEqual([
       "1 not-found render(s) at real paths: zh-TW/articles/moc-x/index.html",
     ]);
+  });
+
+  it("warns and rejects links to a summarized blog fallback with CSP", () => {
+    const { paths, contents } = good();
+    const missing = "zh-TW/articles/moc-x/index.html";
+    const href = "/zh-TW/articles/moc-x/";
+    const fallback = '<h1 class="title" data-blog-not-found="">404</h1>';
+    const html = `${PAGE}<meta name="robots" content="noindex">${fallback}`;
+    const warnings: string[] = [];
+    contents.set(missing, pageCheckFlags(missing, html, false).flags);
+
+    expect(
+      checkExport([...paths, missing], contents, ["/old"], warnings)
+    ).toEqual([]);
+    expect(warnings).toEqual([
+      `1 not-found render(s) at real paths: ${missing}`,
+    ]);
+    expect(
+      brokenLinks(
+        new Set([...paths, missing]),
+        new Map([["index.html", [href]]]),
+        contents
+      )
+    ).toEqual([`index.html -> ${href}`]);
   });
 
   it("fails a page without CSP whose robots is not bare noindex", () => {
