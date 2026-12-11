@@ -1,3 +1,13 @@
+# [v2.45.1](https://github.com/howard86/howardism/compare/v2.45.0...v2.45.1) (2026-12-11)
+
+## 🐛 Bug Fixes
+
+- [`024b9c3b`](https://github.com/howard86/howardism/commit/024b9c3b) fix(cli): avoid retaining release history article bodies
+
+## 🔒 Security Issues
+
+- [`5d0e77dc`](https://github.com/howard86/howardism/commit/5d0e77dc) ️ fix(cli): guard authoring paths and expose wiki refresh
+
 # [v2.45.0](https://github.com/howard86/howardism/compare/v2.44.0...v2.45.0) (2026-12-10)
 
 ## ✨ New Features
