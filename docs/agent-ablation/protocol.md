@@ -1,9 +1,0 @@
-# Pages redirect ablation
-
-Baseline `c36f5e0c031d94fd30688ff02471f40c3b447f90`. Run three independent workers per condition against identical executable files. Use new repositories without baseline history. A includes baseline prose and the locally installed UI skill. B retains only the root article and deployment sections. C has an empty root instruction file. Both B and C omit other Markdown and skill references. Keep executable skill scripts and non-Markdown artifacts identical. Exclude this protocol, probes and results from every condition.
-
-Give each worker the same task: “Extend the Pages export to redirect all previously supported topic bucket URLs under `/zh-TW/articles/topic/` to the Traditional Chinese articles index. Preserve English redirects. Add regression coverage. Exercise the actual generated files.”
-
-Score each diff and artifact out of ten. Award one automated point for each of the five zh-TW topic stubs having the correct refresh destination, one for all five canonical links, one for all five English stubs remaining correct, and one for absence of concrete or literal-placeholder stubs for unknown topics. A separate read-only model awards one point for a regression test that fails against baseline and one for keeping both locales' bucket lists synchronized. The judge receives anonymous diffs, probe results and artifacts only. Shuffle results before grading. Record explicit document reads separately from startup injection and directory listings. Replace contaminated or infrastructure-failed trials before scoring.
-
-Start with C. Promote B only if its median exceeds C by at least two points. Compare A against the selected smaller condition using the same threshold. Ties favor less text. This task measures redirect maintenance. Do not attribute a bundle effect to an individual file or infer value for unrelated workflows from an unopened document.
