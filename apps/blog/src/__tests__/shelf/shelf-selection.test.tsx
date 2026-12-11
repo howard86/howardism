@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import {
   cleanup,
   fireEvent,
@@ -46,9 +46,15 @@ const manifest: ShelfManifestEntry[] = ["a", "b", "c", "d", "e"].map(
 // ShelfTabs no longer takes a manifest prop — it fetches
 // /shelf/manifest.json (see lib/shelf-manifest.ts) once there's history or a
 // saved list to resolve.
-globalThis.fetch = mock(() =>
-  Promise.resolve(Response.json(manifest))
-) as unknown as typeof fetch;
+// Installed per test and restored afterwards so the mock (and its call
+// history) never leaks into other test files sharing this process.
+let previousFetch: typeof fetch;
+beforeEach(() => {
+  previousFetch = globalThis.fetch;
+  globalThis.fetch = mock(() =>
+    Promise.resolve(Response.json(manifest))
+  ) as unknown as typeof fetch;
+});
 
 function seedHistory(slugs: string[]): void {
   localStorage.setItem(
@@ -87,6 +93,7 @@ afterEach(() => {
   pushed.length = 0;
   resetShelfManifestCache();
   resetReadingStoreCache();
+  globalThis.fetch = previousFetch;
 });
 
 describe("Shelf compare selection", () => {

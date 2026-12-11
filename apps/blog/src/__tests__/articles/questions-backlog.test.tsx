@@ -1,12 +1,4 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  mock,
-  spyOn,
-} from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { QuestionsBacklog } from "@/app/(blog)/questions/questions-backlog";
@@ -45,15 +37,11 @@ afterEach(() => {
 
 describe("QuestionsBacklog", () => {
   it("prerenders the loading shell without fetching the backlog", () => {
-    const fetch = spyOn(globalThis, "fetch");
-    try {
-      expect(renderToString(<QuestionsBacklog />)).toContain(
-        "Loading the worklist…"
-      );
-      expect(fetch).toHaveBeenCalledTimes(0);
-    } finally {
-      fetch.mockRestore();
-    }
+    const fetch = stubFetch(() => Promise.resolve(Response.json(concepts)));
+    expect(renderToString(<QuestionsBacklog />)).toContain(
+      "Loading the worklist…"
+    );
+    expect(fetch).toHaveBeenCalledTimes(0);
   });
 
   it("shows a loading note, then the worklist over the fetched backlog", async () => {
