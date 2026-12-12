@@ -9,9 +9,12 @@ import { DiscPageHeader } from "@/components/howardism/disc-page-header";
 import { DomainLabel } from "@/components/howardism/domain-label";
 import { SubjectChipList } from "@/components/howardism/subject-chip-list";
 import { InternalLink } from "@/components/internal-link";
+import type { PassageSource } from "@/components/passage-sources";
+import { ReaderGrid } from "@/components/reader-grid";
 import { SaveButton } from "@/components/save-button";
 import { formatDate } from "@/utils/time";
 import { PlateContent } from "../../_shell/plate-page";
+import { plainDescription } from "../../[locale]/articles/plain-description";
 import { PLATE_META } from "../../plate-meta";
 import { DOMAIN_META } from "../domain-meta";
 import { kindHasDropCap } from "../kind-meta";
@@ -39,6 +42,7 @@ interface ArticleLayoutProps {
   meta: ArticleMeta;
   /** Subject tags with their own page — used to decide which chips link. */
   navigable?: ReadonlySet<string>;
+  references?: PassageSource[];
   siblings?: SiblingNav;
   slug: string;
   /** Href of the same article in the other language, when one exists. */
@@ -183,6 +187,7 @@ export function ArticleLayout({
   locale = "en",
   meta,
   navigable = NO_NAVIGABLE_TAGS,
+  references,
   siblings,
   slug,
   translationHref,
@@ -276,10 +281,27 @@ export function ArticleLayout({
     </DiscPageHeader>
   );
 
+  const description = plainDescription(meta.description);
   const lede = (
-    <p className="font-body text-muted-foreground mt-10 mb-8 border-l-2 border-[var(--article-accent)] pl-4 text-base leading-[1.65] italic">
-      {meta.description}
-    </p>
+    <div className="font-body text-muted-foreground my-6 border-l-2 border-[var(--article-accent)] pl-4 leading-[var(--leading)] text-[length:var(--reading-size)]">
+      {description.length > (locale === "zh-TW" ? 140 : 280) ? (
+        <details className="group">
+          <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            <span className="line-clamp-5 group-open:line-clamp-none">
+              {description}
+            </span>
+            <span className="text-foreground mt-2 block font-mono text-xs group-open:hidden">
+              {locale === "zh-TW" ? "展開摘要 ↓" : "Show full introduction ↓"}
+            </span>
+            <span className="text-foreground mt-2 hidden font-mono text-xs group-open:block">
+              {locale === "zh-TW" ? "收合摘要 ↑" : "Collapse introduction ↑"}
+            </span>
+          </summary>
+        </details>
+      ) : (
+        <p>{description}</p>
+      )}
+    </div>
   );
 
   const hero = heroImage ? (
@@ -323,7 +345,7 @@ export function ArticleLayout({
 
   const articleTail = (
     <>
-      <div className="rail:hidden">
+      <div className="reader-connections">
         <BacklinksDisclosure preview={false} slug={slug} />
       </div>
 
@@ -331,8 +353,6 @@ export function ArticleLayout({
     </>
   );
 
-  // Lede contract: title and lede lead, then one disclosure holding every
-  // scrap of metadata (publication rows + About), then the hero.
   const articleHead = (
     <>
       {articleHeader}
@@ -370,14 +390,13 @@ export function ArticleLayout({
     <PlateContent
       header="none"
       plate="domains"
-      rail
       style={{ "--article-accent": accent } as CSSProperties}
-      width="index"
+      width="wide"
     >
       <TapScrollZones />
       <ResumeReading headings={headings} slug={slug} />
-      <div className="rail:grid-cols-[minmax(0,720px)_320px] grid gap-12">
-        <div className="min-w-0">
+      <ReaderGrid translationHref={translationHref}>
+        <div className="reader-main">
           {articleHead}
 
           <article>
@@ -387,8 +406,13 @@ export function ArticleLayout({
           </article>
         </div>
 
-        <ArticleRail headings={headings} slug={slug} />
-      </div>
+        <ArticleRail
+          chinese={locale === "zh-TW"}
+          headings={headings}
+          references={references}
+          slug={slug}
+        />
+      </ReaderGrid>
     </PlateContent>
   );
 }

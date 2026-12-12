@@ -4,11 +4,14 @@ import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
 
 import type { ArticleHeading } from "@/app/(blog)/articles/service";
+import type { PassageSource } from "./passage-sources";
 
 export interface ArticleNav {
+  chinese?: boolean;
   headings: ArticleHeading[];
   /** Whole-article reading time in minutes, for the running head's time left. */
   readingTime?: number;
+  references?: PassageSource[];
   slug: string;
   /** The same article in the other locale, when a translation exists. */
   translationHref?: string;

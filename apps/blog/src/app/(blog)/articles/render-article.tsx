@@ -8,6 +8,7 @@ import type { FC } from "react";
 
 import { SITE_NAME } from "@/app/constants";
 import JsonLd from "@/components/json-ld";
+import type { PassageSource } from "@/components/passage-sources";
 import { env } from "@/config/env";
 import { BlogShell } from "../(layout)/blog-shell";
 import { SOCIAL_LINKS } from "../social-links";
@@ -28,6 +29,7 @@ export interface ArticleModule {
   headings: ArticleHeading[];
   heroImage: StaticImageData;
   meta: ArticleMeta;
+  references: PassageSource[];
 }
 
 /**
@@ -147,6 +149,8 @@ export async function renderArticle({ slug, locale }: RenderArticleArgs) {
     <BlogShell
       articleNav={{
         headings: mod.headings,
+        references: mod.references,
+        chinese: isTranslated,
         readingTime: mod.meta.readingTime,
         slug,
         translationHref,
@@ -168,6 +172,7 @@ export async function renderArticle({ slug, locale }: RenderArticleArgs) {
         locale={locale}
         meta={mod.meta}
         navigable={navigable}
+        references={mod.references}
         siblings={siblings}
         slug={slug}
         translationHref={translationHref}
