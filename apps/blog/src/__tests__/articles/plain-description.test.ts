@@ -43,6 +43,13 @@ describe("plainDescription", () => {
     expect(plainDescription("Match A*, B* and C*")).toBe("Match A*, B* and C*");
   });
 
+  it("preserves an extension glob followed by a suffix wildcard", () => {
+    expect(plainDescription("Match *.json or C*")).toBe("Match *.json or C*");
+    expect(plainDescription("Match *.tar.gz, then *retry* or C*.")).toBe(
+      "Match *.tar.gz, then retry or C*."
+    );
+  });
+
   it("strips nested emphasis markers", () => {
     expect(plainDescription("**bold *italic* text**")).toBe("bold italic text");
   });
@@ -53,6 +60,20 @@ describe("plainDescription", () => {
     expect(plainDescription("See **bold *italic*** here")).toBe(
       "See bold italic here"
     );
+  });
+
+  it("strips nested emphasis whose opening markers are adjacent", () => {
+    expect(plainDescription("***important** details*")).toBe(
+      "important details"
+    );
+    expect(plainDescription("***important* details**")).toBe(
+      "important details"
+    );
+    expect(plainDescription("***important***")).toBe("important");
+  });
+
+  it("removes a trailing heading marker before trimming whitespace", () => {
+    expect(plainDescription("Open Questions ## ")).toBe("Open Questions");
   });
 
   it("strips wrapping underscores exposed by removed markup", () => {

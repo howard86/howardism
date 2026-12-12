@@ -14,8 +14,12 @@ const codeSpan = (ticks: string, content = "") =>
  * Latin letter or digit directly precedes it, which keeps literal asterisks
  * such as `A*, B*` intact.
  */
-const emphasisOpen = (stars: string) =>
-  `(?<![*\\\\])(?<${stars}>\\*{1,3})(?=[\\p{L}\\p{N}\`]|(?<=(?:^|[^\\p{Script=Latin}\\p{N}])\\k<${stars}>)[^\\s*])`;
+// A standalone extension glob such as *.json cannot open an emphasis span.
+const extensionGlob =
+  "\\*\\.[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(?![\\p{L}\\p{N}._*-])";
+
+const emphasisOpen = (stars: string, adjacent = "") =>
+  `(?<![*\\\\])(?!${extensionGlob})(?<${stars}>\\*{1,3})(?=[\\p{L}\\p{N}\`]|(?<=(?:^|[^\\p{Script=Latin}\\p{N}])\\k<${stars}>)[^\\s*]${adjacent})`;
 
 const emphasisClose = (stars: string) => `(?<!\\s)\\k<${stars}>(?!\\*)`;
 
@@ -26,13 +30,27 @@ const emphasisClose = (stars: string) => `(?<!\\s)\\k<${stars}>(?!\\*)`;
 const nestedEmphasisClose = (stars: string, outerStars: string) =>
   `(?<!\\s)\\k<${stars}>(?:(?!\\*)|(?=\\k<${outerStars}>(?!\\*)))`;
 
-const nestedEmphasis = `${emphasisOpen("innerStars")}(?:[^*\`]|${codeSpan("innerTicks")})+?${nestedEmphasisClose("innerStars", "stars")}`;
+const nestedEmphasis = (stars: string, ticks: string, open: string) =>
+  `${open}(?:[^*\`]|${codeSpan(ticks)})+?${nestedEmphasisClose(stars, "stars")}`;
+
+// A three-star opener can also split into two nested delimiters.
+const outerOpen = emphasisOpen("stars", "|(?<=(?=\\*{3}[^\\s*])\\k<stars>)\\*");
+const leadingNested = nestedEmphasis(
+  "leadingStars",
+  "leadingTicks",
+  "(?<leadingStars>\\*{1,2})(?!\\*)"
+);
+const innerEmphasis = nestedEmphasis(
+  "innerStars",
+  "innerTicks",
+  emphasisOpen("innerStars")
+);
 
 const markdownToken = new RegExp(
   [
     codeSpan("ticks", "code"),
     "(?<before>^|\\s)#+\\s+",
-    `${emphasisOpen("stars")}(?<emphasis>(?:[^*\`]|${codeSpan("inlineTicks")}|${nestedEmphasis})+?)${emphasisClose("stars")}`,
+    `${outerOpen}(?<emphasis>(?:${leadingNested})?(?:[^*\`]|${codeSpan("inlineTicks")}|${innerEmphasis})*?)${emphasisClose("stars")}`,
   ].join("|"),
   "gu"
 );
@@ -47,7 +65,6 @@ function stripMarkdownToken(token: string, ...args: unknown[]): string {
 
 export function plainDescription(text: string) {
   return text
-    .trim()
     .replace(markdownToken, stripMarkdownToken)
     .trim()
     .replace(/^_|_$/gu, "")
