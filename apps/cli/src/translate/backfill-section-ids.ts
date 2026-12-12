@@ -59,19 +59,39 @@ function confirmLegacyAlignment(
     if (section.id !== undefined) {
       continue;
     }
-    const matches = englishEvidence.flatMap((evidence, position) => {
-      const candidate = translatedEvidence[index];
-      if (
-        (evidence.heading && evidence.heading === candidate.heading) ||
-        (evidence.tokens && evidence.tokens === candidate.tokens)
-      ) {
-        return [position];
+    const candidate = translatedEvidence[index];
+    const matches = new Set<number>();
+    for (const field of ["heading", "tokens"] as const) {
+      if (!candidate[field]) {
+        continue;
       }
-      return [];
-    });
-    if (matches.length === 1 && matches[0] !== index) {
+      const first = englishEvidence.findIndex(
+        (evidence) => evidence[field] === candidate[field]
+      );
+      const last = englishEvidence.findLastIndex(
+        (evidence) => evidence[field] === candidate[field]
+      );
+      if (
+        first !== -1 &&
+        first === last &&
+        translatedEvidence.findIndex(
+          (evidence, position) =>
+            position !== index && evidence[field] === candidate[field]
+        ) === -1
+      ) {
+        matches.add(first);
+      }
+    }
+    for (const position of matches) {
+      if (position !== index) {
+        throw new Error(
+          `Translated H2 ${index + 1} matches English H2 ${position + 1}`
+        );
+      }
+    }
+    if (!matches.has(index)) {
       throw new Error(
-        `Translated H2 ${index + 1} matches English H2 ${matches[0] + 1}`
+        `Cannot verify alignment of translated H2 ${index + 1} with the current source`
       );
     }
   }
@@ -157,7 +177,14 @@ async function backfillDirectories(args: string[]): Promise<void> {
   }
   const [englishNames, translatedNames] = await Promise.all([
     readdir(englishDir),
-    readdir(translatedDir).then((names) => new Set(names)),
+    readdir(translatedDir)
+      .catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") {
+          return [];
+        }
+        throw error;
+      })
+      .then((names) => new Set(names)),
   ]);
   const results = await runWithConcurrency(
     englishNames.filter((name) => name.endsWith(".mdx")).sort(),

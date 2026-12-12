@@ -17,6 +17,8 @@ const frontmatterBlock = (text: string): string => {
 };
 
 const TRAILING_CR_RE = /\r$/u;
+const LEADING_DOMAIN_LINE_RE = /^domain:[^\r\n]*(?:\r?\n|$)/u;
+const DOMAIN_LINE_RE = /\r?\ndomain:[^\r\n]*/u;
 
 const verbatimRawLine = (block: string, key: VerbatimKey): string | null => {
   // ^key: ... $ — `^tag:` cannot match `tags:` (the char after "tag" is "s",
@@ -66,6 +68,11 @@ export function resyncVerbatimFields(
   for (const key of VERBATIM_KEYS) {
     const srcLine = verbatimRawLine(srcBlock, key);
     if (srcLine == null) {
+      if (key === "domain") {
+        block = block
+          .replace(LEADING_DOMAIN_LINE_RE, "")
+          .replace(DOMAIN_LINE_RE, "");
+      }
       continue;
     }
     const re = new RegExp(`^${key}:.*$`, "mu");

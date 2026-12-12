@@ -1,5 +1,6 @@
 import { surfaceHash } from "@howardism/article-contract/surface";
 import { verbatimDiffers } from "../surface.ts";
+import { checkJournalSectionIds } from "../validate.ts";
 
 /**
  * Per-slug freshness verdict, derived purely from text + the recorded hash:
@@ -10,6 +11,7 @@ import { verbatimDiffers } from "../surface.ts";
  *                     needs a paid re-translation.
  * - `verbatim-drift`— surface unchanged but a copy-verbatim scalar drifted;
  *                     fixable by a cheap frontmatter re-sync, no engine.
+ * - `section-drift` — source is current and localized heading IDs need repair.
  * - `orphan`        — output exists but the source is gone.
  */
 export type TranslationStatus =
@@ -17,6 +19,7 @@ export type TranslationStatus =
   | "fresh"
   | "stale"
   | "verbatim-drift"
+  | "section-drift"
   | "orphan";
 
 export interface ClassifyArgs {
@@ -40,6 +43,9 @@ export function classifyArticle(args: ClassifyArgs): TranslationStatus {
   if (recordedHash === null || recordedHash !== surfaceHash(sourceText)) {
     return "stale";
   }
+  if (checkJournalSectionIds(sourceText, outputText).length > 0) {
+    return "section-drift";
+  }
   if (verbatimDiffers(sourceText, outputText)) {
     return "verbatim-drift";
   }
@@ -51,5 +57,6 @@ export const ACTIONABLE_STATUSES: readonly TranslationStatus[] = [
   "missing",
   "stale",
   "verbatim-drift",
+  "section-drift",
   "orphan",
 ];

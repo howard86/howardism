@@ -1,3 +1,17 @@
+# [v2.48.0](https://github.com/howard86/howardism/compare/v2.47.1...v2.48.0) (2026-12-12)
+
+## ✨ New Features
+
+- [`a83d2fcc`](https://github.com/howard86/howardism/commit/a83d2fcc) feat(content): preserve English section anchors across wiki translations
+- [`6ed5fd0f`](https://github.com/howard86/howardism/commit/6ed5fd0f) feat(cli): compile curated essays and reading paths from the vault
+- [`703e15c4`](https://github.com/howard86/howardism/commit/703e15c4) feat(content): validate and filter journal data in published snapshots
+
+# [v2.47.1](https://github.com/howard86/howardism/compare/v2.47.0...v2.47.1) (2026-12-12)
+
+## 🐛 Bug Fixes
+
+- [`93d5c468`](https://github.com/howard86/howardism/commit/93d5c468) fix(blog): keep sample journal pages out of navigation and search indexes
+
 # [v2.47.0](https://github.com/howard86/howardism/compare/v2.46.0...v2.47.0) (2026-12-12)
 
 ## ✨ New Features

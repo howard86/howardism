@@ -1,6 +1,7 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
+import { stripJournalSectionIds } from "@howardism/article-contract/journal-sections";
 import matter from "gray-matter";
 
 import { runWithConcurrency } from "../concurrency.ts";
@@ -83,7 +84,7 @@ export function extractBody(raw: string): string {
   // `{}` opts out of gray-matter's global cache, which would otherwise hold
   // every article's full text for the process' lifetime.
   const { content } = matter(raw, {});
-  return blankLinkListSections(content)
+  return blankLinkListSections(stripJournalSectionIds(content))
     .replace(CODE_FENCE_RE, " ")
     .replace(HERO_IMAGE_LINE_RE, " ")
     .replace(URL_RE, (m) => " ".repeat(m.length))

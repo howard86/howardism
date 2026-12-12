@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -108,4 +108,32 @@ it("rejects a dry-run refresh or image batch without overwriting metadata", asyn
     );
   }
   expect(await manifest.text()).toBe(before);
+});
+
+it("finishes metadata and image steps before checking translation drift", async () => {
+  const bin = join(tempRoot, "bin");
+  const calls = join(tempRoot, "calls");
+  await mkdir(bin);
+  await Bun.write(
+    join(bin, "bun"),
+    '#!/bin/bash\nprintf "%s\\n" "$*" >> "$CALLS"\ncase "$*" in\n  "run translate:check") exit 3 ;;\n  run\\ *) exit 0 ;;\n  *) exit 4 ;;\nesac\n'
+  );
+  await chmod(join(bin, "bun"), 0o755);
+  const result = Bun.spawnSync(["/bin/bash", "scripts/refresh-wiki.sh"], {
+    cwd: CLI_ROOT,
+    env: {
+      CALLS: calls,
+      CONTENT_ROOT: join(tempRoot, "authoring"),
+      PATH: bin,
+      WIKI_PATH: join(tempRoot, "wiki"),
+    },
+  });
+  expect(result.exitCode).toBe(3);
+  expect((await Bun.file(calls).text()).trim().split("\n")).toEqual([
+    "run import:wiki",
+    "run build:articles-meta",
+    "run wiki:images",
+    "run content:check",
+    "run translate:check",
+  ]);
 });
