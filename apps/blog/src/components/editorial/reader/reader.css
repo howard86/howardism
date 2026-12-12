@@ -1,0 +1,829 @@
+.journal .er-reader {
+  --er-gutter: clamp(1rem, 3.5vw, 3rem);
+  --er-ui: var(--journal-ui, system-ui, sans-serif);
+  --er-header: 3.5rem;
+  box-sizing: border-box;
+  max-inline-size: var(--container-wide);
+  padding: clamp(2rem, 6vw, 5.75rem) var(--er-gutter) 5rem;
+  margin-inline: auto;
+}
+
+.journal
+  .er-reader
+  :where(h1, h2, h3, p, figure, blockquote, fieldset, ol, ul) {
+  margin: 0;
+}
+
+.journal .er-reader :where(button, select) {
+  font: inherit;
+  color: inherit;
+}
+
+.journal .er-reader a {
+  color: var(--accent);
+  text-decoration-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+.journal .er-reader a:hover {
+  text-decoration-color: currentColor;
+}
+
+.journal .er-reader :where(section[id], p[id], li[id]) {
+  scroll-margin-block-start: calc(var(--er-offset, var(--er-header)) + 2rem);
+}
+
+.journal .er-reader :where(section[id], p[id], li[id]):target {
+  outline: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  outline-offset: 0.45rem;
+}
+
+@media (max-width: 34rem) {
+  .journal .er-reader {
+    /* Reserve room for the wrapped header before the reader measures it. */
+    --er-header: 8rem;
+  }
+}
+
+.journal .er-progress {
+  position: fixed;
+  inset-block-start: var(--er-header);
+  inset-inline-start: 0;
+  z-index: 3;
+  display: block;
+  inline-size: 100%;
+  block-size: 2px;
+  color: var(--accent);
+  appearance: none;
+  pointer-events: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.journal .er-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.journal .er-progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.journal .er-progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.journal .er-header,
+.journal .er-mobile {
+  max-inline-size: min(var(--measure), var(--container-read));
+  margin-inline: auto;
+  font-size: var(--reading-size);
+}
+
+.journal .er-header {
+  padding-block-end: clamp(1.75rem, 4.5vw, 3.75rem);
+  border-block-end: 1px solid var(--rule);
+}
+
+.journal .er-header-bar,
+.journal .er-metadata,
+.journal .er-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  align-items: center;
+}
+
+.journal .er-header-bar {
+  justify-content: space-between;
+  margin-block-end: clamp(1.25rem, 3vw, 2.75rem);
+}
+
+.journal .er-metadata,
+.journal .er-revision {
+  font: 500 0.8125rem / 1.55 var(--er-ui);
+  color: var(--muted-ink);
+}
+
+.journal .er-metadata > :first-child {
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.journal .er-metadata > :not(:first-child) {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 1px solid var(--rule);
+}
+
+.journal .er-editions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.journal .er-editions > * {
+  grid-area: 1 / 1;
+}
+
+.journal .er-edition-sizing {
+  visibility: hidden;
+}
+
+.journal .er-title {
+  display: block;
+  max-inline-size: 20ch;
+  font: 600 clamp(2.25rem, 5vw, 4.25rem) / 1.06 var(--display);
+  color: var(--ink);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.journal .er-title:lang(zh-Hant) {
+  font-size: clamp(2rem, 4.5vw, 3.75rem);
+  line-height: 1.14;
+  letter-spacing: -0.025em;
+}
+
+.journal .er-header .er-alternate-title {
+  display: block;
+  max-inline-size: 38ch;
+  margin-block-start: 0.85rem;
+  font: 500 clamp(1.3rem, 2.65vw, 2.2rem) / 1.35 var(--display);
+  color: var(--accent);
+  text-wrap: balance;
+}
+
+.journal .er-header .er-revision {
+  display: block;
+  margin-block-start: 1.2rem;
+}
+
+.journal .er-layout {
+  --reader-top: calc(var(--er-header) + 1rem);
+  --er-gap: var(--reader-gap);
+  --er-rail: var(--reader-rail);
+  padding-block-start: clamp(1.4rem, 4vw, 3.25rem);
+}
+
+.journal .er-margin {
+  display: none;
+}
+
+.journal .er-article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: clamp(2.1rem, 5vw, 4.25rem);
+  align-content: start;
+  min-inline-size: 0;
+  font-size: var(--reading-size);
+  line-height: var(--leading);
+}
+
+.journal .er-article :where(h2, .er-section-heading) {
+  margin-block-end: 0.7em;
+  font: 600 clamp(1.55rem, 3vw, 2.4rem) / 1.18 var(--display);
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+
+.journal .er-section-heading {
+  display: block;
+}
+
+.journal .er-section,
+.journal .er-paragraph {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--er-gap);
+  align-items: start;
+}
+
+.journal .er-section > .er-paragraph {
+  grid-column: 1 / -1;
+}
+
+.journal .er-paragraph + .er-paragraph {
+  margin-block-start: 1em;
+}
+
+.journal .er-paragraph-body {
+  min-inline-size: 0;
+}
+
+.journal .er-paragraph-body > p {
+  white-space: pre-line;
+}
+
+.journal .er-callout {
+  padding: clamp(1rem, 3vw, 1.65rem);
+  background: var(--surface);
+  border-inline-start: 3px solid var(--accent);
+}
+
+.journal .er-thesis .er-thesis-label {
+  display: block;
+  margin-block-end: 0.7rem;
+  font: 700 0.75rem / 1.4 var(--er-ui);
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.journal .er-article .er-formula {
+  padding: 0.85rem 1rem;
+  margin-block-start: 1.3rem;
+  text-align: center;
+  border-block: 1px solid var(--rule);
+}
+
+.journal .er-formula code {
+  display: block;
+  margin-block-end: 0.5rem;
+  font-size: 1.12em;
+  overflow-wrap: anywhere;
+}
+
+.journal .er-formula figcaption,
+.journal .er-table-scroll caption {
+  font: 500 0.8125rem / 1.5 var(--er-ui);
+  color: var(--muted-ink);
+}
+
+.journal .er-table-scroll {
+  margin-block-start: 1.3rem;
+  overflow-x: auto;
+}
+
+.journal .er-table-scroll table {
+  inline-size: 100%;
+  font: 400 0.875rem / 1.55 var(--er-ui);
+  text-align: start;
+  border-collapse: collapse;
+}
+
+.journal .er-table-scroll caption {
+  padding-block: 0.65rem;
+  text-align: start;
+  caption-side: bottom;
+}
+
+.journal .er-table-scroll :is(th, td) {
+  padding: 0.65rem 0.75rem;
+  vertical-align: top;
+  text-align: start;
+  border-block-end: 1px solid var(--rule);
+}
+
+.journal .er-table-scroll thead {
+  background: var(--surface);
+}
+
+.journal .er-citations {
+  display: flex;
+  gap: 0.4rem;
+  margin-block-start: 0.25rem;
+  font: 650 0.8125rem / 1.5 var(--er-ui);
+}
+
+.journal .er-preview {
+  position: relative;
+}
+
+.journal .er-preview .er-preview-trigger {
+  display: inline;
+  padding: 0;
+  color: var(--accent);
+  text-align: start;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 0.1em;
+}
+
+.journal .er-preview .er-gloss {
+  background: color-mix(in srgb, var(--accent) 17%, var(--paper));
+}
+
+.journal .er-preview-card {
+  position: absolute;
+  inset-block-start: 100%;
+  z-index: 6;
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.4rem;
+  inline-size: min(19rem, calc(100vw - 1rem));
+  padding: 0.8rem 0.95rem;
+  font: 450 0.875rem / 1.45 var(--er-ui);
+  color: var(--ink);
+  text-align: start;
+  white-space: normal;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  box-shadow: 0 0.5rem 1.25rem color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+.journal .er-preview-card a {
+  justify-self: start;
+  font-weight: 650;
+}
+
+.journal .er-backmatter {
+  padding-block-start: 1.1rem;
+  border-block-start: 1px solid var(--rule);
+}
+
+.journal .er-source-group + .er-source-group {
+  margin-block-start: 1.3rem;
+}
+
+.journal .er-source-group h3 {
+  margin-block-end: 0.45rem;
+  font: 650 0.78rem / 1.4 var(--er-ui);
+  color: var(--muted-ink);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.journal .er-source-group ol {
+  padding-inline-start: 1.55rem;
+}
+
+.journal .er-source-group :where(li + li) {
+  margin-block-start: 0.9rem;
+}
+
+.journal .er-source-group li p {
+  font-size: 0.9em;
+}
+
+.journal .er-source-group .er-source-meta,
+.journal .er-path-titles {
+  font: 450 0.8125rem / 1.5 var(--er-ui);
+  color: var(--muted-ink);
+}
+
+.journal .er-related,
+.journal .er-path-titles,
+.journal .er-drawer-notes {
+  padding: 0;
+  list-style: none;
+}
+
+.journal .er-related li {
+  padding-block: 0.35rem;
+  border-block-end: 1px solid color-mix(in srgb, var(--rule) 45%, transparent);
+}
+
+.journal .er-continuation-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  margin-block-start: 1rem;
+  font: 650 0.875rem / 1.5 var(--er-ui);
+}
+
+.journal .er-path-titles {
+  margin-block-start: 0.5rem;
+}
+
+.journal .er-tools {
+  min-inline-size: 0;
+}
+
+.journal .er-mobile {
+  position: sticky;
+  inset-block-start: var(--er-header);
+  z-index: 1;
+  display: flex;
+  gap: 0.6rem;
+  padding-block: 0.5rem;
+  background: var(--paper);
+}
+
+.journal .er-control {
+  display: inline-flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 2.3rem;
+  padding: 0.3rem 0.65rem;
+  font: 650 0.8125rem / 1.35 var(--er-ui);
+  color: var(--accent);
+  cursor: pointer;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+}
+
+@media (max-width: 79.999rem) {
+  .journal .er-layout {
+    padding-block-start: 0.75rem;
+  }
+}
+
+.journal .er-control:hover {
+  background: var(--surface);
+}
+
+.journal .er-drawer {
+  inset: auto 0 0;
+  box-sizing: border-box;
+  inline-size: min(100%, 37rem);
+  max-inline-size: 100%;
+  block-size: min(82svh, 46rem);
+  padding: 1rem var(--er-gutter) max(1.5rem, env(safe-area-inset-bottom));
+  margin: 0 auto;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0.85rem 0.85rem 0 0;
+}
+
+.journal .er-drawer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.journal .er-drawer::backdrop {
+  background: rgb(14 11 9 / 50%);
+}
+
+.journal .er-drawer-heading {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding-block-end: 0.7rem;
+  margin-block-end: 0.9rem;
+  border-block-end: 1px solid var(--rule);
+}
+
+.journal .er-drawer-heading h2 {
+  font: 600 1.45rem / 1.2 var(--display);
+}
+
+.journal .er-drawer-body {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.journal .er-toc ol {
+  display: grid;
+  gap: 0.16rem;
+  padding: 0;
+  list-style: none;
+}
+
+.journal .er-toc a {
+  display: block;
+  padding: 0.36rem 0.55rem;
+  font: 500 0.84rem / 1.38 var(--er-ui);
+  color: var(--muted-ink);
+  text-decoration: none;
+  border-inline-start: 2px solid transparent;
+}
+
+.journal .er-toc a:hover,
+.journal .er-toc a[aria-current="location"] {
+  color: var(--accent);
+  background: var(--surface);
+  border-inline-start-color: var(--accent);
+}
+
+.journal .er-note-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+}
+
+.journal .er-note-option {
+  display: inline-block;
+  padding: 0.35rem 0.5rem;
+  font: 600 0.75rem / 1.25 var(--er-ui);
+  color: var(--muted-ink);
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.journal .er-note-controls input:checked + .er-note-option {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--rule);
+}
+
+.journal .er-note-controls input:focus-visible + .er-note-option {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.journal .er-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.journal .er-note {
+  padding: 0.1rem 0 0.25rem 0.65rem;
+  font: 450 0.8125rem / 1.5 var(--er-ui);
+  color: var(--muted-ink);
+  border-inline-start: 2px solid var(--rule);
+}
+
+.journal .er-note[data-kind="question"] {
+  border-color: var(--question);
+}
+
+.journal .er-note-label {
+  display: block;
+  margin-block-end: 0.2rem;
+  font-size: 0.7rem;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+}
+
+.journal .er-note[data-kind="question"] .er-note-label {
+  color: var(--question);
+}
+
+.journal .er-note a,
+.journal .er-drawer-notes :where(li) > a {
+  display: inline-block;
+  margin-block-start: 0.25rem;
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.journal .er-note + .er-note,
+.journal .er-drawer-notes li {
+  margin-block-start: 0.9rem;
+}
+
+.journal .er-graph-disclosure {
+  margin-block-start: 1rem;
+}
+
+.journal .er-graph-disclosure > button {
+  inline-size: 100%;
+}
+
+.journal .er-graph {
+  margin-block-start: 0.6rem;
+  font: 500 0.78rem / 1.4 var(--er-ui);
+  color: var(--muted-ink);
+}
+
+.journal .er-graph-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.journal .er-graph-filters label {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.journal .er-graph-filters select {
+  inline-size: 100%;
+  min-block-size: 1.9rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+
+.journal .er-graph-map {
+  position: relative;
+  max-inline-size: 16rem;
+  aspect-ratio: 1;
+  margin: 0.55rem auto;
+  background: var(--surface);
+  isolation: isolate;
+}
+
+.journal .er-graph-edge {
+  position: absolute;
+  block-size: 0;
+  color: var(--rule);
+  border-block-start: 1px solid var(--rule);
+  transform-origin: left center;
+}
+
+.journal .er-graph-edge::after {
+  position: absolute;
+  inset-block-start: -0.25rem;
+  inset-inline-end: 0.45rem;
+  inline-size: 0.38rem;
+  block-size: 0.38rem;
+  content: "";
+  border-block-start: 1px solid currentColor;
+  border-inline-end: 1px solid currentColor;
+  rotate: 45deg;
+}
+
+.journal .er-graph-edge[data-kind="constrains"],
+.journal .er-graph-edge[data-kind="undermines"] {
+  border-block-start-style: dashed;
+}
+
+.journal .er-graph-edge[data-active="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  border-block-start-width: 2px;
+}
+
+.journal .er-graph-node {
+  position: absolute;
+  z-index: 1;
+  inline-size: 1.55rem;
+  block-size: 1.55rem;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+
+.journal .er-graph-node::before {
+  box-sizing: border-box;
+  display: block;
+  inline-size: 0.7rem;
+  block-size: 0.7rem;
+  margin: auto;
+  content: "";
+  background: var(--paper);
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+}
+
+.journal .er-graph-node[data-topic="governance"]::before {
+  border-radius: 0;
+  rotate: 45deg;
+}
+
+.journal .er-graph-node[data-topic="measurement"]::before {
+  border-radius: 0.13rem;
+}
+
+.journal .er-graph-node[aria-pressed="true"]::before {
+  background: var(--accent);
+}
+
+.journal .er-graph-node span {
+  position: absolute;
+  inset-block-start: 88%;
+  inset-inline-start: 50%;
+  inline-size: max-content;
+  max-inline-size: 6ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.65rem;
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% 0;
+}
+
+.journal .er-graph-node:is([aria-pressed="true"], :focus-visible, :hover) {
+  z-index: 2;
+}
+
+.journal .er-graph-node:is([aria-pressed="true"], :focus-visible, :hover) span {
+  max-inline-size: 9ch;
+  font-weight: 700;
+  background: var(--surface);
+}
+
+.journal .er-graph-preview {
+  display: grid;
+  gap: 0.24rem;
+  padding: 0.55rem 0.65rem;
+  border-block-start: 1px solid var(--rule);
+}
+
+.journal .er-graph-preview strong {
+  color: var(--ink);
+}
+
+.journal .er-graph-preview ul {
+  padding-inline-start: 1rem;
+}
+
+.journal .er-graph-preview a {
+  justify-self: start;
+  font-weight: 650;
+}
+
+@media (min-width: 80rem) {
+  :root:not([data-focus-mode="true"]) .journal .er-mobile {
+    display: none;
+  }
+
+  .journal .er-left,
+  .journal .er-right {
+    z-index: 1;
+    background: var(--paper);
+  }
+
+  .journal .er-left {
+    padding: 0.25rem;
+  }
+
+  .journal .er-right {
+    padding-block: 0.25rem 0.55rem;
+    border-block-end: 1px solid var(--rule);
+  }
+
+  .journal :is(.er-left, .er-right) h2 {
+    margin-block-end: 0.45rem;
+    font: 700 0.7rem / 1.4 var(--er-ui);
+    color: var(--muted-ink);
+    text-transform: uppercase;
+    letter-spacing: 0.11em;
+  }
+
+  :root:not([data-focus-mode="true"])
+    .journal
+    :is(.er-article, .er-section, .er-paragraph) {
+    grid-template-columns: minmax(0, 1fr) var(--er-rail);
+    column-gap: var(--er-gap);
+  }
+
+  :root:not([data-focus-mode="true"]) .journal .er-article {
+    grid-area: 1 / 2 / 2 / 4;
+  }
+
+  .journal .er-article > * {
+    grid-column: 1;
+  }
+
+  .journal .er-article > .er-section {
+    grid-column: 1 / -1;
+  }
+
+  .journal .er-section > :is(h2, .er-editions) {
+    grid-column: 1;
+  }
+
+  :root:not([data-focus-mode="true"]) .journal .er-margin {
+    display: block;
+    min-inline-size: 0;
+  }
+
+  :root:not([data-focus-mode="true"]) .journal .er-tools {
+    grid-column: 2;
+  }
+}
+
+@media print {
+  .journal .er-reader,
+  .journal .er-header,
+  .journal .er-layout {
+    max-inline-size: none;
+    padding-inline: 0;
+  }
+
+  .journal
+    :is(
+      .er-left,
+      .er-right,
+      .er-mobile,
+      .er-margin,
+      .er-progress,
+      .er-actions,
+      .er-tools,
+      .er-preview-card
+    ) {
+    display: none;
+  }
+
+  .journal :is(.er-layout, .er-article, .er-section, .er-paragraph) {
+    display: block;
+  }
+
+  .journal .er-article > * + * {
+    margin-block-start: 1.5rem;
+  }
+
+  .journal .er-article h2 {
+    break-after: avoid;
+  }
+
+  .journal :is(.er-formula, .er-table-scroll) {
+    break-inside: avoid;
+  }
+}

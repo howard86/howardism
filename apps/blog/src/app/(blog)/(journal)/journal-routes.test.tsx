@@ -1,11 +1,14 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, mock, test } from "bun:test";
 import {
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
+import { SearchPalette } from "@/components/search/search-palette";
+import { TWEAKS_STORAGE_KEY } from "@/components/tweaks/types";
 import { editorialDataset } from "@/lib/editorial/dataset";
 import ConceptPage, {
   generateStaticParams as conceptParams,
@@ -26,9 +29,10 @@ const { concepts, essays, openQuestions, readingPaths, sources } =
 afterEach(() => {
   cleanup();
   localStorage.removeItem("howardism:journal-preferences");
+  localStorage.removeItem(TWEAKS_STORAGE_KEY);
 });
 
-test("the journal layout exposes the discovery pages and the routes render their hubs", () => {
+test("the journal layout exposes search and the discovery routes render their hubs", () => {
   const { rerender } = render(
     <JournalLayout>
       <EssaysPage />
@@ -40,6 +44,12 @@ test("the journal layout exposes the discovery pages and the routes render their
   const hubNav = within(
     screen.getByRole("navigation", { name: "Explore the journal" })
   );
+
+  const search = screen.getByRole("button", { name: "Search site" });
+  expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(true);
+  search.focus();
+  expect(fireEvent.keyDown(search, { key: "/" })).toBe(false);
+  expect(screen.getByTestId("dynamic-component")).toBeTruthy();
 
   for (const [name, href] of [
     ["Essays & Notes", "/essays"],
@@ -77,6 +87,27 @@ test("the journal layout exposes the discovery pages and the routes render their
         ?.getAttribute("href")
     ).toBe(source.url);
   }
+});
+
+test("the shared search palette finds a journal essay as an option", async () => {
+  const onOpenChange = mock();
+  const [essay] = essays;
+  render(<SearchPalette lang="en" onOpenChange={onOpenChange} open />);
+  const search = within(
+    await screen.findByRole("dialog", { name: "Search site" })
+  );
+  const field = search.getByRole("combobox", { name: "Search site" });
+  await waitFor(() => expect(document.activeElement).toBe(field));
+  fireEvent.change(field, { target: { value: essay.title.en } });
+  const result = await search.findByRole("option", {
+    name: (name) => name.includes(essay.title.en),
+  });
+  expect(within(result).getByText("Essay")).toBeTruthy();
+  await waitFor(() => {
+    expect(field.getAttribute("aria-activedescendant")).toBe(result.id);
+  });
+  fireEvent.keyDown(field, { key: "Escape" });
+  expect(onOpenChange).toHaveBeenCalledWith(false);
 });
 
 test("every published concept has a statically generated detail page", async () => {
@@ -141,6 +172,7 @@ test("question and reading-path links resolve to published passages in both lang
       params: Promise.resolve({ slug: essay.id }),
     });
     rerender(<JournalLayout>{page}</JournalLayout>);
+    expect(screen.getByRole("progressbar")).toBeTruthy();
     const paragraphs = essay.sections.flatMap(
       ({ paragraphs: entries }) => entries
     );
@@ -157,6 +189,24 @@ test("question and reading-path links resolve to published passages in both lang
       );
       expect(
         screen.getByRole("heading", { level: 1, name: essay.title[locale] })
+      ).toBeTruthy();
+      const actions = within(
+        screen
+          .getByRole("heading", { level: 1 })
+          .closest("header") as HTMLElement
+      );
+      const tools = within(
+        screen.getByRole("article").nextElementSibling as HTMLElement
+      );
+      expect(
+        actions.getByRole("button", {
+          name: locale === "en" ? "Save essay" : "儲存文章",
+        })
+      ).toBeTruthy();
+      expect(
+        tools.getByRole("button", {
+          name: locale === "en" ? "Copy citation" : "複製引用",
+        })
       ).toBeTruthy();
       for (const id of anchors) {
         const paragraph = paragraphs.find((entry) => entry.id === id);
