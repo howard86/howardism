@@ -254,9 +254,12 @@ describe("SiteBar", () => {
     const navigation = within(
       menu.getByRole("navigation", { name: "Mobile primary" })
     );
-    for (const route of ["Home", "Articles", "Questions", "Shelf"]) {
+    for (const route of ["Home", "Articles", "Journal", "Questions", "Shelf"]) {
       expect(navigation.getByRole("link", { name: route })).toBeTruthy();
     }
+    expect(
+      navigation.getByRole("link", { name: "Journal" }).getAttribute("href")
+    ).toBe("/essays");
     expect(menu.queryByText("English")).toBeNull();
     expect(
       menu.queryByRole("link", { name: CHINESE_LANGUAGE_LINK_NAME })
