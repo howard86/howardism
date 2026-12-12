@@ -20,4 +20,14 @@ describe("plainDescription", () => {
       plainDescription("*Run `A*`* with A*, *.json, *.txt or `a * b`. ")
     ).toBe("Run A* with A*, *.json, *.txt or a * b.");
   });
+
+  it("strips emphasis next to Chinese characters", () => {
+    expect(plainDescription("以*斜體*和**粗體**標示")).toBe("以斜體和粗體標示");
+  });
+
+  it("removes heading markers inside emphasis while preserving hashes in code", () => {
+    expect(plainDescription("*See ## Open Questions and `## literal`*")).toBe(
+      "See Open Questions and ## literal"
+    );
+  });
 });

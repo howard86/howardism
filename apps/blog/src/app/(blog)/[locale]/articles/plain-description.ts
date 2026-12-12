@@ -6,16 +6,20 @@
  * Heading markers are removed outside inline code spans.
  */
 const markdownToken =
-  /(?<!`)(?<ticks>`+)(?!`)(?<code>[\s\S]*?)(?<!`)\k<ticks>(?!`)|(?<before>^|\s)#+\s+|(?<![\p{L}\p{N}*\\])(?<stars>\*{1,3})(?=[\p{L}\p{N}`])(?<emphasis>(?:[^*`]|(?<inlineTicks>`+)(?!`)[\s\S]*?(?<!`)\k<inlineTicks>(?!`))+?)(?<!\s)\k<stars>(?![\p{L}\p{N}*])/gu;
+  /(?<!`)(?<ticks>`+)(?!`)(?<code>[\s\S]*?)(?<!`)\k<ticks>(?!`)|(?<before>^|\s)#+\s+|(?<![*\\])(?<stars>\*{1,3})(?=[\p{L}\p{N}`])(?<emphasis>(?:[^*`]|(?<inlineTicks>`+)(?!`)[\s\S]*?(?<!`)\k<inlineTicks>(?!`))+?)(?<!\s)\k<stars>(?!\*)/gu;
+
+function stripMarkdownToken(token: string, ...args: unknown[]): string {
+  const groups = args.at(-1) as Record<string, string | undefined>;
+  if (groups.emphasis !== undefined) {
+    return groups.emphasis.replace(markdownToken, stripMarkdownToken);
+  }
+  return groups.code?.replaceAll("`", "") ?? groups.before ?? token;
+}
 
 export function plainDescription(text: string) {
   return text
     .trim()
     .replace(/^_|_$/gu, "")
-    .replace(markdownToken, (token: string, ...args: unknown[]) => {
-      const groups = args.at(-1) as Record<string, string | undefined>;
-      const content = groups.code ?? groups.emphasis;
-      return content?.replaceAll("`", "") ?? groups.before ?? token;
-    })
+    .replace(markdownToken, stripMarkdownToken)
     .trim();
 }
