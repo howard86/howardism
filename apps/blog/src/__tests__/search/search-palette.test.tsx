@@ -17,7 +17,10 @@ import {
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { ArticleNavProvider } from "@/components/article-nav-context";
+import { domainOrder, domains } from "@/components/editorial/hubs/copy";
 import * as searchData from "@/components/search/search-data";
+import { concepts, essays, openQuestions } from "@/lib/editorial/dataset";
+import type { EditorialLocale } from "@/lib/editorial/schemas";
 import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
 
 const pushed: string[] = [];
@@ -29,6 +32,8 @@ const CONCEPT = /Concept/u;
 const THIS_ARTICLE = /This article/u;
 const AGENT_LOOP = /Agent Loop Pattern/u;
 const RLHF = /RLHF/u;
+const SEARCH_NAME = "Search site";
+const SEARCH_PLACEHOLDER = "Search the site…";
 
 mock.module("next/navigation", () =>
   createNextNavigationMock({
@@ -52,7 +57,7 @@ mock.module("@/data/search-index.json", () => ({
         tag: "Concept",
         domain: "agent-systems",
         tags: ["automation"],
-        keywords: "harness orchestration",
+        keywords: "harness orchestration signal",
       },
       {
         slug: "rlhf",
@@ -77,14 +82,18 @@ class FakeHighlight {
 }
 
 function PaletteHarness({
+  lang,
   startOpen = true,
   withArticle = false,
 }: {
+  lang?: EditorialLocale;
   startOpen?: boolean;
   withArticle?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
-  const palette = <SearchPalette onOpenChange={setOpen} open={open} />;
+  const palette = (
+    <SearchPalette lang={lang} onOpenChange={setOpen} open={open} />
+  );
   return (
     <ArticleNavProvider
       nav={withArticle ? { headings: [], slug: "test-article" } : null}
@@ -124,9 +133,9 @@ describe("SearchPalette", () => {
     expect(screen.getByText("Loading articles…")).toBeDefined();
     await screen.findByText("Type to search, or pick a filter above.");
 
-    const input = screen.getByRole("combobox", { name: "Search articles" });
+    const input = screen.getByRole("combobox", { name: SEARCH_NAME });
     fireEvent.change(input, { target: { value: "zzzzz" } });
-    await screen.findByText("No articles found.");
+    await screen.findByText("No results found.");
 
     fireEvent.change(input, { target: { value: "loop" } });
     await screen.findByRole("option", { name: AGENT_LOOP });
@@ -146,9 +155,11 @@ describe("SearchPalette", () => {
       const trigger = screen.getByRole("button", { name: "Open search" });
       expect(load).toHaveBeenCalledTimes(0);
       fireEvent.click(trigger);
-      await screen.findByText("Couldn't load search. Close and try again.");
+      await screen.findByText(
+        "Couldn't load articles. Close search and try again."
+      );
 
-      const input = screen.getByRole("combobox", { name: "Search articles" });
+      const input = screen.getByRole("combobox", { name: SEARCH_NAME });
       fireEvent.keyDown(input, { key: "Escape" });
       await waitFor(() =>
         expect(screen.queryByRole("dialog") === null).toBe(true)
@@ -170,6 +181,13 @@ describe("SearchPalette", () => {
     expect(
       await screen.findByRole("button", { name: THIS_ARTICLE })
     ).toBeDefined();
+  });
+
+  it("localizes the search field on Traditional Chinese article routes", () => {
+    render(<PaletteHarness lang="zh-Hant" withArticle />);
+    const name = "搜尋本站或在本文中尋找";
+    const input = screen.getByRole("combobox", { name });
+    expect(input.getAttribute("placeholder")).toBe(name);
   });
 
   it("finds in the article, transfers the live highlight to the bar, steps, and clears on Escape", async () => {
@@ -212,7 +230,7 @@ describe("SearchPalette", () => {
 
   it("keeps ordinary article search results when no article scope is available", async () => {
     render(<PaletteHarness />);
-    const input = await screen.findByPlaceholderText("Search articles…");
+    const input = await screen.findByPlaceholderText(SEARCH_PLACEHOLDER);
     fireEvent.change(input, { target: { value: "loop" } });
     expect(await screen.findByText("Agent Loop Pattern")).toBeDefined();
     expect(screen.queryByText("No matches in this article")).toBeNull();
@@ -265,7 +283,7 @@ describe("SearchPalette", () => {
 
   it("narrows a query's results to the picked filter", async () => {
     render(<PaletteHarness />);
-    const input = await screen.findByPlaceholderText("Search articles…");
+    const input = await screen.findByPlaceholderText(SEARCH_PLACEHOLDER);
     // A query broad enough to match both articles' kind.
     fireEvent.change(input, { target: { value: "concept" } });
     await waitFor(() => expect(screen.getByText("RLHF")).toBeDefined());
@@ -277,7 +295,7 @@ describe("SearchPalette", () => {
 
   it("filters to matching articles as the user types", async () => {
     render(<PaletteHarness />);
-    const input = await screen.findByPlaceholderText("Search articles…");
+    const input = await screen.findByPlaceholderText(SEARCH_PLACEHOLDER);
     fireEvent.change(input, { target: { value: "loop" } });
 
     await waitFor(() =>
@@ -291,7 +309,7 @@ describe("SearchPalette", () => {
 
   it("navigates to the selected article on Enter", async () => {
     render(<PaletteHarness />);
-    const input = await screen.findByPlaceholderText("Search articles…");
+    const input = await screen.findByPlaceholderText(SEARCH_PLACEHOLDER);
     fireEvent.change(input, { target: { value: "agent loop" } });
     await waitFor(() =>
       expect(screen.getByText("Agent Loop Pattern")).toBeDefined()
@@ -306,7 +324,7 @@ describe("SearchPalette", () => {
   it("keeps externally ranked results whose indexed keywords match", async () => {
     render(<PaletteHarness />);
     const input = await screen.findByRole("combobox", {
-      name: "Search articles",
+      name: SEARCH_NAME,
     });
     fireEvent.change(input, { target: { value: "orchestration" } });
     expect(
@@ -317,7 +335,7 @@ describe("SearchPalette", () => {
 
   it("moves the highlight across named groups while keeping focus in the search field", async () => {
     render(<PaletteHarness />);
-    const input = screen.getByRole("combobox", { name: "Search articles" });
+    const input = screen.getByRole("combobox", { name: SEARCH_NAME });
     fireEvent.change(input, { target: { value: "concept" } });
     await screen.findByRole("group", { name: "Agent Systems" });
     const [first, second] = screen.getAllByRole("option");
@@ -338,7 +356,7 @@ describe("SearchPalette", () => {
 
   it("handles Ctrl+J and Ctrl+Home/End without taking bare Home/End from the search field", async () => {
     render(<PaletteHarness />);
-    const input = screen.getByRole("combobox", { name: "Search articles" });
+    const input = screen.getByRole("combobox", { name: SEARCH_NAME });
     fireEvent.change(input, { target: { value: "concept" } });
     await screen.findByRole("group", { name: "Agent Systems" });
     const [first, last] = screen.getAllByRole("option");
@@ -368,7 +386,7 @@ describe("SearchPalette", () => {
 
   it("highlights a hovered result and opens the clicked article", async () => {
     render(<PaletteHarness />);
-    const input = screen.getByRole("combobox", { name: "Search articles" });
+    const input = screen.getByRole("combobox", { name: SEARCH_NAME });
     fireEvent.change(input, { target: { value: "concept" } });
     await screen.findByRole("group", { name: "Agent Systems" });
     const [first, second] = screen.getAllByRole("option");
@@ -389,7 +407,7 @@ describe("SearchPalette", () => {
     trigger.focus();
     fireEvent.click(trigger);
     const input = await screen.findByRole("combobox", {
-      name: "Search articles",
+      name: SEARCH_NAME,
     });
     await waitFor(() => expect(input === document.activeElement).toBe(true));
     fireEvent.change(input, { target: { value: "loop" } });
@@ -403,7 +421,7 @@ describe("SearchPalette", () => {
 
     fireEvent.click(trigger);
     const reopened = await screen.findByRole<HTMLInputElement>("combobox", {
-      name: "Search articles",
+      name: SEARCH_NAME,
     });
     expect(reopened.value).toBe("");
     fireEvent.keyDown(reopened, { key: "Escape" });
@@ -420,10 +438,10 @@ describe("SearchPalette", () => {
       .find((entry) => entry.component === "command" && !entry.offPage);
     expect(command).toMatchObject({
       actions: expect.arrayContaining(["setQuery", "run"]),
-      label: "Search articles",
+      label: SEARCH_NAME,
     });
     const typed = await agent.act({
-      steps: [{ ref: "Search articles", action: "setQuery", args: ["loop"] }],
+      steps: [{ ref: SEARCH_NAME, action: "setQuery", args: ["loop"] }],
     });
     expect(typed.error?.message).toBeUndefined();
     expect(typed.ok).toBe(true);
@@ -436,7 +454,7 @@ describe("SearchPalette", () => {
     const ran = await agent.act({
       steps: [
         {
-          ref: "Search articles",
+          ref: SEARCH_NAME,
           action: "run",
           args: [item?.value],
         },
@@ -445,5 +463,102 @@ describe("SearchPalette", () => {
     expect(ran.error?.message).toBeUndefined();
     expect(ran.ok).toBe(true);
     expect(pushed).toEqual(["/articles/agent-loop-pattern"]);
+  });
+});
+
+const [essay] = essays;
+const [concept] = concepts;
+const [question] = openQuestions;
+const [domain] = domainOrder;
+
+describe("Journal results in the shared palette", () => {
+  it.each([
+    [essay.title, "論文", `/essays/${essay.id}`],
+    [concept.title, "概念", `/concepts/${concept.id}`],
+    [domains[domain].title, "領域", `/concepts#${domain}`],
+    [question.prompt, "待解問題", `/open-questions#${question.id}`],
+  ])(
+    "finds %p in English and opens its canonical route in Traditional Chinese",
+    async (title, kind, href) => {
+      render(<PaletteHarness lang="zh-Hant" />);
+      const input = screen.getByRole("combobox", { name: "搜尋本站" });
+      fireEvent.change(input, { target: { value: title.en } });
+      const result = await screen.findByRole("option", {
+        name: `${title["zh-Hant"]} ${kind}`,
+      });
+      await waitFor(() => {
+        expect(input.getAttribute("aria-activedescendant")).toBe(result.id);
+      });
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(pushed).toEqual([href]);
+    }
+  );
+
+  it("matches Chinese queries and displays English titles on the blog", async () => {
+    render(<PaletteHarness />);
+    const input = screen.getByRole("combobox", { name: SEARCH_NAME });
+    fireEvent.change(input, { target: { value: essay.title["zh-Hant"] } });
+    fireEvent.click(
+      await screen.findByRole("option", { name: `${essay.title.en} Essay` })
+    );
+    expect(pushed).toEqual([`/essays/${essay.id}`]);
+  });
+
+  it("navigates both result sets with the same keyboard controls and keeps article facets", async () => {
+    render(<PaletteHarness />);
+    await screen.findByText("Type to search, or pick a filter above.");
+    const input = screen.getByRole("combobox", { name: SEARCH_NAME });
+    fireEvent.change(input, { target: { value: "signal" } });
+    const article = await screen.findByRole("option", { name: AGENT_LOOP });
+    await screen.findByRole("option", { name: `${essay.title.en} Essay` });
+    await waitFor(() => {
+      expect(input.getAttribute("aria-activedescendant")).toBe(article.id);
+    });
+    const last = screen.getAllByRole("option").at(-1);
+    if (!last) {
+      throw new Error("Expected a final search result");
+    }
+    fireEvent.keyDown(input, { ctrlKey: true, key: "End" });
+    expect(input.getAttribute("aria-activedescendant")).toBe(last.id);
+    fireEvent.keyDown(input, { ctrlKey: true, key: "Home" });
+    expect(input.getAttribute("aria-activedescendant")).toBe(article.id);
+    fireEvent.click(screen.getByRole("button", { name: AGENT_SYSTEMS }));
+    expect(screen.getAllByRole("option")).toEqual([article]);
+  });
+
+  it("follows an open-question hash on the current page and scrolls to it on repeat", async () => {
+    const browser = window as unknown as {
+      happyDOM: { setURL: (url: string) => void };
+    };
+    const original = window.location.href;
+    browser.happyDOM.setURL("http://localhost/open-questions/");
+    const scroll = mock();
+    const target = document.createElement("section");
+    target.id = question.id;
+    target.scrollIntoView = scroll;
+    document.body.append(target);
+    try {
+      render(<PaletteHarness lang="en" startOpen={false} />);
+      for (const attempt of [1, 2]) {
+        fireEvent.click(screen.getByRole("button", { name: "Open search" }));
+        const input = screen.getByRole("combobox", { name: SEARCH_NAME });
+        fireEvent.change(input, { target: { value: question.prompt.en } });
+        fireEvent.click(
+          await screen.findByRole("option", {
+            name: `${question.prompt.en} Open question`,
+          })
+        );
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(window.location.hash).toBe(`#${question.id}`);
+        if (attempt === 1) {
+          scroll.mockClear();
+        }
+      }
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(pushed).toEqual([]);
+    } finally {
+      target.remove();
+      browser.happyDOM.setURL(original);
+    }
   });
 });

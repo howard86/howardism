@@ -123,6 +123,23 @@ describe("ArticleLayout hero", () => {
 });
 
 describe("ArticleLayout metadata", () => {
+  it("preserves the entire long introduction in a native disclosure", () => {
+    const description = `A \`signal\` ${"with context ".repeat(26)}ends here.`;
+    const { container } = render(
+      <ArticleLayout meta={{ ...BASE_META, description }} slug="example">
+        <h2 id="original">Body</h2>
+      </ArticleLayout>,
+      { wrapper: Providers }
+    );
+    const summary = container.querySelector("details summary");
+    expect(summary?.textContent).toContain("A signal with context");
+    expect(summary?.textContent).toContain("ends here.");
+    expect(
+      container.querySelector(".reader-main [data-article-body] #original")
+    ).toBeTruthy();
+    expect(container.querySelectorAll("details")).toHaveLength(2);
+  });
+
   it("opens the server-rendered metadata without hydration", () => {
     const markup = document.createElement("div");
     markup.innerHTML = renderToStaticMarkup(

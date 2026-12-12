@@ -14,9 +14,15 @@ const HISTORY_KEY = "howardism:reading-history";
 /** Save-for-later index key. Uncapped, newest-saved first. */
 const SAVED_KEY = "howardism:reading-saved";
 /** Below this scroll fraction a read isn't worth remembering. */
-const MIN_RECORD_PCT = 0.25;
+export const MIN_RECORD_PCT = 0.25;
 /** Most-recent reads to keep; older reads are evicted LRU-style. */
 const MAX_HISTORY = 50;
+const ESSAY_PREFIX = "essay:";
+
+export const essayReadingKey = (slug: string): string => ESSAY_PREFIX + slug;
+
+export const isEssayReadingKey = (key: string): boolean =>
+  key.startsWith(ESSAY_PREFIX);
 
 export interface ReadingEntry {
   /**
@@ -29,7 +35,7 @@ export interface ReadingEntry {
   lastReadAt: number;
   /** Latest scroll fraction (0–1), for the row's progress indicator. */
   pct: number;
-  /** Article slug; the join key against the article manifest. */
+  /** Shelf manifest key, using the original slug for articles. */
   slug: string;
 }
 
@@ -53,9 +59,9 @@ function isReadingEntry(value: unknown): value is StoredReadingEntry {
 }
 
 export interface SavedEntry {
-  /** Epoch ms when the article was saved, for newest-first ordering. */
+  /** Epoch ms when the entry was saved, for newest-first ordering. */
   savedAt: number;
-  /** Article slug; the join key against the article manifest. */
+  /** Shelf manifest key, using the original slug for articles. */
   slug: string;
 }
 
@@ -167,8 +173,13 @@ export function getHistory(): readonly ReadingEntry[] {
  * existing entry (if any), then an unshift + splice re-caps in place. Below-
  * threshold scrolls and any storage error are silently ignored, so a reader
  * in private browsing sees no failure.
+ * When supplied, the heading ID is saved as the resume position for this read.
  */
-export function recordProgress(slug: string, pct: number): void {
+export function recordProgress(
+  slug: string,
+  pct: number,
+  headingId?: string
+): void {
   if (pct < MIN_RECORD_PCT) {
     return;
   }
@@ -191,6 +202,12 @@ export function recordProgress(slug: string, pct: number): void {
       localStorage.removeItem(perSlugKey(entry.slug));
     }
     localStorage.setItem(HISTORY_KEY, JSON.stringify(withoutSlug));
+    if (headingId) {
+      localStorage.setItem(
+        perSlugKey(slug),
+        JSON.stringify({ headingId, pct })
+      );
+    }
   } catch {
     // ignore storage errors (quota / private mode)
   }

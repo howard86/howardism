@@ -17,6 +17,7 @@ import type { ArticleHeading } from "@/app/(blog)/articles/service";
 import type { ArticleNav } from "@/components/article-nav-context";
 import { useArticleNav } from "@/components/article-nav-context";
 import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
+import { TWEAKS_STORAGE_KEY } from "@/components/tweaks/types";
 import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
 
 let pathname = "/";
@@ -76,10 +77,8 @@ function renderSiteBar(
   );
 }
 
-function expectGlobalControls() {
-  expect(
-    screen.getAllByRole("button", { name: "Search articles" })
-  ).toHaveLength(1);
+function expectGlobalControls(searchName = "Search site") {
+  expect(screen.getAllByRole("button", { name: searchName })).toHaveLength(1);
   expect(
     screen.getAllByRole("button", { name: "Display and language" })
   ).toHaveLength(1);
@@ -154,6 +153,22 @@ describe("SiteBar", () => {
     pathname = "/articles/empty";
     render(page({ headings: [], slug: "empty" }));
     expect(screen.queryByRole("button", { name: "Contents" })).toBeNull();
+  });
+
+  it("keeps the article contents reachable from the focus controls", async () => {
+    localStorage.setItem(
+      TWEAKS_STORAGE_KEY,
+      JSON.stringify({ focusMode: true })
+    );
+    renderSiteBar("/articles/example", true);
+    const focusPlate = screen.getByRole("button", {
+      name: "Exit focus mode",
+    }).parentElement as HTMLElement;
+    fireEvent.click(
+      within(focusPlate).getByRole("button", { name: "On this page" })
+    );
+    const dialog = await screen.findByRole("dialog", { name: "On this page" });
+    expect(within(dialog).getByRole("link", { name: "Details" })).toBeTruthy();
   });
 
   it("prerenders the reader controls and body under one shell", () => {
@@ -238,7 +253,7 @@ describe("SiteBar", () => {
     expect(screen.getAllByRole("banner")).toHaveLength(1);
     expect(screen.getAllByRole("main")).toHaveLength(1);
     expect(screen.getAllByRole("contentinfo")).toHaveLength(1);
-    expectGlobalControls();
+    expectGlobalControls("搜尋本站");
   });
 
   it("opens the mobile menu with routes and no language choices", async () => {
@@ -254,11 +269,11 @@ describe("SiteBar", () => {
     const navigation = within(
       menu.getByRole("navigation", { name: "Mobile primary" })
     );
-    for (const route of ["Home", "Articles", "Journal", "Questions", "Shelf"]) {
+    for (const route of ["Home", "Articles", "Essays", "Questions", "Shelf"]) {
       expect(navigation.getByRole("link", { name: route })).toBeTruthy();
     }
     expect(
-      navigation.getByRole("link", { name: "Journal" }).getAttribute("href")
+      navigation.getByRole("link", { name: "Essays" }).getAttribute("href")
     ).toBe("/essays");
     expect(menu.queryByText("English")).toBeNull();
     expect(

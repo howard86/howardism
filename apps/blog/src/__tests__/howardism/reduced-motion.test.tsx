@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, render } from "@testing-library/react";
@@ -8,53 +8,59 @@ const NO_PREF_BLOCK_RE =
 const NO_PREF_BLOCK_GLOBAL_RE =
   /@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{[^}]+\}/gu;
 
-afterEach(() => {
-  cleanup();
-  mock.restore();
-});
-
-function mockMatchMedia(prefersReducedMotion: boolean) {
-  Object.defineProperty(window, "matchMedia", {
-    writable: true,
-    value: (query: string) => ({
-      matches: query.includes("no-preference")
-        ? !prefersReducedMotion
-        : prefersReducedMotion,
-      media: query,
-      onchange: null,
-      addListener: (_: unknown) => undefined,
-      removeListener: (_: unknown) => undefined,
-      addEventListener: (_: unknown) => undefined,
-      removeEventListener: (_: unknown) => undefined,
-      dispatchEvent: (_: unknown) => false,
-    }),
-  });
-}
+const allowMotion = "(prefers-reduced-motion: no-preference)";
+const reduceMotion = "(prefers-reduced-motion: reduce)";
 
 describe("reduced-motion gating", () => {
+  let prefersReducedMotion: boolean;
+  let restoreMatchMedia: () => void;
+
   beforeEach(() => {
-    mockMatchMedia(true);
+    prefersReducedMotion = true;
+    const nativeMatchMedia = window.matchMedia.bind(window);
+    const matchMedia = spyOn(window, "matchMedia").mockImplementation(
+      (query) => {
+        const result = nativeMatchMedia(query);
+        if (query === allowMotion || query === reduceMotion) {
+          Object.defineProperty(result, "matches", {
+            value:
+              query === reduceMotion
+                ? prefersReducedMotion
+                : !prefersReducedMotion,
+          });
+        }
+        return result;
+      }
+    );
+    restoreMatchMedia = () => matchMedia.mockRestore();
+  });
+
+  afterEach(() => {
+    cleanup();
+    restoreMatchMedia();
   });
 
   it("matchMedia returns false for no-preference when reduced-motion active", () => {
-    const result = window.matchMedia("(prefers-reduced-motion: no-preference)");
+    const result = window.matchMedia(allowMotion);
     expect(result.matches).toBe(false);
   });
 
   it("matchMedia returns true for no-preference when motion allowed", () => {
-    mockMatchMedia(false);
-    const result = window.matchMedia("(prefers-reduced-motion: no-preference)");
+    prefersReducedMotion = false;
+    const result = window.matchMedia(allowMotion);
     expect(result.matches).toBe(true);
   });
 
   it("matchMedia query result is independent per query string", () => {
-    mockMatchMedia(false);
-    const noPreference = window.matchMedia(
-      "(prefers-reduced-motion: no-preference)"
-    );
+    prefersReducedMotion = false;
+    const noPreference = window.matchMedia(allowMotion);
     expect(noPreference.matches).toBe(true);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const reduce = window.matchMedia(reduceMotion);
     expect(reduce.matches).toBe(false);
+  });
+
+  it("uses the viewport for unrelated media queries", () => {
+    expect(window.matchMedia("(min-width: 10000px)").matches).toBe(false);
   });
 
   it("hw-page-enter animation is gated inside @media no-preference block in CSS source", () => {
@@ -68,7 +74,6 @@ describe("reduced-motion gating", () => {
   });
 
   it("hw-page-enter element has no animation-name in happy-dom (no @media eval)", () => {
-    mockMatchMedia(true);
     const { container } = render(<div className="hw-page-enter">content</div>);
     const el = container.firstElementChild as HTMLElement;
     expect(el.className).toContain("hw-page-enter");

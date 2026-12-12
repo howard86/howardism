@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { ReadingList } from "@/components/editorial/hubs/reading";
+import { ReadingList } from "@/components/editorial/utilities/reading-list";
+import { sources } from "@/lib/editorial/sources";
 
 export const metadata: Metadata = {
   title: "Reading List",
@@ -7,5 +8,16 @@ export const metadata: Metadata = {
 };
 
 export default function ReadingListPage() {
-  return <ReadingList />;
+  return (
+    <ReadingList
+      sources={sources.map(({ authors, id, relevance, title, url, year }) => ({
+        authors,
+        id,
+        relevance,
+        title,
+        url,
+        year,
+      }))}
+    />
+  );
 }
