@@ -102,9 +102,9 @@ function memoryStore() {
   };
   return { store, objects, reads, writes };
 }
-async function seeded() {
+async function seeded(source = fixtures) {
   const remote = memoryStore();
-  const packaged = await packageRelease(fixtures);
+  const packaged = await packageRelease(source);
   for (const [digest, bytes] of packaged.objects) {
     remote.objects.set(objectKey(digest), bytes);
   }
@@ -121,6 +121,9 @@ test("release packing is deterministic and restores every exact file", async () 
   const first = await packageRelease(fixtures);
   const second = await packageRelease(fixtures);
   expect(first.digest).toBe(second.digest);
+  expect(
+    first.release.files.some(({ path }) => path === "data/journal.json")
+  ).toBe(true);
   for (const file of first.release.files) {
     expect(
       decodeObject(
@@ -131,6 +134,26 @@ test("release packing is deterministic and restores every exact file", async () 
       new Uint8Array(await Bun.file(resolve(fixtures, file.path)).arrayBuffer())
     );
   }
+});
+
+test("legacy full release gets a verified empty journal and reuses the prepared tree", async () => {
+  const source = await temp();
+  await cp(fixtures, source, { recursive: true });
+  await rm(resolve(source, "data/journal.json"));
+  const remote = await seeded(source);
+  const journal = Bun.file(resolve(remote.blogRoot, "src/data/journal.json"));
+  await journal.write('{"featuredEssays":["stale"],"paths":[]}');
+  const options = {
+    profile: "full",
+    scope: "production",
+    blogRoot: remote.blogRoot,
+    store: remote.store,
+  } as const;
+  await prepareContent(options);
+  expect(await journal.json()).toEqual({ featuredEssays: [], paths: [] });
+  remote.reads.length = 0;
+  await prepareContent(options);
+  expect(remote.reads).toEqual([]);
 });
 
 test("reject unsafe paths, duplicate destinations, false counts, sample and unsupported release schemas", async () => {

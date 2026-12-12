@@ -7,6 +7,7 @@ import {
   buildArticlesMeta,
   buildLocalizedArticlesMeta,
 } from "../articles-meta";
+import { generateFixtures } from "../content/fixtures";
 import type { PreparationMetrics } from "../content/prepare";
 import { prepareContent, preparedScope, selectScope } from "../content/prepare";
 import {
@@ -22,7 +23,7 @@ import {
 } from "../content/release";
 import type { ObjectStore } from "../content/store";
 import { validateSnapshot } from "../content/validate";
-import { createTestContent } from "./content-test-fixture";
+import { createTestContent, TEST_JOURNAL } from "./content-test-fixture";
 
 const temps: string[] = [];
 afterEach(async () => {
@@ -67,7 +68,7 @@ const json = async (root: string, name: string) =>
 async function createScopedContent(root: string): Promise<void> {
   await createTestContent(root);
   const article = (slug: string, hero: string, visibility: string): string =>
-    `---\ndate: "2026-02-01"\ntitle: ${slug}\ndescription: Scoped ${slug}\ntag: ${WIKI_TAGS[0]}\ndomain: ${DOMAIN}\nreadingTime: 1\nimageAlt: Test illustration\nvisibility: ${visibility}\n${slug === "zz-local-own" ? "retiredLocales: [en, zh-TW]\n" : ""}---\nexport { default as heroImage } from "../assets/${hero}";\n\nBody.\n`;
+    `---\ndate: "2026-02-01"\ntitle: ${slug}\ndescription: Scoped ${slug}\ntag: Essay\ndomain: ${DOMAIN}\nreadingTime: 1\nimageAlt: Test illustration\nvisibility: ${visibility}\n${slug === "zz-local-own" ? "retiredLocales: [en, zh-TW]\n" : ""}---\nexport { default as heroImage } from "../assets/${hero}";\n\n## Test section\n\nBody.\n`;
   const extras = [
     ["zz-local-own", "zz-local-own.webp", "local", true],
     ["zz-local-shared", `${KEPT}.webp`, "local", false],
@@ -97,6 +98,22 @@ async function createScopedContent(root: string): Promise<void> {
   const write = async (name: string, value: unknown): Promise<void> => {
     await Bun.write(resolve(root, "data", name), `${JSON.stringify(value)}\n`);
   };
+  const [path] = TEST_JOURNAL.paths;
+  await write("journal.json", {
+    featuredEssays: [
+      ...TEST_JOURNAL.featuredEssays,
+      "zz-local-own",
+      "zz-unlisted",
+    ],
+    paths: [
+      path,
+      ...["zz-local-own", "zz-unlisted"].map((slug) => ({
+        ...path,
+        id: `path-${slug}`,
+        steps: [path.steps[0], { ...path.steps[1], slug }],
+      })),
+    ],
+  });
   const meta = await buildArticlesMeta(
     "2026-01-01",
     resolve(root, "content/articles")
@@ -225,6 +242,10 @@ test("local articles leave production entirely; unlisted ones leave the browser-
   await createScopedContent(root);
   const before = await digests(root);
   const projection = await projectProductionScope(root);
+  expect(await json(root, "journal.json")).toEqual(TEST_JOURNAL);
+  expect(projection.digests.get("data/journal.json")).toBe(
+    sha256(await Bun.file(resolve(root, "data/journal.json")).text())
+  );
   expect(projection.counts).toEqual({
     public: WIKI_DOMAINS.length,
     unlisted: 1,
@@ -309,7 +330,91 @@ test("local articles leave production entirely; unlisted ones leave the browser-
     revised: [KEPT],
     sourcesGained: { [KEPT]: ["Shared"] },
   });
+  await validateSnapshot(root, "full", true);
+});
+
+test("fixture generation keeps complete journal paths to selected public articles", async () => {
+  const root = await temp();
+  await createScopedContent(root);
+  const destination = resolve(await temp(), "fixture");
+  await generateFixtures(root, destination);
+  expect(await json(destination, "journal.json")).toEqual(TEST_JOURNAL);
+});
+
+test("snapshot validation rejects missing essays and broken journal H2 targets", async () => {
+  const root = await temp();
+  await createTestContent(root);
+  const [path] = TEST_JOURNAL.paths;
+  const [firstStep, secondStep] = path.steps;
+  const writeJournal = (journal: unknown) =>
+    Bun.write(resolve(root, "data/journal.json"), JSON.stringify(journal));
+  await writeJournal({
+    featuredEssays: ["missing-feature", `test-${WIKI_DOMAINS[2]}`],
+    paths: [
+      {
+        ...path,
+        steps: [
+          { ...firstStep, sectionId: "subsection" },
+          { ...secondStep, slug: "missing-step" },
+        ],
+      },
+    ],
+  });
+  const invalidReferences = validateSnapshot(root, "full");
+  await expect(invalidReferences).rejects.toThrow(
+    'featured essay "missing-feature" has no article'
+  );
+  await expect(invalidReferences).rejects.toThrow("must reference an Essay");
+  await expect(invalidReferences).rejects.toThrow(
+    'step "missing-step#test-section" has no article'
+  );
+  await expect(invalidReferences).rejects.toThrow(
+    "has no matching en H2 heading"
+  );
+
+  await writeJournal(TEST_JOURNAL);
+  const translation = Bun.file(
+    resolve(root, "content/articles-zh-TW", `${firstStep.slug}.mdx`)
+  );
+  await translation.write(
+    (await translation.text()).replace(
+      "journal-section-id:test-section",
+      "journal-section-id:wrong-section"
+    )
+  );
+  await expect(validateSnapshot(root, "full")).rejects.toThrow(
+    "has no matching zh-TW H2 heading"
+  );
+
+  await writeJournal({ featuredEssays: [], paths: [{ ...path, steps: [] }] });
+  await expect(validateSnapshot(root, "full")).rejects.toThrow(
+    "data/journal.json"
+  );
+});
+
+test("projected validation rejects journal references to unlisted essays", async () => {
+  const root = await temp();
+  await createScopedContent(root);
+  const journal = await json(root, "journal.json");
   await validateSnapshot(root, "full");
+  await projectProductionScope(root);
+  await Bun.write(
+    resolve(root, "data/journal.json"),
+    JSON.stringify({
+      ...TEST_JOURNAL,
+      featuredEssays: ["zz-unlisted"],
+      paths: journal.paths.filter(
+        ({ id }: { id: string }) => id === "path-zz-unlisted"
+      ),
+    })
+  );
+  const invalidReferences = validateSnapshot(root, "full", true);
+  await expect(invalidReferences).rejects.toThrow(
+    'featured essay "zz-unlisted" references a non-public article'
+  );
+  await expect(invalidReferences).rejects.toThrow(
+    'step "zz-unlisted#test-section" references a non-public article'
+  );
 });
 
 test("projection refuses to leave production without a public article", async () => {
@@ -413,6 +518,10 @@ test("prepare allows empty projected domains and repairs an invalid retirement s
     resolve(active, `content/articles/test-${emptyDomain}.mdx`)
   );
   expect(await emptyDomainPage.exists()).toBe(false);
+  expect(await json(active, "journal.json")).toEqual({
+    featuredEssays: TEST_JOURNAL.featuredEssays,
+    paths: [],
+  });
   const expectedRetired = {
     schemaVersion: 1,
     articles: [
@@ -438,6 +547,9 @@ test("prepare allows empty projected domains and repairs an invalid retirement s
   expect((await state()).scope).toBe("all");
   expect(await localPage()).toBe(true);
   expect(await emptyDomainPage.exists()).toBe(true);
+  expect(await json(active, "journal.json")).toEqual(
+    await json(source, "journal.json")
+  );
   // A full tree drops nothing, so no stale list survives for pages:redirects.
   expect(await retiredList()).toBeNull();
   expect((await prepare("all")).requiredObjects).toBe(0);

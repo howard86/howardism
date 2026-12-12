@@ -11,9 +11,11 @@ import {
   HERO_VARIANT_WIDTHS,
   heroVariantFilename,
 } from "@howardism/article-contract/hero";
+import { parseJournal } from "@howardism/article-contract/manifests";
 import { ArticlesMetaManifestSchema } from "@howardism/article-contract/manifests/articles-meta";
 import { runWithConcurrency } from "../concurrency";
 import { extractHeroImage } from "../content-check";
+import { filterJournal, JOURNAL_MANIFEST } from "./journal";
 import type { ContentPaths } from "./paths";
 import { contentPaths } from "./paths";
 import { sha256 } from "./release";
@@ -82,8 +84,8 @@ interface ReleaseHistory {
  * hero and srcset variants (unless a kept article uses the same art), and every
  * manifest reference. An `unlisted` article keeps its page but leaves the
  * listings the browser loads directly: the search index, the open-questions
- * worklist and the source citations. Manifests are filtered on their raw JSON,
- * so a release with no `local` or `unlisted` article is left byte-identical.
+ * worklist, source citations and journal curation. A release with no `local`
+ * or `unlisted` article is left byte-identical.
  */
 export async function projectProductionScope(
   root: string
@@ -189,6 +191,9 @@ export async function projectProductionScope(
       ...raw,
       entries: raw.entries.filter((entry) => !hidden.has(entry.slug)),
     })
+  );
+  await rewrite<unknown>(JOURNAL_MANIFEST, (raw) =>
+    filterJournal(parseJournal(raw), (slug) => !hidden.has(slug))
   );
   const unlink = (text: string) => unlinkRemovedArticles(text, local);
   const unlinkEntry = (entry: QuestionEntry): QuestionEntry =>

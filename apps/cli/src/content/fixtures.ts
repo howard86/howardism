@@ -2,7 +2,7 @@
 
 import { cp, lstat, mkdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
-import { WIKI_DOMAINS } from "@howardism/article-contract";
+import { articleVisibility, WIKI_DOMAINS } from "@howardism/article-contract";
 import {
   HERO_VARIANT_WIDTHS,
   heroVariantFilename,
@@ -17,6 +17,7 @@ import { SearchIndexSchema } from "@howardism/article-contract/manifests/search-
 import { TranslationsManifestSchema } from "@howardism/article-contract/manifests/translations";
 import { WikiSourcesManifestSchema } from "@howardism/article-contract/manifests/wiki-sources";
 import { extractHeroImage } from "../content-check";
+import { filterJournal, JOURNAL_MANIFEST, readJournal } from "./journal";
 import { contentPaths } from "./paths";
 import { validateSnapshot } from "./validate";
 
@@ -86,6 +87,15 @@ export async function generateFixtures(
     translated,
     source.articles
   );
+  const journal = await readJournal(source);
+  const publicSelection = new Set(
+    meta.articles
+      .filter(
+        ({ slug, meta: article }) =>
+          selected.has(slug) && articleVisibility(article) === "public"
+      )
+      .map(({ slug }) => slug)
+  );
   // Refuse overwriting anything except a previously generated fixture tree.
   if (await Bun.file(resolve(output.root, "coverage.json")).exists()) {
     await rm(output.root, { recursive: true, force: true });
@@ -147,6 +157,10 @@ export async function generateFixtures(
     ...search,
     entries: search.entries.filter((a) => selected.has(a.slug)),
   });
+  await write(
+    JOURNAL_MANIFEST,
+    filterJournal(journal, (slug) => publicSelection.has(slug))
+  );
   const questions = OpenQuestionsManifestSchema.parse(
     await read("open-questions.json")
   );
