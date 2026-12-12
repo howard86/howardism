@@ -1,3 +1,13 @@
+# [v2.49.0](https://github.com/howard86/howardism/compare/v2.48.0...v2.49.0) (2026-12-12)
+
+## ✨ New Features
+
+- [`dc5b0601`](https://github.com/howard86/howardism/commit/dc5b0601) feat(blog): replace sample journal pages with wiki hubs and canonical redirects
+
+## 🐛 Bug Fixes
+
+- [`73363a0f`](https://github.com/howard86/howardism/commit/73363a0f) fix(blog): require complete reading paths and exact section matches
+
 # [v2.48.0](https://github.com/howard86/howardism/compare/v2.47.1...v2.48.0) (2026-12-12)
 
 ## ✨ New Features
