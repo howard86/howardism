@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { backupLocalState } from "./backup-local";
@@ -86,6 +87,21 @@ async function publish(options: Options): Promise<void> {
   process.stdout.write(
     `${JSON.stringify({ publishedReleaseSha256: digest })}\n`
   );
+  if (process.platform === "darwin") {
+    const result = spawnSync(
+      "/bin/bash",
+      [resolve(REPO_ROOT, "scripts/backup/private-backup.sh"), "after-publish"],
+      {
+        env: { HOME: process.env.HOME, PATH: "/usr/bin:/bin" },
+        stdio: "inherit",
+      }
+    );
+    if (result.status !== 0) {
+      process.stderr.write(
+        "Published successfully but could not queue the private backup.\n"
+      );
+    }
+  }
 }
 async function gc(options: Options): Promise<void> {
   const store = r2Store();
