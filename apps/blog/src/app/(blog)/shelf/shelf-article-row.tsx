@@ -4,6 +4,7 @@ import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import type { CSSProperties, ReactNode } from "react";
 
 import { InternalLink } from "@/components/internal-link";
+import { isEssayReadingKey } from "@/lib/reading-store";
 import { DONE_PCT } from "@/lib/shelf-view";
 
 const META_CLASS =
@@ -39,7 +40,7 @@ export function toRowSelection(
   slug: string,
   title: string
 ): RowSelection | undefined {
-  if (!selection) {
+  if (!selection || isEssayReadingKey(slug)) {
     return;
   }
   const selected = selection.selectedSlugs.has(slug);

@@ -6,6 +6,8 @@ import type {
   Normalise,
 } from "@/app/(blog)/articles/service";
 import { buildManifestEntries } from "@/app/shelf/manifest.json/route";
+import { essays } from "@/lib/editorial/essays";
+import { essayReadingKey } from "@/lib/reading-store";
 
 // Cast rather than satisfy ArticleEntity's full shape — this branch must not
 // rely on `heroImage`, which a sibling branch removes from the type.
@@ -42,5 +44,29 @@ describe("buildManifestEntries", () => {
     const archived = manifest.find((e) => e.slug === "archived-one");
     expect(archived).toBeDefined();
     expect(archived?.archived).toBe(true);
+  });
+
+  it("provides lightweight essay metadata alongside an article with the same slug", () => {
+    const [essay] = essays;
+    const manifest = buildManifestEntries({
+      ids: [essay.id],
+      entities: { [essay.id]: entity({ title: "Article" }, essay.id) },
+    });
+
+    expect(manifest.find(({ slug }) => slug === essay.id)?.href).toBe(
+      `/articles/${essay.id}`
+    );
+    const key = essayReadingKey(essay.id);
+    expect(manifest.find(({ slug }) => slug === key)).toEqual({
+      archived: false,
+      href: `/essays/${essay.id}`,
+      kindPrefix: "S",
+      label: "Essay",
+      localizedTitle: essay.title,
+      readingTime: essay.readingTimeMinutes.en,
+      slug: key,
+      tags: [],
+      title: essay.title.en,
+    });
   });
 });
