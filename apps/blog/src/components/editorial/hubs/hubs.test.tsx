@@ -34,6 +34,7 @@ function questionRows() {
 afterEach(() => {
   cleanup();
   localStorage.removeItem("howardism:journal-preferences");
+  localStorage.removeItem("howardism:tweaks");
   setUrl(defaultUrl);
 });
 
