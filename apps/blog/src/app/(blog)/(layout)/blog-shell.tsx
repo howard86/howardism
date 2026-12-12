@@ -18,7 +18,7 @@ export function BlogShell({
 }) {
   return (
     <ArticleNavProvider nav={articleNav}>
-      <SearchProvider>
+      <SearchProvider lang={lang === "zh-TW" ? "zh-Hant" : undefined}>
         <div className="relative flex flex-1 flex-col">
           <SiteBar />
           <main
