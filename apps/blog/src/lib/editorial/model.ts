@@ -206,30 +206,6 @@ export function buildSources(
 export interface PathHeadings {
   en: readonly ArticleHeading[];
   translated?: readonly ArticleHeading[];
-  translationCurrent?: boolean;
-}
-
-function translatedHeadingAt(headings: PathHeadings, index: number) {
-  const { en, translated, translationCurrent } = headings;
-  const original = en[index];
-  const exact = translated?.find(
-    ({ id, depth }) => id === original.id && depth === original.depth
-  );
-  if (exact) {
-    return exact;
-  }
-  if (
-    translationCurrent &&
-    translated?.length === en.length &&
-    en.every(
-      ({ depth, id }, position) =>
-        depth === translated[position].depth &&
-        (id === translated[position].id ||
-          !translated.some((heading) => heading.id === id))
-    )
-  ) {
-    return translated[index];
-  }
 }
 
 export function buildPaths(
@@ -241,15 +217,14 @@ export function buildPaths(
     const available = steps.flatMap(({ slug, sectionId, note }) => {
       const article = articles.get(slug);
       const headings = headingsBySlug.get(slug);
-      const index = headings?.en.findIndex(
-        (heading) => heading.id === sectionId
-      );
-      if (!(article && headings && index !== undefined && index >= 0)) {
+      const matches = (heading: ArticleHeading) =>
+        heading.depth === 2 && heading.id === sectionId;
+      const section = headings?.en.find(matches);
+      if (!(article && section)) {
         return [];
       }
-      const section = headings.en[index];
       const translatedSection = article.translatedTitle
-        ? translatedHeadingAt(headings, index)
+        ? headings?.translated?.find(matches)
         : undefined;
       return [
         {
@@ -263,6 +238,8 @@ export function buildPaths(
         },
       ];
     });
-    return available.length ? [{ id, title, steps: available }] : [];
+    return available.length === steps.length
+      ? [{ id, title, steps: available }]
+      : [];
   });
 }

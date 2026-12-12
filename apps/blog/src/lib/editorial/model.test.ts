@@ -159,22 +159,27 @@ const path = {
   id: "curated-path",
   title: { en: "Curated path", "zh-TW": "精選閱讀路徑" },
   steps: [
-    { note, sectionId: "intro", slug: "hidden" },
-    { note, sectionId: "absent", slug: "featured-essay" },
-    { note, sectionId: "example", slug: "featured-essay" },
+    { note, sectionId: "intro", slug: "featured-essay" },
     { note, sectionId: "intro", slug: "recent-essay" },
   ],
 };
 
-test("resolves ordered path steps to real headings and drops empty paths", () => {
+test("resolves complete paths and drops paths with hidden or missing steps", () => {
   const headings = new Map<string, PathHeadings>([
-    ["featured-essay", { en: original, translated, translationCurrent: true }],
-    ["recent-essay", { en: original, translated, translationCurrent: true }],
+    ["featured-essay", { en: original, translated }],
+    ["recent-essay", { en: original, translated }],
     ["hidden", { en: original }],
   ]);
   const paths = buildPaths(
     articles,
-    [path, { ...path, id: "empty", steps: path.steps.slice(0, 2) }],
+    [
+      path,
+      ...[
+        { note, sectionId: "intro", slug: "hidden" },
+        { note, sectionId: "absent", slug: "featured-essay" },
+        { note, sectionId: "example", slug: "featured-essay" },
+      ].map((step) => ({ ...path, steps: [step, path.steps[1]] })),
+    ],
     headings
   );
   expect(paths).toHaveLength(1);
@@ -184,24 +189,23 @@ test("resolves ordered path steps to real headings and drops empty paths", () =>
   ]);
   expect(paths[0].steps[0]).toMatchObject({
     note,
-    section: { id: "example", title: "Example" },
-    translatedSection: { id: "範例", title: "範例" },
+    section: { id: "intro", title: "Introduction" },
   });
   expect(paths[0].steps[1].translatedSection).toBeUndefined();
 });
 
-test.each([
-  { translated, translationCurrent: false },
-  { translated: translated.slice(0, 1), translationCurrent: true },
-])(
+test.each([{ translated }, { translated: translated.slice(0, 1) }])(
   "falls back when the localized outline cannot resolve the section",
   (heading) => {
     const [resolved] = buildPaths(
       articles,
       [path],
-      new Map([["featured-essay", { en: original, ...heading }]])
+      new Map([
+        ["featured-essay", { en: original, ...heading }],
+        ["recent-essay", { en: original }],
+      ])
     );
-    expect(resolved.steps[0].section.id).toBe("example");
+    expect(resolved.steps[0].section.id).toBe("intro");
     expect(resolved.steps[0].translatedSection).toBeUndefined();
   }
 );
@@ -215,14 +219,14 @@ test("recognizes a shared section ID even if the translation outline has drifted
         "featured-essay",
         {
           en: original,
-          translated: [{ depth: 3, id: "example", text: "範例" }],
-          translationCurrent: false,
+          translated: [{ depth: 2, id: "intro", text: "介紹" }],
         },
       ],
+      ["recent-essay", { en: original }],
     ])
   );
   expect(resolved.steps[0].translatedSection).toEqual({
-    id: "example",
-    title: "範例",
+    id: "intro",
+    title: "介紹",
   });
 });

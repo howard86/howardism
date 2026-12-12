@@ -1,7 +1,7 @@
 import "server-only";
 
 import { importArticleModule } from "@/app/(blog)/articles/render-article";
-import { isTranslationStale, once } from "@/app/(blog)/articles/service";
+import { once } from "@/app/(blog)/articles/service";
 import { getJournal, getJournalArticles } from "./loader";
 import type { PathHeadings } from "./model";
 import { buildPaths } from "./model";
@@ -30,7 +30,6 @@ export const getJournalPaths = once(async () => {
       headingsBySlug.set(slug, {
         en: original.headings,
         translated: translation?.headings,
-        translationCurrent: translation && !isTranslationStale(slug),
       });
     })
   );
