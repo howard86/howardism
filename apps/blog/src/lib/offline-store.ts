@@ -7,6 +7,9 @@ import { offlineKeys } from "./offline-keys";
 import { readBundle, writeBundle } from "./offline-store-json";
 
 const cacheName = "howardism-offline-reader-v1";
+// Readers share this lock only with publication, while writers stage bytes
+// under the cache lock and prune old objects after publication.
+const routesLock = `${cacheName}-routes`;
 const metadataPath = "/offline/.reader/state";
 const objectPath = "/offline/.reader/objects/";
 const articlePath =
@@ -34,20 +37,27 @@ interface Article {
 interface State {
   articles: Record<string, Article>;
   online: string | null;
+  recovery?: string[];
   sources: Record<string, SignedManifest>;
+}
+
+interface Routes {
+  bySource: Map<string, Map<string, string>>;
+  conflicts: Set<string>;
+  latest: Map<string, string>;
 }
 
 interface VerifiedState {
   catalogs: Map<string, Catalog>;
   recovery: string[];
-  routes: Map<string, string>;
+  routes: Routes;
   state: State;
 }
 
 const empty: VerifiedState = {
   catalogs: new Map(),
   recovery: [],
-  routes: new Map(),
+  routes: routesFor([]),
   state: { articles: {}, online: null, sources: {} },
 };
 const indexed = new WeakMap<SignedManifest, { key: string; value: Catalog }>();
@@ -248,17 +258,24 @@ function selection(
 }
 
 function routesFor(groups: ReturnType<typeof selection>) {
-  const routes = new Map<string, string>();
-  for (const { files } of groups) {
+  const latest = new Map<string, string>();
+  const bySource = new Map<string, Map<string, string>>();
+  const conflicts = new Set<string>();
+  for (const { files, source } of groups.sort((left, right) =>
+    compare(left.source, right.source)
+  )) {
+    const routes = new Map<string, string>();
     for (const file of files) {
-      const previous = routes.get(file.path);
+      const previous = latest.get(file.path);
       if (previous && previous !== file.sha256) {
-        throw new Error(`Conflicting offline digests for ${file.path}`);
+        conflicts.add(file.path);
       }
       routes.set(file.path, file.sha256);
+      latest.set(file.path, file.sha256);
     }
+    bySource.set(source.signed.signature, routes);
   }
-  return routes;
+  return { bySource, conflicts, latest };
 }
 
 async function validateState(state: State): Promise<VerifiedState> {
@@ -280,7 +297,9 @@ async function validateState(state: State): Promise<VerifiedState> {
     state.online && catalogs.get(state.online)?.site ? state.online : null;
   return {
     catalogs,
-    recovery: Object.keys(state.articles).filter((slug) => !articles.has(slug)),
+    recovery: [
+      ...new Set([...(state.recovery ?? []), ...Object.keys(state.articles)]),
+    ].filter((slug) => !articles.has(slug)),
     routes: routesFor(selection(articles, catalogs)),
     state: { ...state, articles: Object.fromEntries(articles), online },
   };
@@ -331,15 +350,19 @@ class Store {
     for (const { source } of groups) {
       sources.set(source.signed.signature, source.signed);
     }
+    const recovery = this.recovery.filter((slug) => !this.articles.has(slug));
     const state: State = {
       articles: Object.fromEntries(this.articles),
       online: this.online,
+      recovery,
       sources: Object.fromEntries(sources),
     };
     const revision = crypto.randomUUID();
-    await this.cache.put(
-      url(metadataPath),
-      new Response(JSON.stringify(state), { headers: { ETag: revision } })
+    const metadata = new Response(JSON.stringify(state), {
+      headers: { ETag: revision },
+    });
+    await navigator.locks.request(routesLock, () =>
+      this.cache.put(url(metadataPath), metadata)
     );
     const catalogs = new Map(
       [...sources.keys()].flatMap((id) => {
@@ -350,11 +373,16 @@ class Store {
     snapshot = {
       keys: JSON.stringify(offlineKeys),
       revision,
-      verified: { catalogs, recovery: [], routes, state },
+      verified: { catalogs, recovery, routes, state },
     };
     this.written.clear();
     const prefix = url(objectPath);
-    const live = new Set(routes.values());
+    const live = new Set<string>();
+    for (const paths of routes.bySource.values()) {
+      for (const hash of paths.values()) {
+        live.add(hash);
+      }
+    }
     const keys = await this.cache.keys();
     const unreachable = keys
       .map((request) => request.url)
@@ -537,14 +565,22 @@ export async function saveOfflineMany(slugs: string[]): Promise<void> {
   }
 }
 
-export function offlineResponse(path: string): Promise<Response | undefined> {
+export function offlineResponse(
+  path: string,
+  getArticle?: () => Promise<string | undefined>
+): Promise<Response | undefined> {
   if (!isOfflinePath(path)) {
     return Promise.resolve(undefined);
   }
-  return navigator.locks.request(cacheName, { mode: "shared" }, async () => {
+  return navigator.locks.request(routesLock, { mode: "shared" }, async () => {
     const cache = await caches.open(cacheName);
-    const { routes } = await readState(cache);
-    const hash = routes.get(path);
+    const { routes, state } = await readState(cache);
+    const slug = routes.conflicts.has(path) ? await getArticle?.() : undefined;
+    const source = slug && state.articles[slug]?.source;
+    const specific = source
+      ? routes.bySource.get(source)?.get(path)
+      : undefined;
+    const hash = specific ?? routes.latest.get(path);
     const object = hash ? await cache.match(url(objectPath + hash)) : undefined;
     if (object) {
       const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
@@ -752,24 +788,13 @@ function selectImported(
   candidates: Map<string, Catalog>,
   online?: Catalog
 ) {
-  const promoted: string[] = [];
-  const promotionSite = navigator.onLine === false ? undefined : online;
   let updated = 0;
   let selected = false;
-  for (const [slug, candidate] of candidates) {
-    const preferred =
-      promotionSite?.articles.has(slug) &&
-      compare(promotionSite, candidate) >= 0
-        ? promotionSite
-        : undefined;
-    const source = preferred ?? candidate;
+  for (const [slug, source] of candidates) {
     const current = store.articles.get(slug);
     const previous = current && store.source(current.source);
     if (previous && compare(source, previous) <= 0) {
       continue;
-    }
-    if (preferred && source !== candidate) {
-      promoted.push(slug);
     }
     const archived = !!(
       online &&
@@ -780,7 +805,7 @@ function selectImported(
     updated += Number(changedArticle(slug, previous, source));
     selected = true;
   }
-  return { promoted, selected, updated };
+  return { selected, updated };
 }
 
 function archiveMissing(store: Store, online: Catalog) {
@@ -803,14 +828,7 @@ export function importOffline(
     const { candidates, catalogs, history } = await readImport(store, blob);
     const previousSite = store.site();
     const online = adoptSite(store, catalogs);
-    const { promoted, selected, updated } = selectImported(
-      store,
-      candidates,
-      online
-    );
-    if (online && promoted.length) {
-      await downloadFiles(store, selectedFiles(online, promoted));
-    }
+    const { selected, updated } = selectImported(store, candidates, online);
     if (online && online !== previousSite) {
       archiveMissing(store, online);
     }

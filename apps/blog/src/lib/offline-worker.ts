@@ -8,9 +8,9 @@ const PASSTHROUGH_PATH =
 
 export const OFFLINE_EVENT = "howardism:offline";
 
-export type OfflineWorkerMessage =
-  | { type: "refresh" }
-  | { type: "save"; slug: string };
+export interface OfflineWorkerMessage {
+  type: "refresh";
+}
 
 export interface OfflineWorkerUpdate {
   type: typeof OFFLINE_EVENT;

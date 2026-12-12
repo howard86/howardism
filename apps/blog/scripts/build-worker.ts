@@ -6,39 +6,55 @@ const root = join(import.meta.dir, "..");
 const outdir = join(root, "out");
 const shellFile =
   /^(?:(?:shelf\/)?(?:index\.html|(?:index|__next\.[^/]+)\.txt)|shelf\/manifest\.json|_next\/static\/.+\.(?:css|js|woff2)|site\.webmanifest|android-chrome-\d+x\d+\.png|favicon\.ico)$/u;
-const shell = (await readdir(outdir, { recursive: true }))
-  .filter((path) => shellFile.test(path))
-  .sort()
-  .map((path) => `/${path}`);
 
-for (const required of [
-  "/index.html",
-  "/shelf/index.html",
-  "/shelf/manifest.json",
-]) {
-  if (!shell.includes(required)) {
-    throw new Error(`Missing offline shell file ${required}`);
+async function exportShell() {
+  const shell = (await readdir(outdir, { recursive: true }))
+    .filter((path) => shellFile.test(path))
+    .sort()
+    .map((path) => `/${path}`);
+
+  for (const required of [
+    "/index.html",
+    "/shelf/index.html",
+    "/shelf/manifest.json",
+  ]) {
+    if (!shell.includes(required)) {
+      throw new Error(`Missing offline shell file ${required}`);
+    }
   }
+  return shell;
 }
 
-const revision = createHash("sha256");
-for (const bytes of await Promise.all(
-  shell.map((path) => readFile(join(outdir, path)))
-)) {
-  revision.update(bytes);
+export async function buildWorker(publicKeys: string, publish = false) {
+  const shell = Object.keys(JSON.parse(publicKeys)).length
+    ? await exportShell()
+    : [];
+  const revision = createHash("sha256");
+  for (const bytes of await Promise.all(
+    shell.map((path) => readFile(join(outdir, path)))
+  )) {
+    revision.update(bytes);
+  }
+
+  const result = await Bun.build({
+    entrypoints: [join(root, "src/app/sw.ts")],
+    target: "browser",
+    format: "iife",
+    minify: true,
+    ...(publish && { outdir }),
+    define: {
+      __OFFLINE_REVISION__: JSON.stringify(revision.digest("hex")),
+      __OFFLINE_SHELL__: JSON.stringify(shell),
+      "process.env.NEXT_PUBLIC_OFFLINE_KEYS": JSON.stringify(publicKeys),
+    },
+  });
+  const [worker] = result.outputs;
+  if (!(result.success && worker)) {
+    throw new Error("Could not build the offline reader worker");
+  }
+  return worker;
 }
 
-await Bun.build({
-  entrypoints: [join(root, "src/app/sw.ts")],
-  target: "browser",
-  format: "iife",
-  minify: true,
-  outdir,
-  define: {
-    __OFFLINE_REVISION__: JSON.stringify(revision.digest("hex")),
-    __OFFLINE_SHELL__: JSON.stringify(shell),
-    "process.env.NEXT_PUBLIC_OFFLINE_KEYS": JSON.stringify(
-      process.env.NEXT_PUBLIC_OFFLINE_KEYS || "{}"
-    ),
-  },
-});
+if (import.meta.main) {
+  await buildWorker(process.env.NEXT_PUBLIC_OFFLINE_KEYS || "{}", true);
+}

@@ -112,7 +112,7 @@ beforeEach(() => {
       });
     },
   };
-  let pending: Promise<unknown> = Promise.resolve();
+  const pending = new Map<string, Promise<unknown>>();
   const props = {
     caches: { open: () => Promise.resolve(cache) },
     location: { origin },
@@ -122,14 +122,17 @@ beforeEach(() => {
       },
       locks: {
         request<Result>(
-          _name: string,
+          name: string,
           options: LockOptions | (() => Promise<Result>),
           callback?: () => Promise<Result>
         ) {
-          const next = pending.then(
+          const next = (pending.get(name) ?? Promise.resolve()).then(
             typeof options === "function" ? options : callback
           );
-          pending = next.catch(() => undefined);
+          pending.set(
+            name,
+            next.catch(() => undefined)
+          );
           return next;
         },
       },
@@ -353,7 +356,7 @@ it("syncs just the changed objects and bypasses the worker with their signed has
   expect(await (await offlineResponse(english))?.text()).toBe("New English");
 });
 
-it("uses a known newer site immediately when importing a complete stale article", async () => {
+it("imports a verified older article without network even with a known newer site", async () => {
   const stale = await packing(await monthBundle());
   resources.set(english, "New English");
   index = await sign(resources, laterDate);
@@ -363,14 +366,19 @@ it("uses a known newer site immediately when importing a complete stale article"
     history: ["first"],
     updated: 1,
   });
-  expect(requests.map(({ pathname }) => pathname)).toEqual([english]);
-  expect(await (await offlineResponse(english))?.text()).toBe("New English");
-  requests.length = 0;
+  expect(requests).toHaveLength(0);
+  expect(await (await offlineResponse(english))?.text()).toBe("English");
   expect(await importOffline(stale)).toEqual({
     history: ["first"],
     updated: 0,
   });
   expect(requests).toHaveLength(0);
+  expect(await syncOffline()).toBe(1);
+  expect(requests.map(({ pathname }) => pathname)).toEqual([
+    "/offline/index.json",
+    english,
+  ]);
+  expect(await (await offlineResponse(english))?.text()).toBe("New English");
 });
 
 it("imports an older article offline and updates it on the next online sync", async () => {
@@ -436,6 +444,45 @@ it("serializes bulk saves and preserves both selections across concurrent writes
   await saveOfflineMany(["first", "second"]);
 });
 
+it("serves committed articles and resolves cache misses during a stalled refresh", async () => {
+  index = await sign(resources);
+  await saveOffline("first");
+  const started = Promise.withResolvers<void>();
+  const response = Promise.withResolvers<Response>();
+  network.mockImplementationOnce(
+    Object.assign(
+      () => {
+        started.resolve();
+        return response.promise;
+      },
+      { preconnect: globalThis.fetch.preconnect }
+    )
+  );
+  const refresh = syncOffline();
+  await started.promise;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const reads = Promise.all([
+      offlineResponse(english).then((hit) => hit?.text()),
+      offlineResponse(second),
+    ]);
+    const deadline = new Promise<never>((_, reject) => {
+      timeout = setTimeout(
+        () => reject(new Error("Offline reads stalled")),
+        1000
+      );
+    });
+    expect(await Promise.race([reads, deadline])).toEqual([
+      "English",
+      undefined,
+    ]);
+  } finally {
+    clearTimeout(timeout);
+    response.resolve(Response.json(index));
+    await refresh;
+  }
+});
+
 it("hides retired signatures immediately and recovers saved slugs from a newly signed site", async () => {
   index = await sign(resources);
   await saveOffline("first");
@@ -446,15 +493,24 @@ it("hides retired signatures immediately and recovers saved slugs from a newly s
   await expect(exportOffline(null)).rejects.toThrow(
     "No signed offline manifest"
   );
+  forceOffline = true;
+  await expect(syncOffline()).rejects.toThrow("Network unavailable");
+  forceOffline = false;
   resources.set(english, "Replacement HTML");
   index = await sign(resources, laterDate, "site", replacementKid);
+  await saveOffline("second");
+  expect(await listOffline()).toEqual([{ archived: false, slug: "second" }]);
+  const metadata = entries.get(`${origin}/offline/.reader/state`);
+  expect(JSON.parse(new TextDecoder().decode(metadata?.body)).recovery).toEqual(
+    ["first"]
+  );
   expect(await syncOffline()).toBe(1);
   expect(await (await offlineResponse(english))?.text()).toBe(
     "Replacement HTML"
   );
 });
 
-it("rejects conflicting shared paths and preserves the archived bytes", async () => {
+it("refreshes current articles while preserving archived shared assets across export and import", async () => {
   index = await sign(resources);
   await saveOfflineMany(["first", "second"]);
   resources.delete(english);
@@ -464,17 +520,26 @@ it("rejects conflicting shared paths and preserves the archived bytes", async ()
   index = await sign(resources, laterDate);
   await syncOffline();
   resources.set(script, "Incompatible replacement script");
+  resources.set(second, "Updated second");
   index = await sign(resources, "2026-12-01T00:00:00.000Z");
-  const before = entries.size;
-  await expect(syncOffline()).rejects.toThrow(
-    `Conflicting offline digests for ${script}`
+  expect(await syncOffline()).toBe(1);
+  const exported = await exportOffline(null);
+  entries.clear();
+  expect(await importOffline(exported)).toEqual({ history: null, updated: 2 });
+  const forArticle = (slug: string) =>
+    offlineResponse(script, () => Promise.resolve(slug));
+  expect(await (await forArticle("first"))?.text()).toBe("shared script");
+  expect(await (await forArticle("second"))?.text()).toBe(
+    "Incompatible replacement script"
   );
-  expect(await (await offlineResponse(script))?.text()).toBe("shared script");
+  expect(await (await offlineResponse(script))?.text()).toBe(
+    "Incompatible replacement script"
+  );
   expect(await (await offlineResponse(english))?.text()).toBe("English");
-  expect(entries.size).toBe(before);
+  expect(await (await offlineResponse(second))?.text()).toBe("Updated second");
 });
 
-it("prunes replaced objects and rolls back downloads after failed import promotion", async () => {
+it("prunes replaced objects and keeps an imported article after a failed refresh", async () => {
   const stale = await packing(await monthBundle());
   index = await sign(resources);
   await saveOffline("second");
@@ -489,10 +554,24 @@ it("prunes replaced objects and rolls back downloads after failed import promoti
   index = await sign(resources, "2026-12-01T00:00:00.000Z");
   await syncOffline();
   resources.set(chinese, "Incorrect Chinese");
-  await expect(importOffline(stale)).rejects.toThrow("Invalid offline file");
-  expect(await listOffline()).toEqual([{ archived: false, slug: "second" }]);
-  expect(await offlineResponse(english)).toBeUndefined();
-  expect(entries.size).toBe(originalSize);
+  expect(await importOffline(stale)).toEqual({
+    history: ["first"],
+    updated: 1,
+  });
+  const importedSize = entries.size;
+  await expect(syncOffline()).rejects.toThrow("Invalid offline file");
+  expect(await listOffline()).toEqual([
+    { archived: false, slug: "first" },
+    { archived: false, slug: "second" },
+  ]);
+  expect(await (await offlineResponse(english))?.text()).toBe("English");
+  expect(await (await offlineResponse(chinese))?.text()).toBe("中文");
+  expect(entries.size).toBe(importedSize);
+  resources.set(chinese, "更新的中文");
+  expect(await syncOffline()).toBe(1);
+  expect(await (await offlineResponse(english))?.text()).toBe(
+    "Updated English"
+  );
 });
 
 it("requires a verified manifest for history-only bundles", async () => {

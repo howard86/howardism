@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 
-import { offlineResponse, saveOffline, syncOffline } from "@/lib/offline-store";
+import { offlineKeys } from "@/lib/offline-keys";
+import { offlineResponse, syncOffline } from "@/lib/offline-store";
 import type {
   OfflineWorkerMessage,
   OfflineWorkerUpdate,
@@ -16,6 +17,7 @@ declare const __OFFLINE_REVISION__: string;
 declare const __OFFLINE_SHELL__: string[];
 
 const worker = self as unknown as ServiceWorkerGlobalScope;
+const enabled = Object.keys(offlineKeys).length > 0;
 const shellPaths = new Set(__OFFLINE_SHELL__);
 const shellPrefix = "howardism-offline-shell-";
 const shellName = crypto.subtle
@@ -57,18 +59,29 @@ function refresh(): Promise<void> {
   return refreshing;
 }
 
+function slugFromUrl(url: string): string | undefined {
+  if (url) {
+    const { origin, pathname } = new URL(url);
+    if (origin === worker.location.origin) {
+      return articleSlug(pathname);
+    }
+  }
+}
+
 worker.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
-      const shell = await caches.open(await shellName);
-      await shell.addAll(
-        [...shellPaths].map(
-          (path) =>
-            new Request(new URL(path, worker.location.origin), {
-              cache: "reload",
-            })
-        )
-      );
+      if (enabled) {
+        const shell = await caches.open(await shellName);
+        await shell.addAll(
+          [...shellPaths].map(
+            (path) =>
+              new Request(new URL(path, worker.location.origin), {
+                cache: "reload",
+              })
+          )
+        );
+      }
       await worker.skipWaiting();
     })()
   );
@@ -77,7 +90,7 @@ worker.addEventListener("install", (event) => {
 worker.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const current = await shellName;
+      const current = enabled ? await shellName : undefined;
       const names = await caches.keys();
       await Promise.all(
         names
@@ -85,12 +98,17 @@ worker.addEventListener("activate", (event) => {
           .map((name) => caches.delete(name))
       );
       await worker.clients.claim();
-      await refresh();
+      if (!enabled) {
+        await worker.registration.unregister();
+      }
     })()
   );
 });
 
 worker.addEventListener("fetch", (event) => {
+  if (!enabled) {
+    return;
+  }
   const { request } = event;
   const route = offlineRequest(request, worker.location.origin, shellPaths);
   if (route) {
@@ -101,7 +119,15 @@ worker.addEventListener("fetch", (event) => {
           caches.match(new URL(path, worker.location.origin), {
             cacheName: await shellName,
           }),
-        signed: offlineResponse,
+        signed: (path) =>
+          offlineResponse(path, async () => {
+            const referrer = slugFromUrl(request.referrer);
+            if (referrer || !event.clientId) {
+              return referrer;
+            }
+            const client = await worker.clients.get(event.clientId);
+            return slugFromUrl(client?.url ?? "");
+          }),
       })
     );
   }
@@ -109,23 +135,7 @@ worker.addEventListener("fetch", (event) => {
 
 worker.addEventListener("message", (event) => {
   const message = event.data as OfflineWorkerMessage | null;
-  if (message?.type === "refresh") {
+  if (enabled && message?.type === "refresh") {
     event.waitUntil(refresh());
-  } else if (
-    message?.type === "save" &&
-    typeof message.slug === "string" &&
-    articleSlug(`/articles/${message.slug}`) === message.slug
-  ) {
-    event.waitUntil(
-      (async () => {
-        try {
-          await refreshing;
-          await saveOffline(message.slug);
-          await notifyClients(0);
-        } catch (error) {
-          console.warn("Could not save an offline article", error);
-        }
-      })()
-    );
   }
 });
