@@ -1,3 +1,9 @@
+# [v2.53.1](https://github.com/howard86/howardism/compare/v2.53.0...v2.53.1) (2026-12-12)
+
+## 🐛 Bug Fixes
+
+- [`1bc92ca6`](https://github.com/howard86/howardism/commit/1bc92ca6) fix(blog): preserve literal asterisks in article descriptions
+
 # [v2.53.0](https://github.com/howard86/howardism/compare/v2.52.0...v2.53.0) (2026-12-12)
 
 ## ✨ New Features
