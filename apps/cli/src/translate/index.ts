@@ -916,6 +916,17 @@ type CheckBuckets = Record<TranslationStatus, string[]> & {
   untranslated: string[];
 };
 
+/** Output slugs with no source; `--only` scopes this to that one slug. */
+async function discoverOrphans(
+  opts: Pick<RunOptions, "onlySlug" | "outputDir">,
+  sourceSet: ReadonlySet<string>
+): Promise<string[]> {
+  return (await discoverOutputSlugs(opts.outputDir)).filter(
+    (slug) =>
+      !(sourceSet.has(slug) || (opts.onlySlug && slug !== opts.onlySlug))
+  );
+}
+
 async function runCheck(opts: RunOptions): Promise<void> {
   const projection = await readProjection(opts.projectionPath, opts.locale);
   const sourceSlugs = await discoverSlugs(opts.sourceDir, opts.onlySlug);
@@ -966,11 +977,7 @@ async function runCheck(opts: RunOptions): Promise<void> {
       buckets[status].push(slug);
     }
   }
-  for (const slug of await discoverOutputSlugs(opts.outputDir)) {
-    if (!sourceSet.has(slug)) {
-      buckets.orphan.push(slug);
-    }
-  }
+  buckets.orphan.push(...(await discoverOrphans(opts, sourceSet)));
 
   printCheck(opts.locale, buckets, projection);
   if (opts.json) {

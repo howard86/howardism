@@ -44,6 +44,34 @@ function decodeSectionId(encoded: string): string | undefined {
   }
 }
 
+const LEADING_INDENT = /^[ \t]*/u;
+const TRAILING_INDENT = /[ \t]*$/u;
+
+/**
+ * MDX disables indented code, so `    ## Heading` parses as an H2. CommonMark
+ * (and every earlier digest of these articles) reads it as code, so such a
+ * line never carries a section ID.
+ */
+function isIndentedCodeLine(markdown: string, start: number): boolean {
+  const lineStart = markdown.lastIndexOf("\n", start - 1) + 1;
+  const indent =
+    (markdown.slice(lineStart, start).match(TRAILING_INDENT)?.[0] ?? "") +
+    (markdown.slice(start).match(LEADING_INDENT)?.[0] ?? "");
+  return indent.includes("\t") || indent.length >= 4;
+}
+
+/** Source range of a Journal H2, or undefined when the heading is not one. */
+function journalH2Range(
+  markdown: string,
+  start: number | undefined,
+  end: number | undefined
+): { end: number; start: number } | undefined {
+  if (start === undefined || end === undefined) {
+    throw new Error("Missing source position for Journal H2");
+  }
+  return isIndentedCodeLine(markdown, start) ? undefined : { start, end };
+}
+
 export function journalSections(markdown: string, strict = true): Section[] {
   const sections: Section[] = [];
   const markerOffsets = new Set<number>();
@@ -54,11 +82,15 @@ export function journalSections(markdown: string, strict = true): Section[] {
       return;
     }
     const last = heading.children.at(-1);
-    const start = heading.position?.start.offset;
-    const end = last?.position?.end.offset ?? heading.position?.end.offset;
-    if (start === undefined || end === undefined) {
-      throw new Error("Missing source position for Journal H2");
+    const range = journalH2Range(
+      markdown,
+      heading.position?.start.offset,
+      last?.position?.end.offset ?? heading.position?.end.offset
+    );
+    if (range === undefined) {
+      return;
     }
+    const { start, end } = range;
     const encoded = encodedSectionId(last);
     const markerStart = last?.position?.start.offset;
     if (encoded === undefined || markerStart === undefined) {
