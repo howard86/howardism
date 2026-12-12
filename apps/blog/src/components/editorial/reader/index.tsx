@@ -345,6 +345,7 @@ function Reader({
       <EssayHeader actions={actions} essay={essay} lang={lang} />
       <div className="er-mobile">
         <Drawer
+          desktopFocus=".er-left .er-toc a[aria-current]"
           label={labels.contents}
           lang={lang}
           sizingLabel={copy[alternate].contents}
@@ -352,6 +353,7 @@ function Reader({
           {renderContents}
         </Drawer>
         <Drawer
+          desktopFocus=".er-right input:checked"
           label={labels.notes}
           lang={lang}
           sizingLabel={copy[alternate].notes}

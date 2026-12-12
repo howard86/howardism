@@ -1,10 +1,12 @@
 import type { ChangeEvent, MouseEvent, ReactNode } from "react";
-import { lazy, Suspense, useCallback, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import type { ConceptNode, EditorialLocale, Note, NoteFilter } from "./model";
 import { copy } from "./model";
 import { MarginNote } from "./prose";
 
-const LocalGraph = lazy(() => import("./graph"));
+const loadLocalGraph = () => import("./graph");
+// Keep in sync with the desktop reader layout in reader.css.
+const desktopReader = "(min-width: 69rem)";
 export interface Heading {
   id: string;
   sizingTitle: string;
@@ -56,6 +58,16 @@ export function useReadingPosition() {
           break;
         }
         current = section;
+      }
+      const lastSection = sections.at(-1);
+      const article = content?.getBoundingClientRect();
+      if (
+        lastSection &&
+        article &&
+        article.top < offset &&
+        article.bottom <= window.innerHeight
+      ) {
+        current = lastSection;
       }
       setActive(current?.id ?? "");
     }
@@ -167,17 +179,27 @@ export function Contents({
 
 export function GraphDisclosure({
   lang,
+  loadGraph = loadLocalGraph,
   nodes,
 }: {
   lang: EditorialLocale;
+  loadGraph?: typeof loadLocalGraph;
   nodes: ConceptNode[];
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [graph, setGraph] = useState<
+    Awaited<ReturnType<typeof loadLocalGraph>> | "loading" | "failed"
+  >();
+  const LocalGraph = typeof graph === "object" ? graph.default : undefined;
   const panel = useId();
   const labels = copy[lang];
   const toggle = useCallback(() => {
-    setExpanded((current) => !current);
-  }, []);
+    setExpanded(!expanded);
+    if (!(expanded || graph)) {
+      setGraph("loading");
+      void loadGraph().then(setGraph, () => setGraph("failed"));
+    }
+  }, [expanded, graph, loadGraph]);
   if (!nodes.length) {
     return null;
   }
@@ -193,10 +215,14 @@ export function GraphDisclosure({
         {labels.graph} <span aria-hidden="true">{expanded ? "−" : "+"}</span>
       </button>
       <div hidden={!expanded} id={panel}>
-        {expanded ? (
-          <Suspense fallback={<p role="status">{labels.loading}</p>}>
-            <LocalGraph lang={lang} nodes={nodes} />
-          </Suspense>
+        {expanded && graph === "loading" && (
+          <p role="status">{labels.loading}</p>
+        )}
+        {expanded && graph === "failed" && (
+          <p role="status">{labels.graphUnavailable}</p>
+        )}
+        {expanded && LocalGraph ? (
+          <LocalGraph lang={lang} nodes={nodes} />
         ) : null}
       </div>
     </div>
@@ -285,11 +311,13 @@ export function MobileNotes({
 
 export function Drawer({
   children,
+  desktopFocus,
   label,
   lang,
   sizingLabel,
 }: {
   children: (close: (id?: string) => void) => ReactNode;
+  desktopFocus: string;
   label: string;
   lang: EditorialLocale;
   sizingLabel: string;
@@ -300,12 +328,32 @@ export function Drawer({
   const destination = useRef<string | undefined>(undefined);
   const id = useId();
   const heading = useId();
+  const attachDialog = useCallback((element: HTMLDialogElement | null) => {
+    dialog.current = element;
+    if (!element) {
+      return;
+    }
+    const desktop = window.matchMedia(desktopReader);
+    function closeOnDesktop(event: MediaQueryListEvent) {
+      if (event.matches && element?.open) {
+        element.close();
+        setOpen(false);
+      }
+    }
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => {
+      desktop.removeEventListener("change", closeOnDesktop);
+    };
+  }, []);
   const close = useCallback((anchor?: string) => {
     destination.current = anchor;
     dialog.current?.close();
     setOpen(false);
   }, []);
   const openDrawer = useCallback(() => {
+    if (window.matchMedia(desktopReader).matches) {
+      return;
+    }
     dialog.current?.showModal();
     setOpen(true);
   }, []);
@@ -319,10 +367,15 @@ export function Drawer({
     destination.current = undefined;
     if (target) {
       target.focus({ preventScroll: true });
+    } else if (window.matchMedia(desktopReader).matches) {
+      trigger.current
+        ?.closest(".er-reader")
+        ?.querySelector<HTMLElement>(desktopFocus)
+        ?.focus({ preventScroll: true });
     } else {
       trigger.current?.focus();
     }
-  }, []);
+  }, [desktopFocus]);
   return (
     <>
       <button
@@ -341,7 +394,7 @@ export function Drawer({
         className="er-drawer"
         id={id}
         onClose={restoreFocus}
-        ref={dialog}
+        ref={attachDialog}
       >
         <div className="er-drawer-heading">
           <h2 id={heading}>{label}</h2>

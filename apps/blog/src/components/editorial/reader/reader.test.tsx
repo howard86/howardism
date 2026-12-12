@@ -10,6 +10,7 @@ import {
 import { editorialDataset } from "@/lib/editorial/dataset";
 import { JournalShell } from "../shell";
 import { EssayReader } from "./index";
+import { GraphDisclosure } from "./navigation";
 
 const signalSlug = "when-a-signal-earns-trust";
 const dashboardSlug = "what-a-dashboard-cannot-govern";
@@ -250,6 +251,61 @@ test("jumps from a mobile synthesis note to the essay and restores focus there",
   });
 });
 
+test.each([
+  ["Contents", ".er-left a[aria-current]"],
+  ["Margin notes", ".er-right input:checked"],
+])(
+  "closes the %s drawer when the desktop layout takes over",
+  async (label, target) => {
+    const media = Object.assign(new EventTarget(), {
+      addListener: mock(),
+      matches: false,
+      media: "(min-width: 69rem)",
+      onchange: null,
+      removeListener: mock(),
+    });
+    const matchMedia = spyOn(window, "matchMedia").mockReturnValue(media);
+    try {
+      const { container } = renderEssay();
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      const drawer = screen.getByRole("dialog", { name: label });
+
+      media.matches = true;
+      fireEvent(media, Object.assign(new Event("change"), { matches: true }));
+
+      expect(drawer.hasAttribute("open")).toBe(false);
+      await waitFor(() =>
+        expect(document.activeElement).toBe(container.querySelector(target))
+      );
+    } finally {
+      cleanup();
+      matchMedia.mockRestore();
+    }
+  }
+);
+
+test("a failed graph import leaves the surrounding content usable", async () => {
+  const loadGraph = mock(() => Promise.reject(new Error("Chunk unavailable")));
+  render(
+    <>
+      <h1>Essay content</h1>
+      <GraphDisclosure
+        lang="en"
+        loadGraph={loadGraph}
+        nodes={editorialDataset.concepts}
+      />
+    </>
+  );
+  const trigger = screen.getByRole("button", { name: "Local graph" });
+  expect(loadGraph).not.toHaveBeenCalled();
+  fireEvent.click(trigger);
+  expect(screen.getByRole("status").textContent).toBe("Loading graph…");
+  await screen.findByText("The local graph is unavailable.");
+  expect(screen.getByRole("heading", { name: "Essay content" })).toBeTruthy();
+  fireEvent.click(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+});
+
 test("loads the graph on demand and filters directed relationships with node previews", async () => {
   renderEssay();
   fireEvent.click(screen.getByRole("button", { name: "Contents" }));
@@ -296,6 +352,7 @@ test("loads the graph on demand and filters directed relationships with node pre
 test("updates both contents views at the reading line and tracks article scroll progress", async () => {
   const originalObserver = globalThis.IntersectionObserver;
   let reachedSecondSection = false;
+  let reachedEnd = false;
   globalThis.IntersectionObserver = class {
     observe = mock();
     disconnect = mock();
@@ -309,6 +366,9 @@ test("updates both contents views at the reading line and tracks article scroll 
     }
     if (this.id === "where-feedback-comes-from") {
       return new DOMRect(0, reachedSecondSection ? 70 : 100, 500, 300);
+    }
+    if (reachedEnd && this.tagName === "ARTICLE") {
+      return new DOMRect(0, -300, 500, window.innerHeight + 280);
     }
     const passed = this.tagName === "ARTICLE" || this.id === "the-decision";
     const offset = passed ? -300 : 400;
@@ -347,6 +407,16 @@ test("updates both contents views at the reading line and tracks article scroll 
       expect(meter?.value).toBeGreaterThan(0);
       expect(meter?.value).toBeLessThan(1);
     });
+
+    reachedEnd = true;
+    fireEvent.scroll(window);
+    await waitFor(() =>
+      expect(
+        within(nav)
+          .getByRole("link", { name: "Continue reading" })
+          .getAttribute("aria-current")
+      ).toBe("location")
+    );
   } finally {
     cleanup();
     globalThis.IntersectionObserver = originalObserver;
