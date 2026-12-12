@@ -6,8 +6,11 @@ import {
   ContentReleaseSchema,
   contentPathSchema,
 } from "@howardism/article-contract/manifests/content-release";
+import { planGarbageCollection } from "../content/gc";
+import { readPublicationLedger } from "../content/ledger";
 import { packCandidate } from "../content/pack";
 import { contentPaths, REPO_ROOT } from "../content/paths";
+import { pinRelease } from "../content/pin";
 import { prepareContent, selectProfile } from "../content/prepare";
 import { articleChanges, publishContent } from "../content/publish";
 import {
@@ -32,6 +35,7 @@ import { createTestContent } from "./content-test-fixture";
 
 let fixtures: string;
 const DIGEST_PATTERN = /^[a-f0-9]{64}$/u;
+const MANIFEST_TIMESTAMP = "2025-05-14T18:16:20.000Z";
 beforeAll(async () => {
   fixtures = await mkdtemp(resolve(tmpdir(), "content-shared-test-"));
   await createTestContent(fixtures);
@@ -85,7 +89,13 @@ function memoryStore() {
     head(key) {
       const bytes = objects.get(key);
       return Promise.resolve(
-        bytes ? { bytes: bytes.length, sha256: sha256(bytes) } : null
+        bytes
+          ? {
+              bytes: bytes.length,
+              sha256: sha256(bytes),
+              modifiedAt: MANIFEST_TIMESTAMP,
+            }
+          : null
       );
     },
     putIfAbsent(key, bytes) {
@@ -435,17 +445,85 @@ test("publisher is idempotent and uploads the manifest last; failed publication 
   await cp(fixtures, root, { recursive: true });
   await rm(resolve(root, "coverage.json"));
   const remote = memoryStore();
+  const ledgerPath = resolve(await temp(), "ledger.json");
+  const manifestWithoutTimestamp: ObjectStore = {
+    ...remote.store,
+    async head(key) {
+      const metadata = await remote.store.head(key);
+      if (metadata && key.startsWith("releases/")) {
+        return { bytes: metadata.bytes, sha256: metadata.sha256 };
+      }
+      return metadata;
+    },
+  };
+  await expect(
+    publishContent({
+      root,
+      store: manifestWithoutTimestamp,
+      initial: true,
+      ledgerPath,
+    })
+  ).rejects.toThrow("LastModified");
+  expect(await Bun.file(ledgerPath).exists()).toBe(false);
   const digest = await publishContent({
     root,
     store: remote.store,
     initial: true,
+    ledgerPath,
   });
   expect(remote.writes.at(-1)).toBe(releaseKey(digest));
   const writes = remote.writes.length;
   expect(
-    await publishContent({ root, store: remote.store, baseDigest: digest })
+    await publishContent({
+      root,
+      store: remote.store,
+      baseDigest: digest,
+      ledgerPath,
+    })
   ).toBe(digest);
   expect(remote.writes.length).toBe(writes);
+  expect(await readPublicationLedger(ledgerPath)).toEqual({
+    current: null,
+    gcApproved: false,
+    releases: [
+      {
+        digest,
+        publishedAt: MANIFEST_TIMESTAMP,
+        candidate: true,
+        rollback: false,
+      },
+    ],
+  });
+  const blogRoot = await temp();
+  await pinRelease(digest, remote.store, blogRoot, ledgerPath);
+  const pinned = await readPublicationLedger(ledgerPath);
+  expect(pinned.current).toBe(digest);
+  expect(pinned.releases[0].candidate).toBe(false);
+  const plan = await planGarbageCollection({
+    store: {
+      ...remote.store,
+      list: () =>
+        Promise.resolve(
+          [...remote.objects].map(([key, bytes]) => ({
+            key,
+            bytes: bytes.length,
+            modifiedAt: MANIFEST_TIMESTAMP,
+          }))
+        ),
+      delete: () => Promise.reject(new Error("Dry-run may not delete objects")),
+    },
+    ledgerPath,
+    lockPath: resolve(blogRoot, "content.lock.json"),
+  });
+  expect(plan.retainedReleases).toEqual([digest]);
+  expect(plan.candidates).toEqual([]);
+  await publishContent({
+    root,
+    store: remote.store,
+    baseDigest: digest,
+    ledgerPath,
+  });
+  expect(await readPublicationLedger(ledgerPath)).toEqual(pinned);
   const failed = memoryStore();
   await expect(
     publishContent({
@@ -462,6 +540,48 @@ test("publisher is idempotent and uploads the manifest last; failed publication 
   expect(
     [...failed.objects.keys()].some((key) => key.startsWith("releases/"))
   ).toBe(false);
+});
+
+test("pin keeps rollback flags and timestamp precision and clears approval when current changes", async () => {
+  const remote = await seeded();
+  const ledgerPath = resolve(await temp(), "ledger.json");
+  const lockPath = resolve(remote.blogRoot, "content.lock.json");
+  const prior = "a".repeat(64);
+  const publishedAt = "2025-05-14T18:16:20.123Z";
+  const releases = [
+    { digest: prior, publishedAt, candidate: false, rollback: true },
+    { digest: remote.digest, publishedAt, candidate: true, rollback: true },
+  ];
+  await Bun.write(
+    ledgerPath,
+    JSON.stringify({ current: prior, releases, gcApproved: true })
+  );
+  await Bun.write(
+    lockPath,
+    JSON.stringify({ schemaVersion: 1, releaseSha256: prior })
+  );
+  const previousLedger = await Bun.file(ledgerPath).text();
+  const previousLock = await Bun.file(lockPath).text();
+  await expect(
+    pinRelease(
+      remote.digest,
+      { ...remote.store, head: async () => null },
+      remote.blogRoot,
+      ledgerPath
+    )
+  ).rejects.toThrow("Missing R2 manifest");
+  expect(await Bun.file(ledgerPath).text()).toBe(previousLedger);
+  expect(await Bun.file(lockPath).text()).toBe(previousLock);
+  await pinRelease(remote.digest, remote.store, remote.blogRoot, ledgerPath);
+  expect(await readPublicationLedger(ledgerPath)).toEqual({
+    current: remote.digest,
+    releases: [releases[0], { ...releases[1], candidate: false }],
+    gcApproved: false,
+  });
+  expect(await Bun.file(lockPath).json()).toEqual({
+    schemaVersion: 1,
+    releaseSha256: remote.digest,
+  });
 });
 
 test("publisher trusts verified putIfAbsent evidence without a second HEAD", async () => {

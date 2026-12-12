@@ -5,6 +5,13 @@ import {
   digestSchema,
 } from "@howardism/article-contract/manifests/content-release";
 import { runWithConcurrency } from "../concurrency";
+import {
+  manifestPublishedAt,
+  readLedgerForUpdate,
+  recordPublication,
+  withLedgerLock,
+  writePublicationLedger,
+} from "./ledger";
 import { objectKey, packageRelease, releaseKey, sha256 } from "./release";
 import type { ObjectStore } from "./store";
 import { validateSnapshot } from "./validate";
@@ -120,6 +127,7 @@ export async function publishContent(options: {
   allowLargeDeletion?: boolean;
   expectedDigest?: string;
   maintenanceRoot?: string;
+  ledgerPath?: string;
 }): Promise<string> {
   const root = requireAuthoringRoot(options.root);
   await assertFullContentRoot(root);
@@ -135,40 +143,57 @@ export async function publishContent(options: {
   if (!(options.baseDigest || options.initial)) {
     throw new Error("Publishing requires a base release or explicit --initial");
   }
+  const publish = async (ledgerPath?: string) => {
+    const ledger = ledgerPath
+      ? await readLedgerForUpdate(ledgerPath)
+      : undefined;
+    return await withSnapshot(root, async (snapshot) => {
+      await validateSnapshot(snapshot, "full");
+      const packaged = await packageRelease(snapshot);
+      if (
+        options.expectedDigest !== undefined &&
+        packaged.digest !== options.expectedDigest
+      ) {
+        throw new Error("Packed candidate changed before publication");
+      }
+      if (options.baseDigest) {
+        const base = await loadRelease(options.store, options.baseDigest);
+        const changes = articleChanges(base, packaged.release);
+        process.stdout.write(`${JSON.stringify(changes, null, 2)}\n`);
+        assertDeletionThreshold(
+          base,
+          changes,
+          options.allowLargeDeletion ?? false
+        );
+      }
+      await runWithConcurrency(
+        [...packaged.objects.entries()],
+        publishConcurrency(),
+        async ([digest, bytes]) =>
+          await putVerifiedObject(options.store, digest, bytes)
+      );
+      await options.store.putIfAbsent(
+        releaseKey(packaged.digest),
+        packaged.bytes
+      );
+      await loadRelease(options.store, packaged.digest);
+      if (ledger && ledgerPath) {
+        recordPublication(
+          ledger,
+          packaged.digest,
+          await manifestPublishedAt(options.store, packaged.digest),
+          true
+        );
+        await writePublicationLedger(ledgerPath, ledger);
+      }
+      return packaged.digest;
+    });
+  };
   return await withDirectoryLock(
     await maintenanceLockPath(options.maintenanceRoot ?? root),
     async () =>
-      await withSnapshot(root, async (snapshot) => {
-        await validateSnapshot(snapshot, "full");
-        const packaged = await packageRelease(snapshot);
-        if (
-          options.expectedDigest !== undefined &&
-          packaged.digest !== options.expectedDigest
-        ) {
-          throw new Error("Packed candidate changed before publication");
-        }
-        if (options.baseDigest) {
-          const base = await loadRelease(options.store, options.baseDigest);
-          const changes = articleChanges(base, packaged.release);
-          process.stdout.write(`${JSON.stringify(changes, null, 2)}\n`);
-          assertDeletionThreshold(
-            base,
-            changes,
-            options.allowLargeDeletion ?? false
-          );
-        }
-        await runWithConcurrency(
-          [...packaged.objects.entries()],
-          publishConcurrency(),
-          async ([digest, bytes]) =>
-            await putVerifiedObject(options.store, digest, bytes)
-        );
-        await options.store.putIfAbsent(
-          releaseKey(packaged.digest),
-          packaged.bytes
-        );
-        await loadRelease(options.store, packaged.digest);
-        return packaged.digest;
-      })
+      options.ledgerPath
+        ? await withLedgerLock(options.ledgerPath, publish)
+        : await publish()
   );
 }

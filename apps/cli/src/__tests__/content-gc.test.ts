@@ -3,12 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { runWithConcurrency } from "../concurrency";
-import type { PublicationLedger } from "../content/gc";
-import {
-  applyGarbageCollection,
-  planGarbageCollection,
-  protectedDigests,
-} from "../content/gc";
+import { applyGarbageCollection, planGarbageCollection } from "../content/gc";
+import type { PublicationLedger } from "../content/ledger";
+import { protectedDigests } from "../content/ledger";
 import {
   objectKey,
   packageRelease,
@@ -61,12 +58,16 @@ test("GC is review-gated and rejects stale inventory before any deletion", async
     await createTestContent(fixture);
     const packaged = await packageRelease(fixture);
     const orphan = objectKey("a".repeat(64));
-    let inventory: StoredObject[] = [
+    const inventory: StoredObject[] = [
       { key: orphan, bytes: 1, modifiedAt: "2025-01-01T00:00:00.000Z" },
     ];
     const deleted: string[] = [];
+    let reads = 0;
     const store: MaintenanceStore = {
-      get: () => Promise.resolve(packaged.bytes),
+      get: () => {
+        reads += 1;
+        return Promise.resolve(packaged.bytes);
+      },
       head: () => Promise.resolve(null),
       putIfAbsent: () => Promise.resolve(undefined),
       list: () => Promise.resolve(inventory),
@@ -88,18 +89,42 @@ test("GC is review-gated and rejects stale inventory before any deletion", async
       gcApproved: true,
     };
     const ledgerPath = resolve(root, "ledger.json");
-    const planPath = resolve(root, "plan.json");
+    const planPath = resolve(root, "review", "plan.json");
+    const lockPath = resolve(root, "content.lock.json");
+    const pin = (releaseSha256: string) =>
+      Bun.write(lockPath, JSON.stringify({ schemaVersion: 1, releaseSha256 }));
     await Bun.write(ledgerPath, JSON.stringify(ledger));
-    const plan = await planGarbageCollection(
+    await pin("f".repeat(64));
+    const planOptions = {
       store,
-      ledger,
-      new Date("2026-09-01")
+      ledgerPath,
+      lockPath,
+      planPath,
+      now: new Date("2026-09-01"),
+    };
+    await expect(planGarbageCollection(planOptions)).rejects.toThrow(
+      "does not match the content lock"
     );
-    const bytes = `${JSON.stringify(plan, null, 2)}\n`;
-    await Bun.write(planPath, bytes);
+    expect(reads).toBe(0);
+    expect(await Bun.file(planPath).exists()).toBe(false);
+    await pin(packaged.digest);
+    const freshManifest = {
+      key: releaseKey("c".repeat(64)),
+      bytes: 50,
+      modifiedAt: new Date().toISOString(),
+    };
+    inventory.push(freshManifest);
+    await expect(planGarbageCollection(planOptions)).rejects.toThrow(
+      "R2 release manifest is absent from the publication ledger"
+    );
+    expect(await Bun.file(planPath).exists()).toBe(false);
+    inventory.pop();
+    await planGarbageCollection(planOptions);
+    const bytes = await Bun.file(planPath).text();
     const options = {
       store,
       ledgerPath,
+      lockPath,
       planPath,
       approvedPlanSha256: sha256(bytes),
       maintenanceRoot: resolve(root, "authoring"),
@@ -108,20 +133,72 @@ test("GC is review-gated and rejects stale inventory before any deletion", async
     await expect(
       applyGarbageCollection({ ...options, publicationFrozen: false })
     ).rejects.toThrow("freeze");
-    inventory = [
-      ...inventory,
-      {
-        key: objectKey("b".repeat(64)),
-        bytes: 2,
-        modifiedAt: "2025-01-01T00:00:00.000Z",
-      },
-    ];
+    await pin("f".repeat(64));
+    await expect(applyGarbageCollection(options)).rejects.toThrow(
+      "does not match the content lock"
+    );
+    expect(reads).toBe(2);
+    await pin(packaged.digest);
+    inventory.push(freshManifest);
+    await expect(applyGarbageCollection(options)).rejects.toThrow(
+      "R2 release manifest is absent from the publication ledger"
+    );
+    expect(deleted).toEqual([]);
+    inventory.pop();
+    inventory.push({ ...freshManifest, key: releaseKey(packaged.digest) });
+    await expect(applyGarbageCollection(options)).rejects.toThrow(
+      "timestamp is ahead of the publication ledger"
+    );
+    expect(deleted).toEqual([]);
+    inventory.pop();
+    inventory.push({
+      ...freshManifest,
+      key: releaseKey(packaged.digest),
+      modifiedAt: "2026-01-01T00:00:00.123Z",
+    });
+    await expect(
+      applyGarbageCollection({
+        ...options,
+        store: {
+          ...store,
+          async list() {
+            await pin("f".repeat(64));
+            return inventory;
+          },
+        },
+      })
+    ).rejects.toThrow("does not match the content lock");
+    expect(deleted).toEqual([]);
+    await pin(packaged.digest);
+    const secondOrphan = {
+      key: objectKey("b".repeat(64)),
+      bytes: 2,
+      modifiedAt: "2025-01-01T00:00:00.000Z",
+    };
+    inventory.push(secondOrphan);
     await expect(applyGarbageCollection(options)).rejects.toThrow("changed");
     expect(deleted).toEqual([]);
-    inventory = inventory.slice(0, 1);
+    inventory.pop();
     await applyGarbageCollection(options);
     expect(deleted).toEqual([orphan]);
     expect(deleted).not.toContain(releaseKey(packaged.digest));
+    inventory.push(secondOrphan);
+    await planGarbageCollection(planOptions);
+    deleted.length = 0;
+    await expect(
+      applyGarbageCollection({
+        ...options,
+        approvedPlanSha256: sha256(await Bun.file(planPath).text()),
+        store: {
+          ...store,
+          async delete(key) {
+            deleted.push(key);
+            await pin("f".repeat(64));
+          },
+        },
+      })
+    ).rejects.toThrow("does not match the content lock");
+    expect(deleted).toEqual([orphan]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
