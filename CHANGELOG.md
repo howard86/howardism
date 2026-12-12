@@ -1,3 +1,19 @@
+# [v2.50.0](https://github.com/howard86/howardism/compare/v2.49.0...v2.50.0) (2026-12-12)
+
+## ✨ New Features
+
+- [`dde68be1`](https://github.com/howard86/howardism/commit/dde68be1) feat(blog): share reader typography and theme preferences
+- [`0a36a6fe`](https://github.com/howard86/howardism/commit/0a36a6fe) feat(blog): navigate article sections and their sources across layouts
+- [`fdcf817c`](https://github.com/howard86/howardism/commit/fdcf817c) feat(blog): copy canonical article citations and print the reader
+- [`d41696b1`](https://github.com/howard86/howardism/commit/d41696b1) feat(blog): preview the next reading path section on article pages
+- [`75b800f6`](https://github.com/howard86/howardism/commit/75b800f6) feat(blog): search bilingual wiki articles and paths on demand
+- [`b1b53365`](https://github.com/howard86/howardism/commit/b1b53365) feat(blog): share search and reader settings with the journal
+- [`cc538439`](https://github.com/howard86/howardism/commit/cc538439) feat(blog): link the reading list to bilingual path sections
+
+## 🐛 Bug Fixes
+
+- [`16fc1409`](https://github.com/howard86/howardism/commit/16fc1409) fix(content): maintain the publication ledger and guard garbage collection
+
 # [v2.49.0](https://github.com/howard86/howardism/compare/v2.48.0...v2.49.0) (2026-12-12)
 
 ## ✨ New Features
