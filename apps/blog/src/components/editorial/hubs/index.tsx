@@ -44,7 +44,7 @@ const hubLinks = [
   { href: "/paths", title: copy.paths },
 ];
 
-function Hub({
+export function Hub({
   children,
   current,
   intro,
@@ -82,7 +82,7 @@ function Hub({
   );
 }
 
-function Gloss({ text }: { text: LocalizedText }) {
+export function Gloss({ text }: { text: LocalizedText }) {
   const { gloss, lang } = useJournal();
   const alternate = lang === "en" ? "zh-Hant" : "en";
   return gloss ? (

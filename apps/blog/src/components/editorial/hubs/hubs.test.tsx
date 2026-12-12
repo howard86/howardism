@@ -57,6 +57,11 @@ describe("editorial discovery hubs", () => {
         .getByRole("link", { name: essay.title["zh-Hant"] })
         .getAttribute("href")
     ).toBe(`/essays/${essay.id}`);
+    const preferences = screen.getByText("閱讀偏好").closest("summary");
+    if (!preferences) {
+      throw new Error("Missing preferences disclosure");
+    }
+    fireEvent.click(preferences);
     fireEvent.click(screen.getByRole("checkbox", { name: "顯示詞語註解" }));
     expect(screen.getByText(essay.title.en).getAttribute("lang")).toBe("en");
 
