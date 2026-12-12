@@ -1,8 +1,8 @@
 import type { ContentRelease } from "@howardism/article-contract/manifests/content-release";
 import { objectKey, releaseKey } from "./release";
 
-const STORED_KEY =
-  /^(?:objects\/v1\/sha256\/[a-f0-9]{2}\/[a-f0-9]{64}|releases\/v1\/[a-f0-9]{64}\.json)$/u;
+export const RELEASE_MANIFEST_KEY = /^releases\/v1\/[a-f0-9]{64}\.json$/u;
+const OBJECT_KEY = /^objects\/v1\/sha256\/[a-f0-9]{2}\/[a-f0-9]{64}$/u;
 
 /** Mark only. Deletion requires a separately reviewed complete bucket inventory. */
 export function retentionPlan(
@@ -25,7 +25,7 @@ export function retentionPlan(
   const candidates = inventory.filter(
     (object) =>
       !keep.has(object.key) &&
-      STORED_KEY.test(object.key) &&
+      (OBJECT_KEY.test(object.key) || RELEASE_MANIFEST_KEY.test(object.key)) &&
       new Date(object.modifiedAt) < graceBefore
   );
   return {

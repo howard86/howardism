@@ -2,11 +2,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { backupLocalState } from "./backup-local";
 import { generateFixtures } from "./fixtures";
-import {
-  applyGarbageCollection,
-  PublicationLedgerSchema,
-  planGarbageCollection,
-} from "./gc";
+import { applyGarbageCollection, planGarbageCollection } from "./gc";
 import {
   readHistory,
   readSnapshot,
@@ -17,6 +13,8 @@ import {
 } from "./history";
 import { seedHistoryFromGit } from "./history-git";
 import { realR2Acceptance } from "./integration";
+import { CONTENT_LOCK_PATH, resolveLedgerPath } from "./ledger";
+import { backfillPublicationLedger } from "./ledger-backfill";
 import { packCandidate } from "./pack";
 import { BLOG_ROOT, contentPaths, REPO_ROOT } from "./paths";
 import { pinRelease } from "./pin";
@@ -83,6 +81,7 @@ async function publish(options: Options): Promise<void> {
     allowLargeDeletion: options["allow-large-deletion"],
     expectedDigest,
     maintenanceRoot: options["maintenance-root"],
+    ledgerPath: await resolveLedgerPath(options.ledger),
   });
   process.stdout.write(
     `${JSON.stringify({ publishedReleaseSha256: digest })}\n`
@@ -90,14 +89,17 @@ async function publish(options: Options): Promise<void> {
 }
 async function gc(options: Options): Promise<void> {
   const store = r2Store();
-  const ledgerPath = required(options.ledger, "ledger");
+  const source = {
+    store,
+    ledgerPath: await resolveLedgerPath(options.ledger),
+    lockPath: resolve(REPO_ROOT, CONTENT_LOCK_PATH),
+  };
   if (options.apply) {
     if (options["dry-run"]) {
       throw new Error("Choose --apply or --dry-run");
     }
     await applyGarbageCollection({
-      store,
-      ledgerPath,
+      ...source,
       planPath: required(options.plan, "plan"),
       approvedPlanSha256: required(
         options["approved-plan-sha256"],
@@ -110,18 +112,24 @@ async function gc(options: Options): Promise<void> {
       publicationFrozen: options["publication-frozen"] ?? false,
     });
   } else {
-    const ledger = PublicationLedgerSchema.parse(
-      await Bun.file(ledgerPath).json()
-    );
-    const plan = await planGarbageCollection(store, ledger);
+    const plan = await planGarbageCollection({
+      ...source,
+      planPath: options.plan,
+    });
     const bytes = `${JSON.stringify(plan, null, 2)}\n`;
-    if (options.plan) {
-      await Bun.write(options.plan, bytes);
-    }
     process.stdout.write(
       `${bytes}${JSON.stringify({ dryRun: true, planSha256: sha256(bytes) })}\n`
     );
   }
+}
+async function ledgerBackfill(options: Options): Promise<void> {
+  const repo = resolve(options["seed-git"] ?? REPO_ROOT);
+  const result = await backfillPublicationLedger({
+    repo,
+    ledgerPath: await resolveLedgerPath(options.ledger, repo),
+    store: r2Store(),
+  });
+  process.stdout.write(`${JSON.stringify(result)}\n`);
 }
 function historyRoot(options: Options): string {
   const root = options.root ?? process.env.CONTENT_ROOT;
@@ -245,14 +253,20 @@ const handlers: Record<string, (options: Options) => Promise<void>> = {
     await pinRelease(
       required(options.release, "release"),
       r2Store(),
-      BLOG_ROOT
+      BLOG_ROOT,
+      await resolveLedgerPath(options.ledger)
     );
   },
   acceptance: async (options) => {
-    await realR2Acceptance(required(options.root, "root"), options.base);
+    await realR2Acceptance(
+      required(options.root, "root"),
+      options.base,
+      await resolveLedgerPath(options.ledger)
+    );
   },
   gc,
   history,
+  "ledger-backfill": ledgerBackfill,
 };
 export async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
@@ -284,7 +298,7 @@ export async function main(): Promise<void> {
   });
   if (values.help) {
     process.stdout.write(
-      `Content commands: ${Object.keys(handlers).join(", ")}\nUse --root for an external full workspace; --destination for export/pack/backup.\nprepare/validate: --profile sample|full\nfixtures: --root SOURCE --destination EXTERNAL_ROOT; fixtures-pack: --root SAMPLE --destination NEW_DIRECTORY\nfixtures-publish: --root SAMPLE --bucket BUCKET; fixtures-pin: --release DIGEST --public-base-url HTTPS_URL\npublish: --root or --candidate, --base DIGEST (or --initial), --allow-large-deletion; --candidate requires --maintenance-root ROOT\npin: --release DIGEST; acceptance: --root ROOT [--base DIGEST]\ngc: --ledger FILE [--dry-run] [--plan FILE]\nhistory: [--root ROOT] [--date YYYY-MM-DD] | --seed-git REPO [--out FILE]\ngc --apply additionally requires --approved-plan-sha256 DIGEST --maintenance-root ROOT --publication-frozen and gcApproved in the ledger.\n`
+      `Content commands: ${Object.keys(handlers).join(", ")}\nUse --root for an external full workspace; --destination for export/pack/backup.\nprepare/validate: --profile sample|full\nfixtures: --root SOURCE --destination EXTERNAL_ROOT; fixtures-pack: --root SAMPLE --destination NEW_DIRECTORY\nfixtures-publish: --root SAMPLE --bucket BUCKET; fixtures-pin: --release DIGEST --public-base-url HTTPS_URL\npublish: --root or --candidate, --base DIGEST (or --initial), --allow-large-deletion; --candidate requires --maintenance-root ROOT\npin: --release DIGEST; acceptance: --root ROOT [--base DIGEST]\ngc: [--dry-run] [--plan FILE]\nledger-backfill: [--seed-git REPO]\npublish, pin, acceptance, gc and ledger-backfill accept [--ledger FILE]. The default ledger is beside the main Git checkout.\nhistory: [--root ROOT] [--date YYYY-MM-DD] | --seed-git REPO [--out FILE]\ngc --apply additionally requires --approved-plan-sha256 DIGEST --maintenance-root ROOT --publication-frozen and gcApproved in the ledger.\n`
     );
     return;
   }

@@ -1,87 +1,171 @@
+import { mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
 import { digestSchema } from "@howardism/article-contract/manifests/content-release";
-import { z } from "zod";
+import type { PublicationLedger } from "./ledger";
+import {
+  protectedDigests,
+  readPinnedDigest,
+  readPublicationLedger,
+  withLedgerLock,
+  writeAtomic,
+} from "./ledger";
 import { loadRelease } from "./publish";
-import { sha256 } from "./release";
-import { retentionPlan } from "./retention";
+import { releaseKey, sha256 } from "./release";
+import { RELEASE_MANIFEST_KEY, retentionPlan } from "./retention";
 import type { MaintenanceStore } from "./store";
-import { maintenanceLockPath, withDirectoryLock } from "./workspace";
+import {
+  canonicalPath,
+  maintenanceLockPath,
+  withDirectoryLock,
+} from "./workspace";
 
-export const PublicationLedgerSchema = z.strictObject({
-  current: digestSchema,
-  releases: z
-    .array(
-      z.strictObject({
-        digest: digestSchema,
-        publishedAt: z.iso.datetime(),
-        rollback: z.boolean().default(false),
-        candidate: z.boolean().default(false),
-      })
-    )
-    .min(1),
-  gcApproved: z.boolean().default(false),
-});
-export type PublicationLedger = z.infer<typeof PublicationLedgerSchema>;
-export function protectedDigests(
-  ledger: PublicationLedger,
-  now: Date
-): string[] {
-  const ordered = [...ledger.releases].sort((a, b) =>
-    b.publishedAt.localeCompare(a.publishedAt)
-  );
-  const cutoff = now.getTime() - 90 * 24 * 60 * 60 * 1000;
-  if (!ordered.some((r) => r.digest === ledger.current)) {
-    throw new Error("Current release is absent from publication ledger");
+const GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+
+async function checkedInventory(
+  store: MaintenanceStore,
+  ledger: PublicationLedger
+) {
+  const known = new Map<string, number>();
+  for (const { digest, publishedAt } of ledger.releases) {
+    const key = releaseKey(digest);
+    const second = Math.floor(Date.parse(publishedAt) / 1000);
+    known.set(
+      key,
+      Math.max(second, known.get(key) ?? Number.NEGATIVE_INFINITY)
+    );
   }
-  const previous = new Set<string>();
-  const protectedSet = new Set<string>([ledger.current]);
-  for (const release of ordered) {
-    if (
-      release.digest !== ledger.current &&
-      !release.candidate &&
-      previous.size < 10
-    ) {
-      previous.add(release.digest);
-      protectedSet.add(release.digest);
+  const inventory = await store.list();
+  for (const { key, modifiedAt } of inventory) {
+    if (!RELEASE_MANIFEST_KEY.test(key)) {
+      continue;
     }
-    if (
-      Date.parse(release.publishedAt) >= cutoff ||
-      release.rollback ||
-      release.candidate
-    ) {
-      protectedSet.add(release.digest);
+    const recorded = known.get(key);
+    if (recorded === undefined) {
+      throw new Error(
+        `R2 release manifest is absent from the publication ledger: ${key}`
+      );
+    }
+    const observed = Math.floor(Date.parse(modifiedAt) / 1000);
+    if (!Number.isFinite(observed) || observed > recorded) {
+      throw new Error(
+        `R2 release manifest timestamp is ahead of the publication ledger or invalid: ${key}`
+      );
     }
   }
-  return [...protectedSet].sort();
+  return inventory;
 }
 
-export async function planGarbageCollection(
+function loadProtectedReleases(
   store: MaintenanceStore,
   ledger: PublicationLedger,
-  now = new Date()
+  now: Date
 ) {
-  const releases = await Promise.all(
+  return Promise.all(
     protectedDigests(ledger, now).map(async (digest) => ({
       digest,
       release: await loadRelease(store, digest),
     }))
   );
-  const graceBefore = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  return {
-    schemaVersion: 1 as const,
-    ledgerSha256: sha256(JSON.stringify(ledger)),
-    graceBefore: graceBefore.toISOString(),
-    ...retentionPlan(releases, await store.list(), graceBefore),
-  };
 }
 
-export async function applyGarbageCollection(options: {
-  store: MaintenanceStore;
+async function checkedLedger(
+  path: string,
+  lockPath: string
+): Promise<PublicationLedger> {
+  const ledger = await readPublicationLedger(path);
+  const pinned = await readPinnedDigest(lockPath);
+  if (ledger.current !== pinned) {
+    throw new Error(
+      `Publication ledger current (${ledger.current ?? "unset"}) does not match the content lock (${pinned}) at ${lockPath}`
+    );
+  }
+  return ledger;
+}
+
+async function assertLedgerUnchanged(
+  path: string,
+  lockPath: string,
+  expectedSha256: string
+): Promise<void> {
+  const latest = await checkedLedger(path, lockPath);
+  if (sha256(JSON.stringify(latest)) !== expectedSha256) {
+    throw new Error("Publication ledger changed during GC");
+  }
+}
+
+interface GarbageCollectionSource {
   ledgerPath: string;
-  planPath: string;
-  approvedPlanSha256: string;
-  maintenanceRoot: string;
-  publicationFrozen: boolean;
-}): Promise<void> {
+  lockPath: string;
+  store: MaintenanceStore;
+}
+
+export async function planGarbageCollection(
+  options: GarbageCollectionSource & { planPath?: string; now?: Date }
+) {
+  return await withLedgerLock(options.ledgerPath, async (path) => {
+    const ledger = await checkedLedger(path, options.lockPath);
+    const now = options.now ?? new Date();
+    const graceBefore = new Date(now.getTime() - GRACE_MS);
+    const releases = await loadProtectedReleases(options.store, ledger, now);
+    const plan = {
+      schemaVersion: 1 as const,
+      ledgerSha256: sha256(JSON.stringify(ledger)),
+      graceBefore: graceBefore.toISOString(),
+      ...retentionPlan(
+        releases,
+        await checkedInventory(options.store, ledger),
+        graceBefore
+      ),
+    };
+    await assertLedgerUnchanged(path, options.lockPath, plan.ledgerSha256);
+    if (options.planPath) {
+      const output = await canonicalPath(options.planPath);
+      if (
+        output === path ||
+        output === (await canonicalPath(options.lockPath))
+      ) {
+        throw new Error(
+          "GC plan path must differ from the publication ledger and content lock"
+        );
+      }
+      await mkdir(dirname(output), { recursive: true });
+      await writeAtomic(output, `${JSON.stringify(plan, null, 2)}\n`);
+    }
+    return plan;
+  });
+}
+
+async function readReviewedPlan(
+  path: string,
+  approvedSha256: string,
+  ledger: PublicationLedger
+) {
+  const bytes = await Bun.file(path).text();
+  if (sha256(bytes) !== digestSchema.parse(approvedSha256)) {
+    throw new Error("GC approval digest does not match the reviewed plan");
+  }
+  const reviewed = JSON.parse(bytes);
+  if (
+    reviewed?.schemaVersion !== 1 ||
+    reviewed.ledgerSha256 !== sha256(JSON.stringify(ledger))
+  ) {
+    throw new Error("GC plan is stale");
+  }
+  const cutoff = Date.parse(reviewed.graceBefore);
+  if (!Number.isFinite(cutoff) || cutoff > Date.now() - GRACE_MS) {
+    throw new Error("GC grace cutoff is invalid");
+  }
+  return { reviewed, cutoff: new Date(cutoff) };
+}
+
+export async function applyGarbageCollection(
+  options: GarbageCollectionSource & {
+    planPath: string;
+    approvedPlanSha256: string;
+    maintenanceRoot: string;
+    publicationFrozen: boolean;
+  }
+): Promise<void> {
   if (!options.publicationFrozen) {
     throw new Error(
       "GC requires an explicit publication freeze on every publisher host"
@@ -89,68 +173,54 @@ export async function applyGarbageCollection(options: {
   }
   await withDirectoryLock(
     await maintenanceLockPath(options.maintenanceRoot),
-    async () => {
-      const ledger = PublicationLedgerSchema.parse(
-        await Bun.file(options.ledgerPath).json()
-      );
-      if (!ledger.gcApproved) {
-        throw new Error(
-          "G6 retention activation is not approved in the publication ledger"
+    async () =>
+      await withLedgerLock(options.ledgerPath, async (path) => {
+        const ledger = await checkedLedger(path, options.lockPath);
+        if (!ledger.gcApproved) {
+          throw new Error(
+            "G6 retention activation is not approved in the publication ledger"
+          );
+        }
+        const { reviewed, cutoff } = await readReviewedPlan(
+          options.planPath,
+          options.approvedPlanSha256,
+          ledger
         );
-      }
-      const bytes = await Bun.file(options.planPath).text();
-      if (sha256(bytes) !== digestSchema.parse(options.approvedPlanSha256)) {
-        throw new Error("GC approval digest does not match the reviewed plan");
-      }
-      const reviewed = JSON.parse(bytes);
-      if (
-        reviewed.schemaVersion !== 1 ||
-        reviewed.ledgerSha256 !== sha256(JSON.stringify(ledger))
-      ) {
-        throw new Error("GC plan is stale");
-      }
-      const cutoff = new Date(reviewed.graceBefore);
-      if (
-        !Number.isFinite(cutoff.getTime()) ||
-        cutoff.getTime() > Date.now() - 7 * 24 * 60 * 60 * 1000
-      ) {
-        throw new Error("GC grace cutoff is invalid");
-      }
-      const releases = await Promise.all(
-        protectedDigests(ledger, new Date()).map(async (digest) => ({
-          digest,
-          release: await loadRelease(options.store, digest),
-        }))
-      );
-      const fresh = retentionPlan(releases, await options.store.list(), cutoff);
-      if (
-        JSON.stringify(fresh.retainedReleases) !==
-          JSON.stringify(reviewed.retainedReleases) ||
-        JSON.stringify(fresh.candidates) !== JSON.stringify(reviewed.candidates)
-      ) {
-        throw new Error(
-          "GC inventory or protected releases changed; regenerate and review the plan"
+        const releases = await loadProtectedReleases(
+          options.store,
+          ledger,
+          new Date()
         );
-      }
-      // Re-read immediately before deletion; the documented global publication freeze protects other hosts.
-      if (
-        sha256(
-          JSON.stringify(
-            PublicationLedgerSchema.parse(
-              await Bun.file(options.ledgerPath).json()
-            )
-          )
-        ) !== reviewed.ledgerSha256
-      ) {
-        throw new Error("Publication ledger changed during GC");
-      }
-      for (const object of fresh.candidates) {
-        // biome-ignore lint/performance/noAwaitInLoops: Keep deletion ordered and stop immediately on a provider failure.
-        await options.store.delete(object.key);
-      }
-      process.stdout.write(
-        `${JSON.stringify({ deletedObjects: fresh.candidates.length, deletedBytes: fresh.reclaimableBytes })}\n`
-      );
-    }
+        const fresh = retentionPlan(
+          releases,
+          await checkedInventory(options.store, ledger),
+          cutoff
+        );
+        if (
+          JSON.stringify(fresh.retainedReleases) !==
+            JSON.stringify(reviewed.retainedReleases) ||
+          JSON.stringify(fresh.candidates) !==
+            JSON.stringify(reviewed.candidates)
+        ) {
+          throw new Error(
+            "GC inventory or protected releases changed; regenerate and review the plan"
+          );
+        }
+        const deleteChecked = async (key: string) => {
+          await assertLedgerUnchanged(
+            path,
+            options.lockPath,
+            reviewed.ledgerSha256
+          );
+          await options.store.delete(key);
+        };
+        for (const object of fresh.candidates) {
+          // biome-ignore lint/performance/noAwaitInLoops: Keep deletion ordered and stop immediately on a provider failure.
+          await deleteChecked(object.key);
+        }
+        process.stdout.write(
+          `${JSON.stringify({ deletedObjects: fresh.candidates.length, deletedBytes: fresh.reclaimableBytes })}\n`
+        );
+      })
   );
 }

@@ -23,7 +23,7 @@ export function requireAuthoringRoot(root: string): string {
   return path;
 }
 
-async function canonicalPath(
+export async function canonicalPath(
   path: string,
   missing: string[] = []
 ): Promise<string> {

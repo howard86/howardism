@@ -56,9 +56,12 @@ the read-only keys. No PR-triggered job may receive R2 secrets.
 Stage an indexed article's retirement by deploying it as `unlisted` first. Mark it `local` in a subsequent release and record only previously published locales in `retiredLocales`. The author decides which URLs qualify.
 
 Import into the authoring root, never into `apps/blog/src`. Use the same
-authoring root as `--maintenance-root` for publish and GC: they share one lock,
-and that lock is local to one machine. Publishing content identical to the
-current release is a no-op that returns the same digest.
+authoring root as `--maintenance-root` for publish and GC apply. They share a
+maintenance lock local to one machine. Publishing content identical to the
+current release returns the same digest and updates the same publication ledger
+row. Publish leaves the current pin alone. `content:pin --release DIGEST`
+verifies the release, records it as current in the ledger, and replaces the
+checkout's `apps/blog/content.lock.json`.
 
 Back up what releases don't carry: the raw wiki and the CLI's SQLite state.
 Keep a second copy off the authoring machine. Rehearse a restore by exporting
@@ -128,7 +131,7 @@ release exists.
 
 | Incident                       | Response                                                                              |
 | ------------------------------ | ------------------------------------------------------------------------------------- |
-| Content regression             | Point `content.lock.json` at a retained compatible release and rebuild                |
+| Content regression             | Run `content:pin --release DIGEST` for a retained compatible release and rebuild      |
 | Renderer or schema regression  | Roll application and content back together; an older manifest may not suit newer code |
 | Activation fails               | Redeploy the previous known-good Pages revision and verify its marker and routes      |
 | Build can't read R2            | Keep the running deployment and retry after the repair                                |
@@ -137,12 +140,45 @@ release exists.
 
 ## Retention
 
-GC reads a private, reviewed publication ledger kept beside the checkout
-(`../howardism-content-publication-ledger.json`). Take each release's
-`publishedAt` from the R2 `LastModified` of its manifest, not from local logs.
-The retention windows are operational choices, not provider limits.
+Publish, pin, acceptance, backfill, and GC use the private
+`howardism-content-publication-ledger.json` beside the main Git checkout. Linked
+worktrees share that default. Use `--ledger FILE` on every command for a
+different ledger. Each release's `publishedAt` comes from the R2 manifest's
+`LastModified`. An existing timestamp keeps its fractional seconds when a
+HEAD response reports the same whole second. Publish records new digests as
+candidates. Pin promotes the selected digest and preserves its rollback flag.
+Pin and backfill clear `gcApproved` whenever they change the current digest.
+
+Run the backfill from the checkout whose full content pin you intend to use
+for GC. Load the private bucket's read credentials first.
+
+```sh
+bun apps/cli/src/content/index.ts ledger-backfill
+```
+
+Pass `--seed-git REPO` to use another checkout. Backfill reads distinct full
+release digests from the source checkout's Git history reachable from `HEAD`
+and from its working content lock. It checks all these manifests in R2 before
+merging the results into the ledger. Existing rows outside that history are
+retained. A missing historical manifest is tolerated when its digest already
+has a ledger row and is outside retention. An incomplete Git history, an
+invalid lock, missing metadata, or an unknown or protected missing manifest
+aborts the update.
+
+Both GC modes require the ledger's current digest to match the invoking
+checkout's `apps/blog/content.lock.json`. A new ledger created by publish has
+an unset current digest until pin or backfill sets it. If a pin is interrupted
+between replacing the ledger and the content lock, rerun the intended pin
+before reviewing another GC plan. Both modes also refuse to proceed if R2
+inventory contains a release manifest absent from the ledger, even within the
+seven-day grace period, or a manifest newer than its ledger entry. If
+publishing uploaded that manifest before its ledger write failed, rerun
+publication to record it. Use the checkout whose pin serves production when
+planning and applying GC.
 
 Live GC stays off until stability is observed, a restore is demonstrated and a
-dry-run plan is approved. Before applying a plan, freeze publishing on every
-host, because the lock is local to one machine. A lock older than the retention
-window may need a restore from backup.
+dry-run plan is approved. Before applying a plan, freeze publish, pin, and
+backfill on every host and pause manual edits to the content lock and ledger.
+Apply rechecks the ledger and pin before each delete. Local locks only
+coordinate commands using the same ledger on one machine. A pin older than the
+retention window may need a restore from backup.

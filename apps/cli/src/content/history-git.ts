@@ -36,7 +36,7 @@ async function git(
   return new Uint8Array(bytes);
 }
 
-const gitText = async (repo: string, args: string[]): Promise<string> =>
+export const gitText = async (repo: string, args: string[]): Promise<string> =>
   new TextDecoder().decode(await git(repo, args));
 
 export interface SeedCommit {
