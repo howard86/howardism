@@ -1,3 +1,10 @@
+# [v2.47.0](https://github.com/howard86/howardism/compare/v2.46.0...v2.47.0) (2026-12-12)
+
+## ✨ New Features
+
+- [`928e9f8e`](https://github.com/howard86/howardism/commit/928e9f8e) feat(blog): add the bilingual journal shell and reading preferences
+- [`ef077846`](https://github.com/howard86/howardism/commit/ef077846) feat(blog): connect essays, concept maps, questions and reading paths
+
 # [v2.46.0](https://github.com/howard86/howardism/compare/v2.45.1...v2.46.0) (2026-12-12)
 
 ## ✨ New Features
