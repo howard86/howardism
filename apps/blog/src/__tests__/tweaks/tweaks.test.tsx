@@ -25,7 +25,11 @@ import {
   TweaksProvider,
   useTweaks,
 } from "@/components/tweaks/tweaks-provider";
-import { DEFAULT_TWEAKS, TWEAKS_STORAGE_KEY } from "@/components/tweaks/types";
+import {
+  DEFAULT_TWEAKS,
+  JOURNAL_STORAGE_KEY,
+  TWEAKS_STORAGE_KEY,
+} from "@/components/tweaks/types";
 import { resetReadingStoreCache } from "@/lib/reading-store";
 import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
 
@@ -93,6 +97,30 @@ describe("init-tweaks-script", () => {
       eval(INIT_TWEAKS_SCRIPT);
     }).not.toThrow();
   });
+
+  it("applies merged preferences before hydration", () => {
+    localStorage.setItem(
+      JOURNAL_STORAGE_KEY,
+      JSON.stringify({
+        theme: "sepia",
+        size: "large",
+        leading: "relaxed",
+        measure: "72",
+      })
+    );
+    localStorage.setItem(
+      TWEAKS_STORAGE_KEY,
+      JSON.stringify({ focusMode: true, textSize: "s" })
+    );
+    // biome-ignore lint/security/noGlobalEval: intentional test of inline script
+    eval(INIT_TWEAKS_SCRIPT);
+    const { dataset } = document.documentElement;
+    expect(dataset.theme).toBe("sepia");
+    expect(dataset.textSize).toBe("s");
+    expect(dataset.leading).toBe("relaxed");
+    expect(dataset.measure).toBe("72");
+    expect(dataset.focusMode).toBe("true");
+  });
 });
 
 // ── TweaksProvider ──────────────────────────────────────────────────────────
@@ -117,6 +145,31 @@ function UpdateTweaks() {
   return (
     <button onClick={update} type="button">
       Update tweaks
+    </button>
+  );
+}
+
+function ReflowControls() {
+  const {
+    setFocusMode,
+    setGloss,
+    setLeading,
+    setMeasure,
+    setMode,
+    setTextSize,
+  } = useTweaks();
+  function update() {
+    setMode("sepia");
+    setGloss(true);
+    setTextSize("l");
+    setLeading("relaxed");
+    setMeasure("72");
+    setFocusMode(true);
+    setFocusMode(true);
+  }
+  return (
+    <button onClick={update} type="button">
+      Update reading preferences
     </button>
   );
 }
@@ -265,6 +318,78 @@ describe("tweaks-provider", () => {
       JSON.stringify({ ...DEFAULT_TWEAKS, focusMode: true })
     );
     expect(readStorage().focusMode).toBe(true);
+  });
+
+  it("merges valid journal fields with existing tweaks when either stored record is incomplete", () => {
+    localStorage.setItem(
+      JOURNAL_STORAGE_KEY,
+      JSON.stringify({
+        theme: "sepia",
+        size: "small",
+        lang: "zh-Hant",
+        gloss: true,
+        leading: "compact",
+        measure: "62",
+      })
+    );
+    localStorage.setItem(
+      TWEAKS_STORAGE_KEY,
+      JSON.stringify({
+        mode: "dark",
+        textSize: "bogus",
+        tapToScroll: true,
+        gloss: false,
+      })
+    );
+    expect(readStorage()).toEqual({
+      ...DEFAULT_TWEAKS,
+      mode: "dark",
+      textSize: "s",
+      journalLang: "zh-Hant",
+      leading: "compact",
+      measure: "62",
+      tapToScroll: true,
+    });
+    localStorage.setItem(TWEAKS_STORAGE_KEY, "malformed");
+    expect(readStorage()).toMatchObject({
+      mode: "sepia",
+      journalLang: "zh-Hant",
+      gloss: true,
+    });
+  });
+
+  it("dispatches before reflowing user changes and skips unrelated or repeated changes", () => {
+    const { dataset } = document.documentElement;
+    const snapshots: (string | undefined)[][] = [];
+    function capture() {
+      snapshots.push([
+        dataset.textSize,
+        dataset.leading,
+        dataset.measure,
+        dataset.focusMode,
+      ]);
+    }
+    document.addEventListener("howardism:before-reflow", capture);
+    try {
+      render(
+        <TweaksProvider>
+          <ReflowControls />
+        </TweaksProvider>
+      );
+      expect(snapshots).toEqual([]);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Update reading preferences" })
+      );
+      expect(snapshots).toEqual([
+        ["m", "standard", "67", undefined],
+        ["l", "standard", "67", undefined],
+        ["l", "relaxed", "67", undefined],
+        ["l", "relaxed", "72", undefined],
+      ]);
+      expect(dataset.focusMode).toBe("true");
+    } finally {
+      document.removeEventListener("howardism:before-reflow", capture);
+    }
   });
 });
 

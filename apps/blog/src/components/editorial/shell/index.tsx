@@ -12,27 +12,30 @@ import {
   useId,
   useLayoutEffect,
   useRef,
-  useState,
 } from "react";
 import { flushSync } from "react-dom";
 
-const themes = ["paper", "sepia", "dark"] as const;
-const sizes = ["small", "standard", "large"] as const;
-const leadings = ["compact", "standard", "relaxed"] as const;
-const measures = ["62", "67", "72"] as const;
-const languages = ["en", "zh-Hant"] as const;
-const storageKey = "howardism:journal-preferences";
+import { Avatar } from "@/app/(blog)/(layout)/avatar";
+import { SearchProvider } from "@/components/search/search-provider";
+import { SearchTrigger } from "@/components/search/search-trigger";
+import {
+  TweaksProvider,
+  useOptionalTweaks,
+  useTweaks,
+} from "@/components/tweaks/tweaks-provider";
+import type { JournalLanguage } from "@/components/tweaks/types";
+import {
+  DEFAULT_TWEAKS,
+  JOURNAL_LANGUAGES,
+  LEADINGS,
+  MEASURES,
+  MODES,
+  TEXT_SIZES,
+} from "@/components/tweaks/types";
 
 interface Journal {
   gloss: boolean;
-  lang: (typeof languages)[number];
-}
-
-interface Preferences extends Journal {
-  leading: (typeof leadings)[number];
-  measure: (typeof measures)[number];
-  size: (typeof sizes)[number];
-  theme: (typeof themes)[number];
+  lang: JournalLanguage;
 }
 
 interface LanguageChange {
@@ -40,54 +43,63 @@ interface LanguageChange {
   transition?: ViewTransition;
 }
 
-const defaults: Preferences = {
-  lang: "en",
-  gloss: false,
-  theme: "paper",
-  size: "standard",
-  leading: "standard",
-  measure: "67",
-};
-
 const labels = {
   en: {
     skip: "Skip to content",
     home: "Howardism home",
     nav: "Journal navigation",
-    links: ["Essays & Notes", "Concept Maps", "Open Questions", "Reading List"],
+    links: [
+      "Essays & Notes",
+      "Concept Maps",
+      "Open Questions",
+      "Reading List",
+      "Articles",
+    ],
     language: "Reading language",
     preferences: "Preferences",
     theme: "Theme",
-    themes: ["Paper", "Soft Sepia", "Low-Glare Dark"],
+    themes: ["Paper", "Low-Glare Dark", "Soft Sepia"],
     size: "Type size",
     sizes: ["Small", "Standard", "Large"],
     leading: "Line spacing",
     leadings: ["Compact", "Standard", "Relaxed"],
     measure: "Line width",
+    measures: ["62 ch", "67 ch", "72 ch"],
     gloss: "Show glosses",
+    focus: "Focus mode",
+    exitFocus: "Exit focus mode",
   },
   "zh-Hant": {
     skip: "跳至內容",
     home: "Howardism 首頁",
     nav: "期刊導覽",
-    links: ["文章與筆記", "概念地圖", "開放問題", "閱讀清單"],
+    links: ["文章與筆記", "概念地圖", "開放問題", "閱讀清單", "文章"],
     language: "閱讀語言",
     preferences: "閱讀偏好",
     theme: "主題",
-    themes: ["紙白", "柔和暖褐", "低眩光深色"],
+    themes: ["紙白", "低眩光深色", "柔和暖褐"],
     size: "字級",
     sizes: ["小", "標準", "大"],
     leading: "行距",
     leadings: ["緊密", "標準", "寬鬆"],
     measure: "行寬",
+    measures: ["32 字", "36 字", "40 字"],
     gloss: "顯示詞語註解",
+    focus: "專注模式",
+    exitFocus: "結束專注模式",
   },
 };
 
-const routes = ["/essays", "/concepts", "/open-questions", "/reading-list"];
+const routes = [
+  "/essays",
+  "/concepts",
+  "/open-questions",
+  "/reading-list",
+  "/articles",
+];
 const JournalContext = createContext<Journal>({
-  lang: defaults.lang,
-  gloss: defaults.gloss,
+  lang: DEFAULT_TWEAKS.journalLang,
+  gloss: DEFAULT_TWEAKS.gloss,
 });
 
 export function useJournal(): Journal {
@@ -100,24 +112,6 @@ function readChoice<Value extends string>(
   fallback: Value
 ): Value {
   return choices.find((choice) => choice === value) ?? fallback;
-}
-
-function readPreferences(): Preferences {
-  try {
-    const saved: Partial<Record<keyof Preferences, unknown>> | null =
-      JSON.parse(localStorage.getItem(storageKey) ?? "null");
-
-    return {
-      lang: readChoice(saved?.lang, languages, defaults.lang),
-      gloss: typeof saved?.gloss === "boolean" ? saved.gloss : defaults.gloss,
-      theme: readChoice(saved?.theme, themes, defaults.theme),
-      size: readChoice(saved?.size, sizes, defaults.size),
-      leading: readChoice(saved?.leading, leadings, defaults.leading),
-      measure: readChoice(saved?.measure, measures, defaults.measure),
-    };
-  } catch {
-    return defaults;
-  }
 }
 
 interface ReadingPosition {
@@ -134,6 +128,13 @@ function readingParagraphs(main: HTMLElement) {
       id: element.dataset.journalParagraph || element.id,
     })
   ).filter(({ element, id }) => id && element.getClientRects().length > 0);
+}
+
+function readingEdge(main: HTMLElement, header: HTMLElement) {
+  return (
+    Math.max(0, header.getBoundingClientRect().bottom) +
+    (main.querySelector<HTMLElement>(".er-mobile")?.offsetHeight ?? 0)
+  );
 }
 
 function capturePosition(
@@ -204,32 +205,63 @@ function HeaderLabel({
   );
 }
 
-export function JournalShell({
-  children,
-  search,
-}: {
+interface JournalShellProps {
   children: ReactNode;
   search?: ReactNode;
-}) {
-  const [preferences, setPreferences] = useState(defaults);
+}
+
+export function JournalShell(props: JournalShellProps) {
+  if (useOptionalTweaks()) {
+    return <JournalFrame {...props} />;
+  }
+  return (
+    <TweaksProvider>
+      <JournalFrame {...props} />
+    </TweaksProvider>
+  );
+}
+
+function JournalFrame({ children, search }: JournalShellProps) {
+  const {
+    state,
+    setFocusMode,
+    setGloss,
+    setJournalLang,
+    setLeading,
+    setMeasure,
+    setMode,
+    setTextSize,
+  } = useTweaks();
+  const {
+    focusMode,
+    gloss,
+    journalLang: lang,
+    leading,
+    measure,
+    mode,
+    textSize,
+  } = state;
   const mainId = useId();
   const main = useRef<HTMLElement>(null);
   const header = useRef<HTMLElement>(null);
   const settings = useRef<HTMLDetailsElement>(null);
   const summary = useRef<HTMLElement>(null);
+  const focusExit = useRef<HTMLButtonElement>(null);
+  const focusExitRequested = useRef(false);
   const position = useRef<ReadingPosition | undefined>(undefined);
   const pendingLanguage = useRef<LanguageChange | undefined>(undefined);
-  const currentPreferences = useRef(defaults);
-  const { gloss, lang } = preferences;
+  const currentLang = useRef(lang);
   const text = labels[lang];
 
   useLayoutEffect(() => {
-    const saved = readPreferences();
-    currentPreferences.current = saved;
-    setPreferences(saved);
-  }, []);
+    if (focusMode && focusExitRequested.current) {
+      focusExitRequested.current = false;
+      focusExit.current?.focus({ preventScroll: true });
+    }
+  }, [focusMode]);
 
   useLayoutEffect(() => {
+    currentLang.current = lang;
     const saved = position.current;
     position.current = undefined;
     if (!(saved?.lang === lang && main.current && header.current)) {
@@ -244,10 +276,7 @@ export function JournalShell({
     }
 
     const { height, top } = paragraph.element.getBoundingClientRect();
-    const readingTop = Math.max(
-      0,
-      header.current.getBoundingClientRect().bottom
-    );
+    const readingTop = readingEdge(main.current, header.current);
     const offset = Math.max(saved.offset, 1 - height);
     window.scrollBy({ top: top - readingTop - offset, behavior: "instant" });
   }, [lang]);
@@ -289,23 +318,11 @@ export function JournalShell({
     };
   }, []);
 
-  const updatePreferences = useCallback((update: Partial<Preferences>) => {
-    const next = { ...currentPreferences.current, ...update };
-    currentPreferences.current = next;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      setPreferences(next);
-      return;
-    }
-    setPreferences(next);
-  }, []);
-
   const changeLanguage = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       const trigger = event.currentTarget;
-      const current = currentPreferences.current.lang;
-      const next = readChoice(trigger.value, languages, current);
+      const { current } = currentLang;
+      const next = readChoice(trigger.value, JOURNAL_LANGUAGES, current);
       const pending = pendingLanguage.current;
       if (next === (pending?.lang ?? current)) {
         return;
@@ -326,19 +343,19 @@ export function JournalShell({
       function commit() {
         if (
           pendingLanguage.current !== change ||
-          next === currentPreferences.current.lang
+          next === currentLang.current
         ) {
           return;
         }
         if (main.current && header.current) {
           position.current = capturePosition(
             main.current,
-            Math.max(0, header.current.getBoundingClientRect().bottom),
+            readingEdge(main.current, header.current),
             next
           );
         }
         const focused = document.activeElement;
-        flushSync(() => updatePreferences({ lang: next }));
+        flushSync(() => setJournalLang(next));
         if (
           focused &&
           !focused.isConnected &&
@@ -363,39 +380,38 @@ export function JournalShell({
       commit();
       finish();
     },
-    [updatePreferences]
+    [setJournalLang]
   );
 
-  const changeTheme = useCallback(
-    (theme: Preferences["theme"]) => updatePreferences({ theme }),
-    [updatePreferences]
-  );
-  const changeSize = useCallback(
-    (size: Preferences["size"]) => updatePreferences({ size }),
-    [updatePreferences]
-  );
-  const changeLeading = useCallback(
-    (leading: Preferences["leading"]) => updatePreferences({ leading }),
-    [updatePreferences]
-  );
-  const changeMeasure = useCallback(
-    (measure: Preferences["measure"]) => updatePreferences({ measure }),
-    [updatePreferences]
-  );
   const changeGloss = useCallback(
     (event: ChangeEvent<HTMLInputElement>) =>
-      updatePreferences({ gloss: event.currentTarget.checked }),
-    [updatePreferences]
+      setGloss(event.currentTarget.checked),
+    [setGloss]
   );
+  const changeFocus = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const focused = event.currentTarget.checked;
+      focusExitRequested.current = focused;
+      if (focused && settings.current) {
+        settings.current.open = false;
+      }
+      setFocusMode(focused);
+    },
+    [setFocusMode]
+  );
+  const exitFocus = useCallback(() => {
+    setFocusMode(false);
+    summary.current?.focus({ preventScroll: true });
+  }, [setFocusMode]);
 
-  return (
+  const shell = (
     <JournalContext.Provider value={{ lang, gloss }}>
       <div
         className="journal"
-        data-leading={preferences.leading}
-        data-measure={preferences.measure}
-        data-reading-size={preferences.size}
-        data-theme={preferences.theme}
+        data-leading={leading}
+        data-measure={measure}
+        data-text-size={textSize}
+        data-theme={mode}
         lang={lang}
       >
         <a className="journal-skip" href={`#${mainId}`}>
@@ -403,11 +419,18 @@ export function JournalShell({
         </a>
         <header className="journal-header" ref={header}>
           <div className="journal-bar">
-            <Link aria-label={text.home} className="journal-brand" href="/">
-              Howardism
-            </Link>
+            <div className="journal-brand">
+              <Avatar label={text.home} />
+              <span>Howardism</span>
+            </div>
             <div className="journal-tools">
-              {search}
+              {search === undefined ? (
+                <div className="journal-search-trigger">
+                  <SearchTrigger />
+                </div>
+              ) : (
+                search
+              )}
               <fieldset
                 aria-label={text.language}
                 className="journal-languages"
@@ -445,30 +468,30 @@ export function JournalShell({
                   <PreferenceSelect
                     label={text.theme}
                     names={text.themes}
-                    onChange={changeTheme}
-                    options={themes}
-                    value={preferences.theme}
+                    onChange={setMode}
+                    options={MODES}
+                    value={mode}
                   />
                   <PreferenceSelect
                     label={text.size}
                     names={text.sizes}
-                    onChange={changeSize}
-                    options={sizes}
-                    value={preferences.size}
+                    onChange={setTextSize}
+                    options={TEXT_SIZES}
+                    value={textSize}
                   />
                   <PreferenceSelect
                     label={text.leading}
                     names={text.leadings}
-                    onChange={changeLeading}
-                    options={leadings}
-                    value={preferences.leading}
+                    onChange={setLeading}
+                    options={LEADINGS}
+                    value={leading}
                   />
                   <PreferenceSelect
                     label={text.measure}
-                    names={["62 ch", "67 ch", "72 ch"]}
-                    onChange={changeMeasure}
-                    options={measures}
-                    value={preferences.measure}
+                    names={text.measures}
+                    onChange={setMeasure}
+                    options={MEASURES}
+                    value={measure}
                   />
                   <label className="journal-preference">
                     <span>{text.gloss}</span>
@@ -478,12 +501,27 @@ export function JournalShell({
                       type="checkbox"
                     />
                   </label>
+                  <label className="journal-preference">
+                    <span>{text.focus}</span>
+                    <input
+                      checked={focusMode}
+                      onChange={changeFocus}
+                      type="checkbox"
+                    />
+                  </label>
                 </div>
               </details>
             </div>
             <nav aria-label={text.nav} className="journal-nav">
               {routes.map((route, index) => (
-                <Link href={route} key={route}>
+                <Link
+                  href={
+                    route === "/articles" && lang === "zh-Hant"
+                      ? "/zh-TW/articles"
+                      : route
+                  }
+                  key={route}
+                >
                   <HeaderLabel
                     chinese={labels["zh-Hant"].links[index]}
                     english={labels.en.links[index]}
@@ -494,10 +532,27 @@ export function JournalShell({
             </nav>
           </div>
         </header>
+        {focusMode ? (
+          <button
+            className="journal-exit-focus"
+            data-reader-utility=""
+            onClick={exitFocus}
+            ref={focusExit}
+            type="button"
+          >
+            {text.exitFocus}
+          </button>
+        ) : null}
         <main className="journal-main" id={mainId} ref={main} tabIndex={-1}>
           {children}
         </main>
       </div>
     </JournalContext.Provider>
+  );
+
+  return search === undefined ? (
+    <SearchProvider lang={lang}>{shell}</SearchProvider>
+  ) : (
+    shell
   );
 }

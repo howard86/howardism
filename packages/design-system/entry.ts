@@ -33,3 +33,4 @@ export * from "../../packages/ui/src/components/separator";
 export * from "../../packages/ui/src/components/tabs";
 export * from "../../packages/ui/src/components/textarea";
 export * from "../../packages/ui/src/components/toggle";
+export { ReadingPreview } from "./reading-preview";
