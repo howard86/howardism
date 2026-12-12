@@ -122,18 +122,15 @@ describe("init-tweaks-script", () => {
     expect(dataset.focusMode).toBe("true");
   });
 
-  it("uses journal choices instead of incidental legacy article defaults", () => {
+  it("uses journal choices when article theme and size are missing", () => {
     localStorage.setItem(
       JOURNAL_STORAGE_KEY,
       JSON.stringify({ theme: "sepia", size: "large" })
     );
-    const legacy = {
-      focusMode: false,
-      mode: "light",
-      tapToScroll: true,
-      textSize: "m",
-    };
-    localStorage.setItem(TWEAKS_STORAGE_KEY, JSON.stringify(legacy));
+    localStorage.setItem(
+      TWEAKS_STORAGE_KEY,
+      JSON.stringify({ focusMode: false, tapToScroll: true })
+    );
     // biome-ignore lint/security/noGlobalEval: intentional test of inline script
     eval(INIT_TWEAKS_SCRIPT);
     const { dataset } = document.documentElement;
@@ -147,8 +144,29 @@ describe("init-tweaks-script", () => {
 
     localStorage.setItem(
       TWEAKS_STORAGE_KEY,
-      JSON.stringify({ ...DEFAULT_TWEAKS, ...legacy })
+      JSON.stringify({ ...DEFAULT_TWEAKS, tapToScroll: true })
     );
+    expect(readStorage()).toEqual({ ...DEFAULT_TWEAKS, tapToScroll: true });
+  });
+
+  it("preserves legacy article choices reset to light and medium", () => {
+    localStorage.setItem(
+      JOURNAL_STORAGE_KEY,
+      JSON.stringify({ theme: "sepia", size: "large" })
+    );
+    const legacy = {
+      focusMode: false,
+      mode: "light",
+      tapToScroll: true,
+      textSize: "m",
+    };
+    localStorage.setItem(TWEAKS_STORAGE_KEY, JSON.stringify(legacy));
+
+    // biome-ignore lint/security/noGlobalEval: intentional test of inline script
+    eval(INIT_TWEAKS_SCRIPT);
+    const { dataset } = document.documentElement;
+    expect(dataset.theme).toBe("light");
+    expect(dataset.textSize).toBe("m");
     expect(readStorage()).toMatchObject(legacy);
   });
 });
