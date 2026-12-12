@@ -1,3 +1,26 @@
 # Howardism blog
 
 From the repository root, run `bun install` and `bun run content:prepare`, then `bun run --cwd apps/blog dev`. The default sample supports local development. The production Pages site serves the curated release at `www.howard86.com`.
+
+## Offline reading
+
+Run `bun run test:offline` from the repository root with Chrome installed. This rebuilds the static export, signs it with a disposable in-memory Ed25519 key and tests offline navigation and Shelf transfer in isolated browser profiles.
+
+The Pages workflow enables offline reading when `OFFLINE_PUBLIC_KEYS` is configured in the `github-pages` environment. Run this once in a private terminal for initial setup. It sends the private PKCS8 key directly to the environment secret and prints no key material.
+
+```sh
+(
+  set -euo pipefail
+  set +x
+  key=$(openssl genpkey -algorithm Ed25519)
+  public=$(printf '%s\n' "$key" | openssl pkey -pubout -outform DER | openssl base64 -A)
+  printf '%s\n' "$key" | openssl pkcs8 -topk8 -nocrypt -outform DER | openssl base64 -A |
+    gh secret set OFFLINE_PRIVATE_KEY --env github-pages --repo howard86/howardism
+  gh variable set OFFLINE_KID --body reader-1 --env github-pages --repo howard86/howardism
+  gh variable set OFFLINE_PUBLIC_KEYS --body "{\"reader-1\":\"$public\"}" --env github-pages --repo howard86/howardism
+)
+```
+
+For rotation, add the new key ID and base64 SPKI public key to the existing JSON map and deploy it before switching the private key and `OFFLINE_KID`. Keep earlier public keys while readers need to import old bundles. Removing a key withdraws trust in its signed content.
+
+The Pages job publishes signed `.howardism` downloads as versioned GitHub Release assets before deploying the corresponding site. Shelf exports include personal reading history. Share the archive downloads when you want to share only public articles.
