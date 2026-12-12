@@ -1,5 +1,6 @@
 import { ReadingList } from "@/components/editorial/hubs/reading";
 import { getJournalSources } from "@/lib/editorial/loader";
+import { getJournalPaths } from "@/lib/editorial/paths";
 import { journalMetadata } from "../metadata";
 
 export const metadata = journalMetadata(
@@ -9,5 +10,9 @@ export const metadata = journalMetadata(
 );
 
 export default async function ReadingListPage() {
-  return <ReadingList sources={await getJournalSources()} />;
+  const [sources, paths] = await Promise.all([
+    getJournalSources(),
+    getJournalPaths(),
+  ]);
+  return <ReadingList paths={paths} sources={sources} />;
 }

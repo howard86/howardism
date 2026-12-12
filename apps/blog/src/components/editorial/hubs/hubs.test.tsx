@@ -6,6 +6,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { TWEAKS_STORAGE_KEY } from "@/components/tweaks/types";
 import { JournalShell } from "../shell";
 import { ConceptMap } from "./concepts";
 import { Essays, Paths } from "./index";
@@ -14,6 +15,7 @@ import { ReadingList } from "./reading";
 afterEach(() => {
   cleanup();
   localStorage.removeItem("howardism:journal-preferences");
+  localStorage.removeItem(TWEAKS_STORAGE_KEY);
 });
 
 const featured = {
@@ -141,6 +143,21 @@ test("reading list links to Shelf and keeps URL-less wiki citations usable", () 
   render(
     <JournalShell>
       <ReadingList
+        paths={[
+          {
+            id: "evidence",
+            title: { en: "Evidence", "zh-TW": "證據" },
+            steps: [featured, original].map((article) => ({
+              article,
+              note: { en: "Review", "zh-TW": "複習" },
+              section: { id: "intro", title: "Introduction" },
+              translatedSection:
+                article === featured
+                  ? { id: "intro", title: "介紹" }
+                  : undefined,
+            })),
+          },
+        ]}
         sources={[
           {
             articles: [featured],
@@ -162,7 +179,11 @@ test("reading list links to Shelf and keeps URL-less wiki citations usable", () 
   expect(
     screen.getByRole("heading", { name: "Source without a URL" })
   ).toBeTruthy();
-  expect(screen.getByText("English article").getAttribute("href")).toBe(
-    "/articles/english"
+  expect(
+    screen.getByRole("link", { name: "English article" }).getAttribute("href")
+  ).toBe("/articles/english");
+  fireEvent.click(screen.getByRole("button", { name: "繁體中文" }));
+  expect(screen.getByText("介紹").closest("a")?.getAttribute("href")).toBe(
+    "/zh-TW/articles/featured#intro"
   );
 });
