@@ -45,7 +45,7 @@ test("the journal layout exposes search and the discovery routes render their hu
   fireEvent.keyDown(window, { key: "/" });
   const search = within(screen.getByRole("dialog", { name: "Search" }));
   const field = search.getByRole("searchbox");
-  expect(field).toBe(document.activeElement);
+  expect(document.activeElement).toBe(field);
   fireEvent.change(field, { target: { value: essays[0].title.en } });
   expect(
     await search.findByRole("link", { name: `${essays[0].title.en} Essay` })
