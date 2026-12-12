@@ -27,6 +27,31 @@ describe("expandRedirects", () => {
     }
   });
 
+  it("sends retired examples to hubs and wiki details to canonical articles", () => {
+    expect(expanded).toContainEqual({
+      source: "/open-questions",
+      destination: "/questions",
+    });
+    expect(expanded).toContainEqual({
+      source: "/essays/when-a-signal-earns-trust",
+      destination: "/essays",
+    });
+    expect(expanded).toContainEqual({
+      source: "/concepts/bounded-rationality",
+      destination: "/concepts",
+    });
+    for (const hub of ["essays", "concepts"]) {
+      const details = expanded.filter(
+        ({ source, destination }) =>
+          source.startsWith(`/${hub}/`) && destination.startsWith("/articles/")
+      );
+      expect(details.length).toBeGreaterThan(0);
+      for (const { source, destination } of details) {
+        expect(destination).toBe(source.replace(`/${hub}/`, "/articles/"));
+      }
+    }
+  });
+
   it("expands moc-:domain per domain", () => {
     expect(expanded).toContainEqual({
       source: "/articles/moc-agent-systems",

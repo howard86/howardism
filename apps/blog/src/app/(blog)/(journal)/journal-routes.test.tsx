@@ -1,176 +1,98 @@
 import { afterEach, expect, test } from "bun:test";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
-import { editorialDataset } from "@/lib/editorial/dataset";
-import ConceptPage, {
-  generateStaticParams as conceptParams,
-} from "./concepts/[slug]/page";
-import ConceptsPage from "./concepts/page";
-import EssayPage, {
-  generateStaticParams as essayParams,
-} from "./essays/[slug]/page";
-import EssaysPage from "./essays/page";
-import JournalLayout, { metadata } from "./layout";
-import QuestionsPage from "./open-questions/page";
-import PathsPage from "./paths/page";
-import ReadingListPage from "./reading-list/page";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { getArticlesByTag } from "../articles/service";
+import ConceptDomainPage, {
+  generateMetadata,
+  generateStaticParams,
+} from "./concepts/domain/[domain]/page";
+import ConceptsPage, { metadata as conceptsMetadata } from "./concepts/page";
+import EssaysPage, { metadata as essaysMetadata } from "./essays/page";
+import JournalLayout, { metadata as journalMetadata } from "./layout";
+import { metadata as pathsMetadata } from "./paths/page";
+import ReadingListPage, { metadata as listMetadata } from "./reading-list/page";
 
-const { concepts, essays, openQuestions, readingPaths, sources } =
-  editorialDataset;
+afterEach(cleanup);
 
-afterEach(() => {
-  cleanup();
-  localStorage.removeItem("howardism:journal-preferences");
-});
-
-test("sample journal routes stay out of search indexes", () => {
-  expect(metadata.robots.index).toBe(false);
-});
-
-test("the journal layout exposes the discovery pages and the routes render their hubs", () => {
-  const { rerender } = render(
-    <JournalLayout>
-      <EssaysPage />
-    </JournalLayout>
+test("the essays entry point reads the Journal manifest and links every visible wiki essay once", async () => {
+  const [page, essays] = await Promise.all([
+    EssaysPage(),
+    getArticlesByTag("Essay"),
+  ]);
+  render(<JournalLayout>{page}</JournalLayout>);
+  const links = within(screen.getByRole("main"))
+    .getAllByRole("link")
+    .map((link) => link.getAttribute("href"))
+    .filter((href) => href?.startsWith("/articles/"));
+  expect(links.sort()).toEqual(
+    essays.map(({ slug }) => `/articles/${slug}`).sort()
   );
+});
+
+test("the journal and its visible concept domains expose the static route entry points", async () => {
+  const params = await generateStaticParams();
+  expect(params.length).toBeGreaterThan(0);
+  const { rerender } = render(
+    <JournalLayout>{await ConceptsPage()}</JournalLayout>
+  );
+  const domains = within(
+    screen.getByRole("navigation", { name: "Concept domains" })
+  );
+  expect(
+    domains.getAllByRole("link").map((link) => link.getAttribute("href"))
+  ).toEqual(params.map(({ domain }) => `/concepts/domain/${domain}`));
   const nav = within(
     screen.getByRole("navigation", { name: "Journal navigation" })
   );
-  const hubNav = within(
-    screen.getByRole("navigation", { name: "Explore the journal" })
-  );
-
-  for (const [name, href] of [
-    ["Essays & Notes", "/essays"],
-    ["Concept Maps", "/concepts"],
-    ["Open Questions", "/open-questions"],
-    ["Reading List", "/reading-list"],
-  ]) {
-    expect(nav.getByRole("link", { name }).getAttribute("href")).toBe(href);
-  }
   expect(
-    hubNav.getByRole("link", { name: "Reading paths" }).getAttribute("href")
+    nav.getByRole("link", { name: "Open Questions" }).getAttribute("href")
+  ).toBe("/questions");
+  expect(
+    nav.getByRole("link", { name: "Reading Paths" }).getAttribute("href")
   ).toBe("/paths");
 
-  for (const [Page, heading] of [
-    [EssaysPage, "Essays"],
-    [ConceptsPage, "Concepts"],
-    [QuestionsPage, "Open questions"],
-    [PathsPage, "Reading paths"],
-    [ReadingListPage, "Reading list"],
+  const route = { params: Promise.resolve(params[0]) };
+  rerender(<JournalLayout>{await ConceptDomainPage(route)}</JournalLayout>);
+  expect(screen.getByRole("searchbox")).toBeTruthy();
+  expect(await generateMetadata(route)).toMatchObject({
+    alternates: {
+      canonical: expect.stringContaining(
+        `/concepts/domain/${params[0].domain}`
+      ),
+    },
+  });
+  await expect(
+    ConceptDomainPage({ params: Promise.resolve({ domain: "invalid-domain" }) })
+  ).rejects.toThrow();
+
+  rerender(<JournalLayout>{await ReadingListPage()}</JournalLayout>);
+  expect(
+    screen.getByRole("link", { name: "Your Shelf" }).getAttribute("href")
+  ).toBe("/shelf");
+});
+
+test("hub metadata carries each canonical, social description and both site feeds under noindex", () => {
+  expect(journalMetadata.robots).toEqual({ index: false, follow: true });
+  for (const [path, metadata] of [
+    ["/essays", essaysMetadata],
+    ["/concepts", conceptsMetadata],
+    ["/paths", pathsMetadata],
+    ["/reading-list", listMetadata],
   ] as const) {
-    rerender(
-      <JournalLayout>
-        <Page />
-      </JournalLayout>
-    );
-    expect(
-      screen.getByRole("heading", { level: 1, name: heading })
-    ).toBeTruthy();
-  }
-  for (const source of sources) {
-    expect(
-      document
-        .getElementById(source.id)
-        ?.querySelector("a")
-        ?.getAttribute("href")
-    ).toBe(source.url);
-  }
-});
-
-test("every published concept has a statically generated detail page", async () => {
-  expect(conceptParams()).toEqual(concepts.map(({ id }) => ({ slug: id })));
-  const { rerender } = render(
-    <JournalLayout>
-      <ConceptsPage />
-    </JournalLayout>
-  );
-  const indexLinks = new Set(
-    within(screen.getByRole("main"))
-      .getAllByRole("link")
-      .map((link) => link.getAttribute("href"))
-  );
-  for (const { id, title } of concepts) {
-    expect(indexLinks.has(`/concepts/${id}`)).toBe(true);
-    rerender(
-      <JournalLayout>
-        {await ConceptPage({ params: Promise.resolve({ slug: id }) })}
-      </JournalLayout>
-    );
-    expect(
-      screen.getByRole("heading", { level: 1, name: title.en })
-    ).toBeTruthy();
-  }
-});
-
-test("question and reading-path links resolve to published passages in both languages", async () => {
-  expect(essayParams()).toEqual(essays.map(({ id }) => ({ slug: id })));
-  const { rerender } = render(
-    <JournalLayout>
-      <QuestionsPage />
-    </JournalLayout>
-  );
-  const links = () =>
-    within(screen.getByRole("main"))
-      .getAllByRole("link")
-      .map((link) => link.getAttribute("href") ?? "")
-      .filter((href) => href.startsWith("/essays/"));
-  const questionLinks = links();
-  expect(questionLinks).toEqual(
-    openQuestions.map(
-      ({ anchor }) => `/essays/${anchor.essayId}#${anchor.paragraphId}`
-    )
-  );
-  rerender(
-    <JournalLayout>
-      <PathsPage />
-    </JournalLayout>
-  );
-  const pathLinks = links();
-  expect(pathLinks).toEqual(
-    readingPaths.flatMap(({ steps }) =>
-      steps.map(
-        ({ anchor }) => `/essays/${anchor.essayId}#${anchor.paragraphId}`
-      )
-    )
-  );
-
-  for (const essay of essays) {
-    const page = await EssayPage({
-      params: Promise.resolve({ slug: essay.id }),
+    const canonical = metadata.alternates?.canonical;
+    expect(new URL(String(canonical)).pathname).toBe(path);
+    expect(metadata.robots).toBeUndefined();
+    expect(metadata.openGraph).toMatchObject({
+      title: metadata.title,
+      description: metadata.description,
+      url: canonical,
     });
-    rerender(<JournalLayout>{page}</JournalLayout>);
-    const paragraphs = essay.sections.flatMap(
-      ({ paragraphs: entries }) => entries
-    );
-    const prefix = `/essays/${essay.id}#`;
-    const anchors = [...questionLinks, ...pathLinks]
-      .filter((href) => href.startsWith(prefix))
-      .map((href) => href.slice(prefix.length));
-
-    for (const locale of ["en", "zh-Hant"] as const) {
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: locale === "en" ? "English" : "繁體中文",
-        })
-      );
-      expect(
-        screen.getByRole("heading", { level: 1, name: essay.title[locale] })
-      ).toBeTruthy();
-      for (const id of anchors) {
-        const paragraph = paragraphs.find((entry) => entry.id === id);
-        if (!paragraph) {
-          throw new Error(`Unknown passage ${id}`);
-        }
-        expect(document.getElementById(id)?.textContent).toContain(
-          paragraph.text[locale]
-        );
-      }
-    }
+    expect(metadata.twitter).toMatchObject({
+      title: metadata.title,
+      description: metadata.description,
+    });
+    expect(metadata.alternates?.types).toEqual({
+      "application/rss+xml": "/rss/feed.xml",
+      "application/feed+json": "/rss/feed.json",
+    });
   }
 });
