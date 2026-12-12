@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
 import { Paths } from "@/components/editorial/hubs";
+import { getJournalPaths } from "@/lib/editorial/paths";
+import { journalMetadata } from "../metadata";
 
-export const metadata: Metadata = {
-  title: "Reading Paths",
-  alternates: { canonical: "/paths" },
-};
+export const metadata = journalMetadata(
+  "/paths",
+  "Reading Paths",
+  "Curated reading sequences through sections of the Howardism wiki, with notes in English and Traditional Chinese."
+);
 
-export default function PathsPage() {
-  return <Paths />;
+export default async function PathsPage() {
+  return <Paths paths={await getJournalPaths()} />;
 }

@@ -1,222 +1,168 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import {
-  act,
   cleanup,
   fireEvent,
   render,
   screen,
   within,
 } from "@testing-library/react";
-import { editorialDataset } from "@/lib/editorial/dataset";
 import { JournalShell } from "../shell";
-import { Concept, Concepts, Essays, Paths, Questions } from "./index";
-
-const { concepts, essays, openQuestions, readingPaths } = editorialDataset;
-const defaultUrl = window.location.href;
-const openQuestionsUrl = "http://localhost/open-questions";
-const domainHeading = "Domain";
-const statusHeading = "Status";
-
-function setUrl(url: URL | string) {
-  const browser = window as unknown as {
-    happyDOM: { setURL: (next: string) => void };
-  };
-  browser.happyDOM.setURL(String(url));
-}
-
-function questionRows() {
-  return Array.from(
-    document.querySelectorAll(".editorial-hub__question"),
-    ({ id }) => id
-  );
-}
+import { ConceptMap } from "./concepts";
+import { Essays, Paths } from "./index";
+import { ReadingList } from "./reading";
 
 afterEach(() => {
   cleanup();
   localStorage.removeItem("howardism:journal-preferences");
-  setUrl(defaultUrl);
 });
 
-describe("editorial discovery hubs", () => {
-  it("links the journal hubs and archive, and shows Chinese copy and glosses", () => {
-    const [essay] = essays;
-    if (!essay) {
-      throw new Error("The essay hub needs a published essay");
-    }
+const featured = {
+  description: "A featured article.",
+  slug: "featured",
+  title: "Featured article",
+  translatedDescription: "精選文章摘要。",
+  translatedTitle: "精選文章",
+};
+const original = {
+  description: "An English article.",
+  slug: "english",
+  title: "English article",
+};
 
-    render(
-      <JournalShell>
-        <Essays />
-      </JournalShell>
-    );
-    fireEvent.click(screen.getByRole("button", { name: "繁體中文" }));
-
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("論文");
-    expect(
-      screen
-        .getByRole("link", { name: essay.title["zh-Hant"] })
-        .getAttribute("href")
-    ).toBe(`/essays/${essay.id}`);
-    const preferences = screen.getByText("閱讀偏好").closest("summary");
-    if (!preferences) {
-      throw new Error("Missing preferences disclosure");
-    }
-    fireEvent.click(preferences);
-    fireEvent.click(screen.getByRole("checkbox", { name: "顯示詞語註解" }));
-    expect(screen.getByText(essay.title.en).getAttribute("lang")).toBe("en");
-
-    const main = within(screen.getByRole("main"));
-    expect(
-      main.getByRole("link", { name: "瀏覽筆記索引" }).getAttribute("href")
-    ).toBe("/articles");
-    const links = within(
-      main.getByRole("navigation", { name: "探索期刊" })
-    ).getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "/concepts",
-      "/open-questions",
-      "/paths",
-    ]);
+test("essays list featured links first and localize only available articles", () => {
+  render(
+    <JournalShell>
+      <Essays featured={[featured]} remaining={[original]} />
+    </JournalShell>
+  );
+  const lists = within(screen.getByRole("main")).getAllByRole("list");
+  expect(within(lists[0]).getByRole("link").getAttribute("href")).toBe(
+    "/articles/featured"
+  );
+  expect(within(lists[1]).getByRole("link").getAttribute("href")).toBe(
+    "/articles/english"
+  );
+  fireEvent.click(screen.getByRole("button", { name: "繁體中文" }));
+  expect(
+    within(lists[0])
+      .getByRole("link", { name: "精選文章" })
+      .getAttribute("href")
+  ).toBe("/zh-TW/articles/featured");
+  const fallback = within(lists[1]).getByRole("link", {
+    name: "English article",
   });
+  expect(fallback.getAttribute("href")).toBe("/articles/english");
+  expect(fallback.getAttribute("lang")).toBe("en");
+});
 
-  it("provides the domain anchors and links directed concept relations", () => {
-    const { rerender } = render(<Concepts />);
-    const jump = within(
-      screen.getByRole("navigation", { name: "Jump to a domain" })
-    );
-    for (const link of jump.getAllByRole("link")) {
-      const fragment = link.getAttribute("href")?.slice(1);
-      expect(fragment && document.getElementById(fragment)).toBeTruthy();
-    }
+test("paths keep the selected language for notes and fall back per section", () => {
+  const note = { en: "Compare the evidence.", "zh-TW": "比較證據。" };
+  render(
+    <JournalShell>
+      <Paths
+        paths={[
+          {
+            id: "curated",
+            title: { en: "Evidence", "zh-TW": "證據" },
+            steps: [
+              {
+                article: featured,
+                note,
+                section: { id: "examples", title: "Examples" },
+                translatedSection: { id: "實例", title: "實例" },
+              },
+              {
+                article: featured,
+                note,
+                section: { id: "results", title: "Results" },
+              },
+            ],
+          },
+        ]}
+      />
+    </JournalShell>
+  );
+  const list = within(screen.getByRole("list"));
+  const hrefs = () =>
+    list.getAllByRole("link").map((link) => link.getAttribute("href"));
+  expect(hrefs()).toEqual([
+    "/articles/featured#examples",
+    "/articles/featured#results",
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "繁體中文" }));
+  expect(hrefs()).toEqual([
+    `/zh-TW/articles/featured#${encodeURIComponent("實例")}`,
+    "/articles/featured#results",
+  ]);
+  expect(screen.getByRole("heading", { name: "證據" })).toBeTruthy();
+  expect(list.getAllByText(note["zh-TW"])).toHaveLength(2);
+});
 
-    const [source] = concepts;
-    const target = concepts.find(
-      ({ id }) => id === source?.relations[0]?.targetId
-    );
-    if (!(source && target)) {
-      throw new Error("The concept hub needs a directed relation");
-    }
-    const sourceHref = `/concepts/${source.id}`;
-    expect(
-      screen.getByRole("link", { name: source.title.en }).getAttribute("href")
-    ).toBe(sourceHref);
-
-    rerender(<Concept slug={source.id} />);
-    const outgoing = screen.getByRole("heading", {
-      name: "From this concept",
-    }).parentElement;
-    expect(outgoing?.querySelector("li a")?.getAttribute("href")).toBe(
-      `/concepts/${target.id}`
-    );
-
-    rerender(<Concept slug={target.id} />);
-    const incoming = screen.getByRole("heading", {
-      name: "Toward this concept",
-    }).parentElement;
-    expect(incoming?.querySelector(`a[href="${sourceHref}"]`)).toBeTruthy();
+test("a domain map filters by either title and retains cross-domain and questions links", () => {
+  render(
+    <JournalShell>
+      <ConceptMap
+        group={{
+          domain: "agent-systems",
+          concepts: [
+            { ...featured, incoming: [], outgoing: [original] },
+            {
+              description: "Another concept.",
+              slug: "another",
+              title: "Another",
+              incoming: [],
+              outgoing: [],
+            },
+          ],
+          questionCount: 2,
+        }}
+      />
+    </JournalShell>
+  );
+  const main = within(screen.getByRole("main"));
+  expect(
+    main.getByRole("link", { name: "Open Questions (2)" }).getAttribute("href")
+  ).toBe("/questions?domain=agent-systems");
+  const filter = main.getByRole("searchbox", {
+    name: "Filter concepts by title",
   });
+  fireEvent.change(filter, { target: { value: "精選" } });
+  expect(main.getByRole("status").textContent).toBe("1 concept");
+  expect(main.queryByRole("heading", { name: "Another" })).toBeNull();
+  fireEvent.click(main.getByText("Connections (1)"));
+  expect(main.getByText("English article").getAttribute("href")).toBe(
+    "/articles/english"
+  );
+  fireEvent.change(filter, { target: { value: "absent" } });
+  expect(main.getByRole("status").textContent).toBe("No concepts found.");
+});
 
-  it("intersects domain and status filters and reveals an excluded deep link", () => {
-    setUrl(openQuestionsUrl);
-    const [wanted] = openQuestions;
-    const domain = concepts.find(({ id }) =>
-      wanted?.conceptIds.includes(id)
-    )?.domain;
-    const excluded = openQuestions.find(
-      ({ status }) => status !== wanted?.status
-    );
-    if (!(wanted && domain && excluded)) {
-      throw new Error(
-        "Question discovery needs two statuses and a linked concept"
-      );
-    }
-    const expected = openQuestions.filter(
-      (question) =>
-        question.status === wanted.status &&
-        concepts.some(
-          (concept) =>
-            concept.domain === domain &&
-            question.conceptIds.includes(concept.id)
-        )
-    );
-
-    render(<Questions />);
-    const domainFilter =
-      screen.getByLabelText<HTMLSelectElement>(domainHeading);
-    const statusFilter =
-      screen.getByLabelText<HTMLSelectElement>(statusHeading);
-    fireEvent.change(domainFilter, { target: { value: domain } });
-    fireEvent.change(statusFilter, { target: { value: wanted.status } });
-    expect(questionRows()).toEqual(expected.map(({ id }) => id));
-    expect(document.getElementById(excluded.id)).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(questionRows()).toHaveLength(openQuestions.length);
-    fireEvent.change(statusFilter, { target: { value: wanted.status } });
-    const target = new URL(`#${excluded.id}`, openQuestionsUrl);
-    act(() => {
-      setUrl(target);
-      window.dispatchEvent(new Event("hashchange"));
-    });
-    expect(domainFilter.value).toBe("");
-    expect(statusFilter.value).toBe("");
-    const anchored = document.getElementById(excluded.id);
-    expect(
-      anchored?.querySelector(
-        `a[href="/essays/${excluded.anchor.essayId}#${excluded.anchor.paragraphId}"]`
-      )
-    ).toBeTruthy();
-    expect(
-      screen
-        .getByRole("link", { name: "Questions from the notes" })
-        .getAttribute("href")
-    ).toBe("/questions");
-  });
-
-  it("reopens a filtered question from a search result on the same page", () => {
-    setUrl(openQuestionsUrl);
-    const [question] = openQuestions;
-    const filter = openQuestions.find(
-      ({ status }) => status !== question?.status
-    )?.status;
-    if (!(question && filter)) {
-      throw new Error("Question discovery needs two statuses");
-    }
-
-    render(
-      <>
-        <a
-          href={`/open-questions#${question.id}`}
-          onClick={(event) => event.preventDefault()}
-        >
-          Search result
-        </a>
-        <Questions />
-      </>
-    );
-    fireEvent.change(screen.getByLabelText(statusHeading), {
-      target: { value: filter },
-    });
-    expect(document.getElementById(question.id)).toBeNull();
-
-    fireEvent.click(screen.getByRole("link", { name: "Search result" }));
-    expect(document.getElementById(question.id)).toBeTruthy();
-  });
-
-  it("links each reading step to its essay paragraph in sequence", () => {
-    render(<Paths />);
-    const [path] = readingPaths;
-    if (!path) {
-      throw new Error("The paths hub needs a published path");
-    }
-
-    const steps = document.getElementById(path.id)?.querySelectorAll("ol a");
-    expect(
-      Array.from(steps ?? [], (step) => step.getAttribute("href"))
-    ).toEqual(
-      path.steps.map(
-        ({ anchor }) => `/essays/${anchor.essayId}#${anchor.paragraphId}`
-      )
-    );
-  });
+test("reading list links to Shelf and keeps URL-less wiki citations usable", () => {
+  render(
+    <JournalShell>
+      <ReadingList
+        sources={[
+          {
+            articles: [featured],
+            kind: "Paper",
+            title: "Published source",
+            url: "https://example.com/paper",
+          },
+          { articles: [original], kind: "Note", title: "Source without a URL" },
+        ]}
+      />
+    </JournalShell>
+  );
+  expect(
+    screen.getByRole("link", { name: "Your Shelf" }).getAttribute("href")
+  ).toBe("/shelf");
+  expect(
+    screen.getByRole("link", { name: "Published source" }).getAttribute("href")
+  ).toBe("https://example.com/paper");
+  expect(
+    screen.getByRole("heading", { name: "Source without a URL" })
+  ).toBeTruthy();
+  expect(screen.getByText("English article").getAttribute("href")).toBe(
+    "/articles/english"
+  );
 });
