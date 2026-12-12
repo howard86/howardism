@@ -148,6 +148,83 @@ test("backfill skips known retired manifests and fails on unknown missing manife
   }
 });
 
+test("backfill rejects missing manifests that the new current release protects", async () => {
+  const repo = await mkdtemp(resolve(tmpdir(), "content-ledger-test-"));
+  try {
+    const lockPath = resolve(repo, CONTENT_LOCK_PATH);
+    const ledgerPath = resolve(repo, "ledger.json");
+    const oldCurrent = "f".repeat(64);
+    const previous = Array.from({ length: 11 }, (_, index) => ({
+      digest: (index + 1).toString(16).padStart(64, "0"),
+      publishedAt: new Date(Date.UTC(2024, 0, 20 - index)).toISOString(),
+      candidate: false,
+      rollback: false,
+    }));
+    const [newCurrent] = previous;
+    const eleventh = previous.at(-1);
+    if (eleventh === undefined) {
+      throw new Error("missing eleventh release");
+    }
+    const lockJson = (releaseSha256: string) =>
+      JSON.stringify({ schemaVersion: 1, releaseSha256 });
+    await Bun.write(lockPath, lockJson(newCurrent.digest));
+    await Bun.write(
+      ledgerPath,
+      JSON.stringify({
+        current: oldCurrent,
+        gcApproved: true,
+        releases: [
+          {
+            digest: oldCurrent,
+            publishedAt: "2023-01-01T00:00:00.000Z",
+            candidate: false,
+            rollback: false,
+          },
+          ...previous,
+        ],
+      })
+    );
+    const readGit = (_repo: string, args: string[]) => {
+      if (args[0] === "rev-parse") {
+        return Promise.resolve("false\n");
+      }
+      if (args[0] === "rev-list") {
+        return Promise.resolve(
+          [newCurrent.digest, eleventh.digest]
+            .map((digest) => `${digest} ${CONTENT_LOCK_PATH}`)
+            .join("\n")
+        );
+      }
+      return Promise.resolve(lockJson(args[2]));
+    };
+    const before = await Bun.file(ledgerPath).text();
+    await expect(
+      backfillPublicationLedger(
+        {
+          repo,
+          ledgerPath,
+          store: {
+            head(key: string) {
+              if (key === releaseKey(eleventh.digest)) {
+                return Promise.resolve(null);
+              }
+              return Promise.resolve({
+                bytes: 5,
+                sha256: "",
+                modifiedAt: newCurrent.publishedAt,
+              });
+            },
+          },
+        },
+        readGit
+      )
+    ).rejects.toThrow(eleventh.digest);
+    expect(await Bun.file(ledgerPath).text()).toBe(before);
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
+});
+
 test("ledger path override is resolved without consulting Git", async () => {
   const path = resolve(tmpdir(), "custom-ledger.json");
   expect(await resolveLedgerPath(path, "/nonexistent")).toBe(

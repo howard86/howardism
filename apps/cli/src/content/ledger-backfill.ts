@@ -52,18 +52,16 @@ export async function backfillPublicationLedger(
       const bytes = await readGit(repo, ["cat-file", "blob", oid]);
       return ContentLockSchema.parse(JSON.parse(bytes)).releaseSha256;
     });
-    const retained = new Set(protectedDigests(ledger, new Date()));
-    const retired = new Set(
-      ledger.releases
-        .filter(({ digest }) => digest !== current && !retained.has(digest))
-        .map(({ digest }) => digest)
-    );
+    const known = new Set(ledger.releases.map(({ digest }) => digest));
     const releases = await runWithConcurrency(
       [...new Set([current, ...historical])],
       8,
       async (digest) => {
         const publishedAt = await findManifestPublishedAt(store, digest);
-        if (publishedAt === null && !retired.has(digest)) {
+        if (
+          publishedAt === null &&
+          (digest === current || !known.has(digest))
+        ) {
           throw new Error(`Missing R2 manifest for release ${digest}`);
         }
         return { digest, publishedAt };
@@ -80,6 +78,14 @@ export async function backfillPublicationLedger(
       }
     }
     setCurrentRelease(ledger, current);
+    // Missing manifests may only be skipped when they stay retired in the
+    // ledger as it will be written; otherwise GC would need to load them.
+    const retained = new Set(protectedDigests(ledger, new Date()));
+    for (const { digest, publishedAt } of releases) {
+      if (publishedAt === null && retained.has(digest)) {
+        throw new Error(`Missing R2 manifest for release ${digest}`);
+      }
+    }
     await writePublicationLedger(path, ledger);
     return { current, releases: ledger.releases.length };
   });
