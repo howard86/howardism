@@ -1,0 +1,537 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  spyOn,
+} from "bun:test";
+import type {
+  OfflineFile,
+  OfflineManifest,
+  ReaderBundle,
+  SignedManifest,
+} from "@howardism/article-contract/offline";
+import { sha256 } from "@howardism/article-contract/offline";
+import { offlineKeys } from "./offline-keys";
+import {
+  exportOffline,
+  importOffline,
+  listOffline,
+  offlineResponse,
+  saveOffline,
+  saveOfflineMany,
+  syncOffline,
+} from "./offline-store";
+
+const origin = "https://reader.example";
+const kid = "offline-store-test";
+const replacementKid = "offline-store-test-replacement";
+const english = "/articles/first/index.html";
+const chinese = "/zh-TW/articles/first/index.html";
+const flight = "/articles/first/__next._tree.txt";
+const second = "/articles/second/index.html";
+const image = "/assets/first.png";
+const otherImage = "/assets/second.png";
+const script = "/_next/static/chunks/reader.js";
+const encoder = new TextEncoder();
+const firstDate = "2026-10-01T00:00:00.000Z";
+const laterDate = "2026-11-01T00:00:00.000Z";
+const files = [
+  [english, "English"],
+  [chinese, "中文"],
+  [flight, "RSC"],
+  [second, "Second"],
+  [image, "first image"],
+  [otherImage, "second image"],
+  [script, "shared script"],
+] as const;
+
+let privateKey: CryptoKey;
+let replacementKey: CryptoKey;
+let publicKeyBase64: string;
+let network: ReturnType<typeof spyOn<typeof globalThis, "fetch">>;
+let index: SignedManifest;
+let resources: Map<string, string>;
+let requests: URL[];
+let entries: Map<string, { body: ArrayBuffer; headers: Headers }>;
+let previousGlobals: Map<string, PropertyDescriptor | undefined>;
+let failMetadata: boolean;
+let forceOffline: boolean;
+
+beforeAll(async () => {
+  const keys = await crypto.subtle.generateKey("Ed25519", true, [
+    "sign",
+    "verify",
+  ]);
+  ({ privateKey } = keys);
+  const exported = await crypto.subtle.exportKey("spki", keys.publicKey);
+  publicKeyBase64 = new Uint8Array(exported).toBase64();
+  const replacement = await crypto.subtle.generateKey("Ed25519", true, [
+    "sign",
+    "verify",
+  ]);
+  ({ privateKey: replacementKey } = replacement);
+  const replacementPublic = await crypto.subtle.exportKey(
+    "spki",
+    replacement.publicKey
+  );
+  offlineKeys[replacementKid] = new Uint8Array(replacementPublic).toBase64();
+});
+
+afterAll(() => {
+  delete offlineKeys[kid];
+  delete offlineKeys[replacementKid];
+});
+
+beforeEach(() => {
+  offlineKeys[kid] = publicKeyBase64;
+  resources = new Map(files);
+  requests = [];
+  entries = new Map();
+  failMetadata = false;
+  forceOffline = false;
+  const cache = {
+    delete: (path: string) => Promise.resolve(entries.delete(path)),
+    keys: () =>
+      Promise.resolve([...entries.keys()].map((path) => new Request(path))),
+    match: (path: string) => {
+      const entry = entries.get(path);
+      return Promise.resolve(
+        entry && new Response(entry.body, { headers: entry.headers })
+      );
+    },
+    put: async (path: string, response: Response) => {
+      if (failMetadata && path.endsWith("/state")) {
+        throw new Error("Metadata write failed");
+      }
+      entries.set(path, {
+        body: await response.arrayBuffer(),
+        headers: response.headers,
+      });
+    },
+  };
+  let pending: Promise<unknown> = Promise.resolve();
+  const props = {
+    caches: { open: () => Promise.resolve(cache) },
+    location: { origin },
+    navigator: {
+      get onLine() {
+        return !forceOffline;
+      },
+      locks: {
+        request<Result>(
+          _name: string,
+          options: LockOptions | (() => Promise<Result>),
+          callback?: () => Promise<Result>
+        ) {
+          const next = pending.then(
+            typeof options === "function" ? options : callback
+          );
+          pending = next.catch(() => undefined);
+          return next;
+        },
+      },
+    },
+  };
+  previousGlobals = new Map();
+  for (const [name, value] of Object.entries(props)) {
+    previousGlobals.set(
+      name,
+      Object.getOwnPropertyDescriptor(globalThis, name)
+    );
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+  }
+  const mockFetch = (input: URL | RequestInfo) => {
+    const request = new URL(String(input));
+    requests.push(request);
+    if (forceOffline) {
+      return Promise.reject(new Error("Network unavailable"));
+    }
+    if (request.pathname === "/offline/index.json") {
+      return Promise.resolve(Response.json(index));
+    }
+    const body = resources.get(request.pathname);
+    return Promise.resolve(
+      body === undefined
+        ? new Response(null, { status: 404 })
+        : new Response(body)
+    );
+  };
+  network = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(mockFetch, { preconnect: globalThis.fetch.preconnect })
+  );
+});
+
+afterEach(() => {
+  network.mockRestore();
+  for (const [name, descriptor] of previousGlobals) {
+    if (descriptor) {
+      Object.defineProperty(globalThis, name, descriptor);
+    } else {
+      Reflect.deleteProperty(globalThis, name);
+    }
+  }
+});
+
+async function fileFor(path: string, text: string): Promise<OfflineFile> {
+  const bytes = encoder.encode(text);
+  const slug = path.split("/articles/")[1]?.split("/")[0] ?? null;
+  const owners = path === image ? ["first"] : ["second"];
+  const locale = path.startsWith("/zh-TW/") ? "zh-TW" : "en";
+  return {
+    bytes: bytes.length,
+    locale: slug ? locale : null,
+    path,
+    sha256: await sha256(bytes),
+    slug,
+    ...(path.startsWith("/assets/") && { slugs: owners }),
+  };
+}
+
+async function sign(
+  paths: Iterable<readonly [string, string]>,
+  createdAt = firstDate,
+  scope: OfflineManifest["scope"] = "site",
+  signingKid = kid
+): Promise<SignedManifest> {
+  const manifest: OfflineManifest = {
+    appBuild: "test",
+    createdAt,
+    files: await Promise.all(
+      [...paths].map(([path, content]) => fileFor(path, content))
+    ),
+    kid: signingKid,
+    release: "test-release",
+    schemaVersion: 1,
+    scope,
+  };
+  const text = JSON.stringify(manifest);
+  const key = signingKid === kid ? privateKey : replacementKey;
+  const signature = await crypto.subtle.sign(
+    "Ed25519",
+    key,
+    encoder.encode(text)
+  );
+  return { manifest: text, signature: new Uint8Array(signature).toBase64() };
+}
+
+function packing(bundle: ReaderBundle): Promise<Blob> {
+  const json = new Blob([JSON.stringify(bundle)]);
+  return new Response(
+    json.stream().pipeThrough(new CompressionStream("gzip"))
+  ).blob();
+}
+
+function unpacking(blob: Blob): Promise<ReaderBundle> {
+  return new Response(
+    blob.stream().pipeThrough(new DecompressionStream("gzip"))
+  ).json();
+}
+
+function selected(slug: string) {
+  return files.filter(([path]) => {
+    if (slug === "first") {
+      return path !== second && path !== otherImage;
+    }
+    return path === second || path === otherImage || path === script;
+  });
+}
+
+async function monthBundle(): Promise<ReaderBundle> {
+  const subset = selected("first");
+  const results = await Promise.all(
+    subset.map(async ([path, text]) => [
+      (await fileFor(path, text)).sha256,
+      encoder.encode(text).toBase64(),
+    ])
+  );
+  return {
+    history: ["first"],
+    manifests: [await sign(subset, firstDate, "month:2026-10")],
+    objects: Object.fromEntries(results),
+    version: 1,
+  };
+}
+
+it("round trips a complete signed subset with both locales and just its images", async () => {
+  const largeText = `中\\"${"section".repeat(30_000)}`;
+  resources.set(english, largeText);
+  index = await sign(resources);
+  await saveOffline("first");
+  expect(await (await offlineResponse(chinese))?.text()).toBe("中文");
+  expect(await (await offlineResponse(flight))?.text()).toBe("RSC");
+  expect(await offlineResponse(otherImage)).toBeUndefined();
+  expect(await offlineResponse(`${english}?query=cache`)).toBeUndefined();
+  const history = { recent: ["first", 'a"b\\c'] };
+  const exported = await exportOffline(history);
+  const bundle = await unpacking(exported);
+  expect(bundle.manifests).toEqual([index]);
+  expect(Object.keys(bundle.objects)).toHaveLength(selected("first").length);
+  entries.clear();
+  requests.length = 0;
+  expect(await importOffline(exported)).toEqual({ history, updated: 1 });
+  expect(await importOffline(exported)).toEqual({ history, updated: 0 });
+  expect(await (await offlineResponse(english))?.text()).toBe(largeText);
+  expect(requests).toHaveLength(0);
+});
+
+it("imports the same monthly bundle twice without network or duplicate objects", async () => {
+  const { history, manifests, objects, version } = await monthBundle();
+  const bundle = await packing({ history, objects, manifests, version });
+  expect(await importOffline(bundle)).toEqual({ history, updated: 1 });
+  const stored = entries.size;
+  expect(await importOffline(bundle)).toEqual({ history, updated: 0 });
+  expect(entries.size).toBe(stored);
+  expect(requests).toHaveLength(0);
+});
+
+it("rejects a tampered signature, tampered object, unknown object and partial article", async () => {
+  const original = await monthBundle();
+  const bundle = structuredClone(original);
+  bundle.manifests[0].manifest += " ";
+  await expect(importOffline(await packing(bundle))).rejects.toThrow(
+    "signature"
+  );
+  const hash = (await fileFor(english, "English")).sha256;
+  await expect(
+    importOffline(
+      await packing({
+        ...original,
+        objects: { ...original.objects, [hash]: "dGFtcGVyIQ==" },
+      })
+    )
+  ).rejects.toThrow("Invalid offline object");
+  await expect(
+    importOffline(
+      await packing({
+        ...original,
+        objects: { ...original.objects, ["a".repeat(64)]: "" },
+      })
+    )
+  ).rejects.toThrow("Unknown offline object");
+  delete original.objects[hash];
+  await expect(importOffline(await packing(original))).rejects.toThrow(
+    "incomplete article"
+  );
+  expect(entries.size).toBe(0);
+  expect(await listOffline()).toEqual([]);
+});
+
+it("archives disappeared articles, keeps their bytes and preserves the archive on export", async () => {
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+  index = await sign(selected("second"), laterDate);
+  expect(await syncOffline()).toBe(0);
+  expect(await listOffline()).toEqual([
+    { archived: true, slug: "first" },
+    { archived: false, slug: "second" },
+  ]);
+  expect(await (await offlineResponse(english))?.text()).toBe("English");
+  const exported = await exportOffline(null);
+  entries.clear();
+  expect(await importOffline(exported)).toEqual({ history: null, updated: 2 });
+  expect(await listOffline()).toContainEqual({ archived: true, slug: "first" });
+});
+
+it("syncs just the changed objects and bypasses the worker with their signed hashes", async () => {
+  index = await sign(resources);
+  await saveOffline("first");
+  requests.length = 0;
+  resources.set(english, "New English");
+  index = await sign(resources, laterDate);
+  expect(await syncOffline()).toBe(1);
+  expect(requests.map(({ pathname }) => pathname)).toEqual([
+    "/offline/index.json",
+    english,
+  ]);
+  expect(requests[0].searchParams.get("v")).toBeTruthy();
+  expect(requests[1].searchParams.get("offline-sha256")).toBe(
+    (await fileFor(english, "New English")).sha256
+  );
+  expect(await (await offlineResponse(english))?.text()).toBe("New English");
+});
+
+it("uses a known newer site immediately when importing a complete stale article", async () => {
+  const stale = await packing(await monthBundle());
+  resources.set(english, "New English");
+  index = await sign(resources, laterDate);
+  expect(await syncOffline()).toBe(0);
+  requests.length = 0;
+  expect(await importOffline(stale)).toEqual({
+    history: ["first"],
+    updated: 1,
+  });
+  expect(requests.map(({ pathname }) => pathname)).toEqual([english]);
+  expect(await (await offlineResponse(english))?.text()).toBe("New English");
+  requests.length = 0;
+  expect(await importOffline(stale)).toEqual({
+    history: ["first"],
+    updated: 0,
+  });
+  expect(requests).toHaveLength(0);
+});
+
+it("imports an older article offline and updates it on the next online sync", async () => {
+  const stale = await packing(await monthBundle());
+  resources.set(english, "New English");
+  index = await sign(resources, laterDate);
+  expect(await syncOffline()).toBe(0);
+  expect(await listOffline()).toEqual([]);
+
+  forceOffline = true;
+  requests.length = 0;
+  expect(await importOffline(stale)).toEqual({
+    history: ["first"],
+    updated: 1,
+  });
+  expect(requests).toHaveLength(0);
+  expect(await (await offlineResponse(english))?.text()).toBe("English");
+
+  forceOffline = false;
+  expect(await syncOffline()).toBe(1);
+  expect(await (await offlineResponse(english))?.text()).toBe("New English");
+
+  forceOffline = true;
+  requests.length = 0;
+  expect(await importOffline(stale)).toEqual({
+    history: ["first"],
+    updated: 0,
+  });
+  expect(requests).toHaveLength(0);
+  expect(await (await offlineResponse(english))?.text()).toBe("New English");
+});
+
+it("keeps the old snapshot after bad network bytes or a failed metadata write", async () => {
+  index = await sign(resources);
+  await saveOffline("first");
+  resources.set(english, "New English");
+  index = await sign(resources, laterDate);
+  resources.set(english, "Bad network");
+  await expect(syncOffline()).rejects.toThrow("Invalid offline file");
+  expect(await (await offlineResponse(english))?.text()).toBe("English");
+  resources.set(english, "New English");
+  failMetadata = true;
+  await expect(syncOffline()).rejects.toThrow("Metadata write failed");
+  expect(await (await offlineResponse(english))?.text()).toBe("English");
+  failMetadata = false;
+  expect(await syncOffline()).toBe(1);
+});
+
+it("serializes bulk saves and preserves both selections across concurrent writes", async () => {
+  index = await sign(resources);
+  await Promise.all([
+    saveOfflineMany(["first", "first"]),
+    saveOffline("second"),
+  ]);
+  expect(await listOffline()).toEqual([
+    { archived: false, slug: "first" },
+    { archived: false, slug: "second" },
+  ]);
+  expect(requests.filter(({ pathname }) => pathname === script)).toHaveLength(
+    1
+  );
+  forceOffline = true;
+  await saveOfflineMany(["first", "second"]);
+});
+
+it("hides retired signatures immediately and recovers saved slugs from a newly signed site", async () => {
+  index = await sign(resources);
+  await saveOffline("first");
+  delete offlineKeys[kid];
+  expect(await offlineResponse(english)).toBeUndefined();
+  expect(await offlineResponse(script)).toBeUndefined();
+  expect(await listOffline()).toEqual([]);
+  await expect(exportOffline(null)).rejects.toThrow(
+    "No signed offline manifest"
+  );
+  resources.set(english, "Replacement HTML");
+  index = await sign(resources, laterDate, "site", replacementKid);
+  expect(await syncOffline()).toBe(1);
+  expect(await (await offlineResponse(english))?.text()).toBe(
+    "Replacement HTML"
+  );
+});
+
+it("rejects conflicting shared paths and preserves the archived bytes", async () => {
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+  resources.delete(english);
+  resources.delete(chinese);
+  resources.delete(flight);
+  resources.delete(image);
+  index = await sign(resources, laterDate);
+  await syncOffline();
+  resources.set(script, "Incompatible replacement script");
+  index = await sign(resources, "2026-12-01T00:00:00.000Z");
+  const before = entries.size;
+  await expect(syncOffline()).rejects.toThrow(
+    `Conflicting offline digests for ${script}`
+  );
+  expect(await (await offlineResponse(script))?.text()).toBe("shared script");
+  expect(await (await offlineResponse(english))?.text()).toBe("English");
+  expect(entries.size).toBe(before);
+});
+
+it("prunes replaced objects and rolls back downloads after failed import promotion", async () => {
+  const stale = await packing(await monthBundle());
+  index = await sign(resources);
+  await saveOffline("second");
+  const originalSize = entries.size;
+  resources.set(second, "Updated second");
+  index = await sign(resources, laterDate);
+  await syncOffline();
+  expect(entries.size).toBe(originalSize);
+
+  resources.set(english, "Updated English");
+  resources.set(chinese, "更新的中文");
+  index = await sign(resources, "2026-12-01T00:00:00.000Z");
+  await syncOffline();
+  resources.set(chinese, "Incorrect Chinese");
+  await expect(importOffline(stale)).rejects.toThrow("Invalid offline file");
+  expect(await listOffline()).toEqual([{ archived: false, slug: "second" }]);
+  expect(await offlineResponse(english)).toBeUndefined();
+  expect(entries.size).toBe(originalSize);
+});
+
+it("requires a verified manifest for history-only bundles", async () => {
+  const history = ["first"];
+  await expect(exportOffline(history)).rejects.toThrow(
+    "No signed offline manifest"
+  );
+  await expect(
+    importOffline(
+      await packing({ history, manifests: [], objects: {}, version: 1 })
+    )
+  ).rejects.toThrow("Invalid reader bundle manifests");
+  index = await sign(resources);
+  await syncOffline();
+  const blob = await exportOffline(history);
+  expect((await unpacking(blob)).manifests).toEqual([index]);
+  expect(await importOffline(blob)).toEqual({ history, updated: 0 });
+});
+
+it("selects one article and its shared files from a 10,000-entry signed index", async () => {
+  for (let entry = resources.size; entry < 10_000; entry += 1) {
+    resources.set(
+      `/articles/${["sample", entry].join("-")}/index.html`,
+      `fixture ${entry}`
+    );
+  }
+  index = await sign(resources);
+  const start = performance.now();
+  await saveOfflineMany(["first"]);
+  const saveMs = performance.now() - start;
+  requests.length = 0;
+  const syncStart = performance.now();
+  expect(await syncOffline()).toBe(0);
+  const syncMs = performance.now() - syncStart;
+  expect(requests.map(({ pathname }) => pathname)).toEqual([
+    "/offline/index.json",
+  ]);
+  expect(await listOffline()).toEqual([{ archived: false, slug: "first" }]);
+  console.log(
+    `10,000 files: save ${saveMs.toFixed(1)} ms, unchanged sync ${syncMs.toFixed(1)} ms`
+  );
+});

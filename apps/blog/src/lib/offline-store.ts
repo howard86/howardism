@@ -1,0 +1,824 @@
+import type {
+  OfflineFile,
+  SignedManifest,
+} from "@howardism/article-contract/offline";
+import { sha256, verifyManifest } from "@howardism/article-contract/offline";
+import { offlineKeys } from "./offline-keys";
+import { readBundle, writeBundle } from "./offline-store-json";
+
+const cacheName = "howardism-offline-reader-v1";
+const metadataPath = "/offline/.reader/state";
+const objectPath = "/offline/.reader/objects/";
+const articlePath =
+  /^\/(?:(?<locale>zh-TW)\/)?articles\/(?<slug>[a-z0-9][a-z0-9-]*)\/(?:index\.(?:html|txt)|__next\.[^/]+\.txt)$/u;
+const sharedPath = /^\/(?:_next\/static|assets)\/.+$/u;
+const unsafeSegment = /[\\/?#%\p{Cc}\p{White_Space}]|\.mdx$/iu;
+const hashPattern = /^[a-f0-9]{64}$/u;
+
+interface Catalog {
+  articles: Map<string, OfflineFile[]>;
+  assets: Map<string, OfflineFile[]>;
+  files: OfflineFile[];
+  globals: OfflineFile[];
+  publicKey: string;
+  signed: SignedManifest;
+  site: boolean;
+  time: number;
+}
+
+interface Article {
+  archived: boolean;
+  source: string;
+}
+
+interface State {
+  articles: Record<string, Article>;
+  online: string | null;
+  sources: Record<string, SignedManifest>;
+}
+
+interface VerifiedState {
+  catalogs: Map<string, Catalog>;
+  recovery: string[];
+  routes: Map<string, string>;
+  state: State;
+}
+
+const empty: VerifiedState = {
+  catalogs: new Map(),
+  recovery: [],
+  routes: new Map(),
+  state: { articles: {}, online: null, sources: {} },
+};
+const indexed = new WeakMap<SignedManifest, { key: string; value: Catalog }>();
+let snapshot:
+  | { keys: string; revision: string; verified: VerifiedState }
+  | undefined;
+
+const mimeTypes: Record<string, string> = {
+  avif: "image/avif",
+  css: "text/css; charset=utf-8",
+  gif: "image/gif",
+  html: "text/html; charset=utf-8",
+  ico: "image/x-icon",
+  jpeg: "image/jpeg",
+  jpg: "image/jpeg",
+  js: "text/javascript; charset=utf-8",
+  json: "application/json",
+  mjs: "text/javascript; charset=utf-8",
+  png: "image/png",
+  svg: "image/svg+xml",
+  txt: "text/plain; charset=utf-8",
+  webp: "image/webp",
+  woff: "font/woff",
+  woff2: "font/woff2",
+};
+
+function url(path: string) {
+  return `${globalThis.location.origin}${path}`;
+}
+
+function isOfflinePath(path: string): boolean {
+  if (!(articlePath.test(path) || sharedPath.test(path))) {
+    return false;
+  }
+  return path
+    .slice(1)
+    .split("/")
+    .every((segment) => {
+      try {
+        const decoded = decodeURIComponent(segment);
+        return !!(
+          decoded &&
+          decoded !== "." &&
+          decoded !== ".." &&
+          !unsafeSegment.test(decoded)
+        );
+      } catch {
+        return false;
+      }
+    });
+}
+
+function groupFile(
+  groups: Map<string, OfflineFile[]>,
+  key: string,
+  file: OfflineFile
+) {
+  const group = groups.get(key);
+  if (group) {
+    group.push(file);
+  } else {
+    groups.set(key, [file]);
+  }
+}
+
+function addFile(result: Catalog, file: OfflineFile) {
+  const match = articlePath.exec(file.path)?.groups;
+  if (!isOfflinePath(file.path)) {
+    throw new Error(`Invalid offline path: ${file.path}`);
+  }
+  if (
+    match &&
+    file.slug === match.slug &&
+    file.locale === (match.locale ?? "en")
+  ) {
+    groupFile(result.articles, file.slug, file);
+    return;
+  }
+  if (match || file.slug !== null || file.locale !== null) {
+    throw new Error(`Invalid offline ownership: ${file.path}`);
+  }
+  if (file.slugs) {
+    for (const slug of file.slugs) {
+      groupFile(result.assets, slug, file);
+    }
+  } else {
+    result.globals.push(file);
+  }
+}
+
+async function catalog(signed: SignedManifest): Promise<Catalog> {
+  const existing = indexed.get(signed);
+  if (
+    existing &&
+    Object.hasOwn(offlineKeys, existing.key) &&
+    offlineKeys[existing.key] === existing.value.publicKey
+  ) {
+    return existing.value;
+  }
+  const manifest = await verifyManifest(signed, offlineKeys);
+  const result: Catalog = {
+    articles: new Map(),
+    assets: new Map(),
+    files: manifest.files,
+    globals: [],
+    publicKey: offlineKeys[manifest.kid],
+    signed,
+    site: manifest.scope === "site",
+    time: Date.parse(manifest.createdAt),
+  };
+  for (const file of manifest.files) {
+    addFile(result, file);
+  }
+  indexed.set(signed, { key: manifest.kid, value: result });
+  return result;
+}
+
+function compare(left: Catalog, right: Catalog) {
+  return left.time - right.time || Number(left.site) - Number(right.site);
+}
+
+function sameFiles(previous: OfflineFile[] | undefined, next: OfflineFile[]) {
+  if (previous?.length !== next.length) {
+    return false;
+  }
+  const hashes = new Map(
+    previous.map(({ path, sha256: hash }) => [path, hash])
+  );
+  return next.every(({ path, sha256: hash }) => hashes.get(path) === hash);
+}
+
+function changedArticle(
+  slug: string,
+  previous: Catalog | undefined,
+  source: Catalog
+) {
+  return !(
+    sameFiles(previous?.articles.get(slug), source.articles.get(slug) ?? []) &&
+    sameFiles(previous?.assets.get(slug) ?? [], source.assets.get(slug) ?? [])
+  );
+}
+
+async function readState(cache: Cache): Promise<VerifiedState> {
+  const response = await cache.match(url(metadataPath));
+  const revision = response?.headers.get("ETag");
+  if (!(response && revision)) {
+    return empty;
+  }
+  const keys = JSON.stringify(offlineKeys);
+  if (snapshot?.revision === revision && snapshot.keys === keys) {
+    await response.body?.cancel();
+    return snapshot.verified;
+  }
+  const state: State = await response.json();
+  const verified = await validateState(state);
+  snapshot = { keys, revision, verified };
+  return verified;
+}
+
+function selectedFiles(source: Catalog, slugs: Iterable<string>) {
+  const files = new Set(source.globals);
+  for (const slug of slugs) {
+    for (const file of source.articles.get(slug) ?? []) {
+      files.add(file);
+    }
+    for (const file of source.assets.get(slug) ?? []) {
+      files.add(file);
+    }
+  }
+  return files;
+}
+
+function sourceGroups(articles: Map<string, Article>) {
+  const groups = new Map<string, string[]>();
+  for (const [slug, { source }] of articles) {
+    const group = groups.get(source);
+    if (group) {
+      group.push(slug);
+    } else {
+      groups.set(source, [slug]);
+    }
+  }
+  return groups;
+}
+
+function selection(
+  articles: Map<string, Article>,
+  catalogs: Map<string, Catalog>
+) {
+  const groups: { files: Set<OfflineFile>; source: Catalog }[] = [];
+  for (const [id, slugs] of sourceGroups(articles)) {
+    const source = catalogs.get(id);
+    if (source) {
+      groups.push({ files: selectedFiles(source, slugs), source });
+    }
+  }
+  return groups;
+}
+
+function routesFor(groups: ReturnType<typeof selection>) {
+  const routes = new Map<string, string>();
+  for (const { files } of groups) {
+    for (const file of files) {
+      const previous = routes.get(file.path);
+      if (previous && previous !== file.sha256) {
+        throw new Error(`Conflicting offline digests for ${file.path}`);
+      }
+      routes.set(file.path, file.sha256);
+    }
+  }
+  return routes;
+}
+
+async function validateState(state: State): Promise<VerifiedState> {
+  const results = await Promise.allSettled(
+    Object.values(state.sources).map((signed) => catalog(signed))
+  );
+  const catalogs = new Map<string, Catalog>();
+  for (const result of results) {
+    if (result.status === "fulfilled") {
+      catalogs.set(result.value.signed.signature, result.value);
+    }
+  }
+  const articles = new Map(
+    Object.entries(state.articles).filter(([slug, article]) =>
+      catalogs.get(article.source)?.articles.has(slug)
+    )
+  );
+  const online =
+    state.online && catalogs.get(state.online)?.site ? state.online : null;
+  return {
+    catalogs,
+    recovery: Object.keys(state.articles).filter((slug) => !articles.has(slug)),
+    routes: routesFor(selection(articles, catalogs)),
+    state: { ...state, articles: Object.fromEntries(articles), online },
+  };
+}
+
+class Store {
+  readonly articles: Map<string, Article>;
+  readonly cache: Cache;
+  readonly catalogs: Map<string, Catalog>;
+  readonly recovery: string[];
+  readonly written = new Set<string>();
+  online: string | null;
+
+  constructor(cache: Cache, original: VerifiedState) {
+    this.cache = cache;
+    this.articles = new Map(Object.entries(original.state.articles));
+    this.catalogs = new Map(original.catalogs);
+    this.recovery = original.recovery;
+    this.online = original.state.online;
+  }
+
+  source(id: string) {
+    return this.catalogs.get(id);
+  }
+
+  site() {
+    return this.online ? this.source(this.online) : undefined;
+  }
+
+  remember(source: Catalog) {
+    const id = source.signed.signature;
+    this.catalogs.set(id, source);
+    return id;
+  }
+
+  selected() {
+    return selection(this.articles, this.catalogs);
+  }
+
+  async commit() {
+    const groups = this.selected();
+    const routes = routesFor(groups);
+    const sources = new Map<string, SignedManifest>();
+    const site = this.site();
+    if (site) {
+      sources.set(site.signed.signature, site.signed);
+    }
+    for (const { source } of groups) {
+      sources.set(source.signed.signature, source.signed);
+    }
+    const state: State = {
+      articles: Object.fromEntries(this.articles),
+      online: this.online,
+      sources: Object.fromEntries(sources),
+    };
+    const revision = crypto.randomUUID();
+    await this.cache.put(
+      url(metadataPath),
+      new Response(JSON.stringify(state), { headers: { ETag: revision } })
+    );
+    const catalogs = new Map(
+      [...sources.keys()].flatMap((id) => {
+        const source = this.catalogs.get(id);
+        return source ? [[id, source] as const] : [];
+      })
+    );
+    snapshot = {
+      keys: JSON.stringify(offlineKeys),
+      revision,
+      verified: { catalogs, recovery: [], routes, state },
+    };
+    this.written.clear();
+    const prefix = url(objectPath);
+    const live = new Set(routes.values());
+    const keys = await this.cache.keys();
+    const unreachable = keys
+      .map((request) => request.url)
+      .filter(
+        (key) => key.startsWith(prefix) && !live.has(key.slice(prefix.length))
+      );
+    await deleteObjects(this.cache, unreachable);
+  }
+
+  async put(hash: string, bytes: Uint8Array<ArrayBuffer>) {
+    const key = url(objectPath + hash);
+    await this.cache.put(key, new Response(bytes));
+    this.written.add(key);
+  }
+
+  async rollback() {
+    await deleteObjects(this.cache, [...this.written]);
+  }
+
+  async applyOnline(
+    source: Catalog,
+    slugs: Iterable<string>,
+    archive: boolean
+  ) {
+    const selected: string[] = [];
+    let updated = 0;
+    for (const slug of slugs) {
+      const current = this.articles.get(slug);
+      const previous = current && this.source(current.source);
+      if (previous && compare(source, previous) < 0) {
+        continue;
+      }
+      const files = source.articles.get(slug);
+      if (files) {
+        selected.push(slug);
+        updated += Number(changedArticle(slug, previous, source));
+        this.articles.set(slug, {
+          archived: false,
+          source: this.remember(source),
+        });
+      } else if (archive && current) {
+        this.articles.set(slug, { ...current, archived: true });
+      } else if (!(archive || current)) {
+        throw new Error(`Offline article is unavailable: ${slug}`);
+      }
+    }
+    if (selected.length) {
+      await downloadFiles(this, selectedFiles(source, selected));
+    }
+    await this.commit();
+    return updated;
+  }
+}
+
+function locked<Result>(
+  run: (store: Store) => Promise<Result>
+): Promise<Result> {
+  return navigator.locks.request(cacheName, async () => {
+    const cache = await caches.open(cacheName);
+    const store = new Store(cache, await readState(cache));
+    try {
+      return await run(store);
+    } catch (error) {
+      await store.rollback();
+      throw error;
+    }
+  });
+}
+
+async function fetchSite(store: Store, required: boolean) {
+  const current = store.site();
+  const response = await fetch(
+    url(`/offline/index.json?v=${crypto.randomUUID()}`),
+    {
+      cache: "no-store",
+    }
+  ).catch((error: unknown) => {
+    if (required || !current) {
+      throw error;
+    }
+  });
+  if (!response?.ok) {
+    if (required || !current) {
+      throw new Error(`Offline index request failed: ${response?.status}`);
+    }
+    return current;
+  }
+  const source = await catalog(await response.json());
+  if (!source.site) {
+    throw new Error("Offline index must have site scope");
+  }
+  if (current && compare(source, current) <= 0) {
+    return current;
+  }
+  store.online = store.remember(source);
+  return source;
+}
+
+async function deleteObjects(cache: Cache, paths: string[]) {
+  function* batches() {
+    for (let offset = 0; offset < paths.length; offset += 32) {
+      yield Promise.all(
+        paths.slice(offset, offset + 32).map((path) => cache.delete(path))
+      );
+    }
+  }
+  await Array.fromAsync(batches());
+}
+
+async function downloadFiles(store: Store, files: Iterable<OfflineFile>) {
+  const unique = new Map<string, OfflineFile>();
+  for (const file of files) {
+    unique.set(file.sha256, file);
+  }
+  const queue = unique.values();
+  async function download(file: OfflineFile) {
+    const key = url(objectPath + file.sha256);
+    const cached = await store.cache.match(key);
+    if (cached) {
+      await cached.body?.cancel();
+      return;
+    }
+    const response = await fetch(
+      url(`${file.path}?offline-sha256=${file.sha256}`),
+      {
+        cache: "no-store",
+      }
+    );
+    if (!response.ok) {
+      throw new Error(
+        `Offline file request failed: ${file.path} (${response.status})`
+      );
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length !== file.bytes || (await sha256(bytes)) !== file.sha256) {
+      throw new Error(`Invalid offline file: ${file.path}`);
+    }
+    await store.put(file.sha256, bytes);
+  }
+  async function worker() {
+    function* transfers() {
+      for (const file of queue) {
+        yield download(file);
+      }
+    }
+    await Array.fromAsync(transfers());
+  }
+  const workers = Array.from({ length: Math.min(unique.size, 8) }, worker);
+  const results = await Promise.allSettled(workers);
+  for (const result of results) {
+    if (result.status === "rejected") {
+      throw result.reason;
+    }
+  }
+}
+
+export function syncOffline(): Promise<number> {
+  return locked(async (store) =>
+    store.applyOnline(
+      await fetchSite(store, true),
+      [...store.articles.keys(), ...store.recovery],
+      true
+    )
+  );
+}
+
+export function saveOffline(slug: string): Promise<void> {
+  return saveOfflineMany([slug]);
+}
+
+export async function saveOfflineMany(slugs: string[]): Promise<void> {
+  if (slugs.length) {
+    await locked(async (store) => {
+      await store.applyOnline(
+        await fetchSite(store, false),
+        new Set(slugs),
+        false
+      );
+    });
+  }
+}
+
+export function offlineResponse(path: string): Promise<Response | undefined> {
+  if (!isOfflinePath(path)) {
+    return Promise.resolve(undefined);
+  }
+  return navigator.locks.request(cacheName, { mode: "shared" }, async () => {
+    const cache = await caches.open(cacheName);
+    const { routes } = await readState(cache);
+    const hash = routes.get(path);
+    const object = hash ? await cache.match(url(objectPath + hash)) : undefined;
+    if (object) {
+      const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+      const type = Object.hasOwn(mimeTypes, ext)
+        ? mimeTypes[ext]
+        : "application/octet-stream";
+      return new Response(object.body, { headers: { "Content-Type": type } });
+    }
+  });
+}
+
+export async function listOffline(): Promise<
+  { slug: string; archived: boolean }[]
+> {
+  const { state } = await readState(await caches.open(cacheName));
+  return Object.entries(state.articles)
+    .map(([slug, { archived }]) => ({ archived, slug }))
+    .sort((left, right) => left.slug.localeCompare(right.slug));
+}
+
+export function exportOffline(history: unknown): Promise<Blob> {
+  return navigator.locks.request(cacheName, { mode: "shared" }, async () => {
+    const cache = await caches.open(cacheName);
+    const store = new Store(cache, await readState(cache));
+    return exportSnapshot(store, history);
+  });
+}
+
+function exportSnapshot(store: Store, history: unknown) {
+  const groups = store.selected();
+  const manifests = groups.map(({ source }) => source.signed);
+  const site = store.site();
+  if (site && !manifests.includes(site.signed)) {
+    manifests.push(site.signed);
+  }
+  if (manifests.length === 0) {
+    throw new Error("No signed offline manifest available to export");
+  }
+  function* objects() {
+    const written = new Set<string>();
+    for (const { files } of groups) {
+      for (const { sha256: hash } of files) {
+        if (written.has(hash)) {
+          continue;
+        }
+        written.add(hash);
+        yield exportObject(store.cache, hash);
+      }
+    }
+  }
+  return writeBundle(history, manifests, objects());
+}
+
+async function exportObject(
+  cache: Cache,
+  hash: string
+): Promise<[string, string]> {
+  const response = await cache.match(url(objectPath + hash));
+  if (!response) {
+    throw new Error(`Missing cached offline object: ${hash}`);
+  }
+  return [hash, encodeObject(new Uint8Array(await response.arrayBuffer()))];
+}
+
+function encodeObject(bytes: Uint8Array<ArrayBuffer>) {
+  if (typeof bytes.toBase64 === "function") {
+    return bytes.toBase64();
+  }
+  const chunks: string[] = [];
+  const size = 12_288;
+  for (let offset = 0; offset < bytes.length; offset += size) {
+    chunks.push(
+      btoa(String.fromCharCode(...bytes.subarray(offset, offset + size)))
+    );
+  }
+  return chunks.join("");
+}
+
+function decodeObject(base64: string) {
+  if (typeof Uint8Array.fromBase64 === "function") {
+    return Uint8Array.fromBase64(base64, { lastChunkHandling: "strict" });
+  }
+  const decoded = atob(base64);
+  return Uint8Array.from(decoded, (char) => char.charCodeAt(0));
+}
+
+async function readImport(store: Store, blob: Blob) {
+  const catalogs = new Map<string, Catalog>();
+  const lengths = new Map<string, number>();
+  const received = new Set<string>();
+  const deferred = new Set<string>();
+
+  async function register(signed: SignedManifest[]) {
+    for (const source of await Promise.all(signed.map(catalog))) {
+      catalogs.set(source.signed.signature, source);
+      for (const file of source.files) {
+        const size = lengths.get(file.sha256);
+        if (size !== undefined && size !== file.bytes) {
+          throw new Error(`Conflicting offline object length: ${file.sha256}`);
+        }
+        lengths.set(file.sha256, file.bytes);
+      }
+    }
+  }
+
+  async function write(hash: string, base64: string) {
+    const size = lengths.get(hash);
+    if (!hashPattern.test(hash) || size === undefined) {
+      throw new Error(`Unknown offline object: ${hash}`);
+    }
+    const bytes = decodeObject(base64);
+    if (
+      base64.length !== Math.ceil(size / 3) * 4 ||
+      bytes.length !== size ||
+      (typeof Uint8Array.fromBase64 !== "function" &&
+        encodeObject(bytes) !== base64) ||
+      (await sha256(bytes)) !== hash
+    ) {
+      throw new Error(`Invalid offline object: ${hash}`);
+    }
+    const key = url(objectPath + hash);
+    const cached = await store.cache.match(key);
+    if (cached) {
+      await cached.body?.cancel();
+    } else {
+      await store.put(hash, bytes);
+    }
+    received.add(hash);
+  }
+
+  const history = await readBundle(blob, register, (hash, base64) => {
+    if (catalogs.size > 0) {
+      return write(hash, base64);
+    }
+    deferred.add(hash);
+    return Promise.resolve();
+  });
+  if (deferred.size) {
+    await readBundle(blob, () => Promise.resolve(), write);
+  }
+  return {
+    catalogs,
+    candidates: importedArticles(catalogs, received),
+    history,
+  };
+}
+
+function completeArticles(source: Catalog, received: Set<string>) {
+  const complete: string[] = [];
+  const includes = (file: OfflineFile) => received.has(file.sha256);
+  if (source.globals.every(includes)) {
+    for (const [slug, files] of source.articles) {
+      if (
+        files.every(includes) &&
+        (source.assets.get(slug) ?? []).every(includes)
+      ) {
+        complete.push(slug);
+      }
+    }
+  }
+  return complete;
+}
+
+function importedArticles(
+  catalogs: Map<string, Catalog>,
+  received: Set<string>
+) {
+  const covered = new Set<string>();
+  const candidates = new Map<string, Catalog>();
+  for (const source of catalogs.values()) {
+    const complete = completeArticles(source, received);
+    for (const file of selectedFiles(source, complete)) {
+      covered.add(file.sha256);
+    }
+    for (const slug of complete) {
+      const previous = candidates.get(slug);
+      if (!previous || compare(source, previous) > 0) {
+        candidates.set(slug, source);
+      }
+    }
+  }
+  for (const hash of received) {
+    if (!covered.has(hash)) {
+      throw new Error(
+        `Offline object belongs to an incomplete article: ${hash}`
+      );
+    }
+  }
+  return candidates;
+}
+
+function adoptSite(store: Store, catalogs: Map<string, Catalog>) {
+  let online = store.site();
+  for (const source of catalogs.values()) {
+    if (source.site && (!online || compare(source, online) > 0)) {
+      store.online = store.remember(source);
+      online = source;
+    }
+  }
+  return online;
+}
+
+function selectImported(
+  store: Store,
+  candidates: Map<string, Catalog>,
+  online?: Catalog
+) {
+  const promoted: string[] = [];
+  const promotionSite = navigator.onLine === false ? undefined : online;
+  let updated = 0;
+  let selected = false;
+  for (const [slug, candidate] of candidates) {
+    const preferred =
+      promotionSite?.articles.has(slug) &&
+      compare(promotionSite, candidate) >= 0
+        ? promotionSite
+        : undefined;
+    const source = preferred ?? candidate;
+    const current = store.articles.get(slug);
+    const previous = current && store.source(current.source);
+    if (previous && compare(source, previous) <= 0) {
+      continue;
+    }
+    if (preferred && source !== candidate) {
+      promoted.push(slug);
+    }
+    const archived = !!(
+      online &&
+      compare(online, source) >= 0 &&
+      !online.articles.has(slug)
+    );
+    store.articles.set(slug, { archived, source: store.remember(source) });
+    updated += Number(changedArticle(slug, previous, source));
+    selected = true;
+  }
+  return { promoted, selected, updated };
+}
+
+function archiveMissing(store: Store, online: Catalog) {
+  for (const [slug, article] of store.articles) {
+    const previous = store.source(article.source);
+    if (
+      previous &&
+      !online.articles.has(slug) &&
+      compare(online, previous) >= 0
+    ) {
+      store.articles.set(slug, { ...article, archived: true });
+    }
+  }
+}
+
+export function importOffline(
+  blob: Blob
+): Promise<{ history: unknown; updated: number }> {
+  return locked(async (store) => {
+    const { candidates, catalogs, history } = await readImport(store, blob);
+    const previousSite = store.site();
+    const online = adoptSite(store, catalogs);
+    const { promoted, selected, updated } = selectImported(
+      store,
+      candidates,
+      online
+    );
+    if (online && promoted.length) {
+      await downloadFiles(store, selectedFiles(online, promoted));
+    }
+    if (online && online !== previousSite) {
+      archiveMissing(store, online);
+    }
+    if (selected || online !== previousSite) {
+      await store.commit();
+    } else {
+      await store.rollback();
+    }
+    return { history, updated };
+  });
+}
