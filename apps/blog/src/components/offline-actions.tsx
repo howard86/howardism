@@ -1,0 +1,172 @@
+"use client";
+
+import { Button } from "@ui-sdk/react/button";
+import { useCallback, useState, useSyncExternalStore } from "react";
+
+import { offlineKeys } from "@/lib/offline-keys";
+import {
+  importOffline,
+  saveOffline,
+  saveOfflineMany,
+} from "@/lib/offline-store";
+import { OFFLINE_EVENT } from "@/lib/offline-worker";
+import { mergeReadingHistory } from "@/lib/reading-store";
+
+export const OFFLINE_ACTION_CLASS =
+  "border-border text-foreground-subtle hover:border-brand hover:text-brand inline-flex items-center rounded-full border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase transition-colors disabled:opacity-60";
+
+export const OFFLINE_CRYPTO_REQUIRED =
+  "Offline reading needs Web Crypto. Open this site over HTTPS in a supported browser.";
+const OFFLINE_SIGNATURE_UNSUPPORTED =
+  "This browser cannot verify offline signatures. Try a current browser.";
+const IMPORT_FAILED =
+  "Could not import this offline bundle. Try again or download a fresh copy.";
+
+const subscribeToCrypto = () => () => undefined;
+const getServerCryptoSnapshot = () => null;
+
+function hasWebCrypto(): boolean {
+  const subtle = window.crypto?.subtle;
+  return (
+    typeof subtle?.digest === "function" &&
+    typeof subtle.importKey === "function" &&
+    typeof subtle.verify === "function"
+  );
+}
+
+export function useOfflineCryptoSupport(): boolean | null {
+  return useSyncExternalStore(
+    subscribeToCrypto,
+    hasWebCrypto,
+    getServerCryptoSnapshot
+  );
+}
+
+export function requestOfflinePersistence(): void {
+  navigator.storage?.persist?.().catch(() => undefined);
+}
+
+export function offlineUpdateMessage(updated: number): string {
+  return updated === 1
+    ? "1 offline article updated."
+    : `${updated} offline articles updated.`;
+}
+
+export function offlineImportError(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return IMPORT_FAILED;
+  }
+  if (error.name === "NotSupportedError") {
+    return OFFLINE_SIGNATURE_UNSUPPORTED;
+  }
+  if (error.name === "QuotaExceededError") {
+    return "Browser storage is full. Free some space and try the import again.";
+  }
+  if (error.message === "Invalid offline manifest signature") {
+    return "Invalid offline signature. Download a fresh bundle from Howardism.";
+  }
+  if (error.message.startsWith("Unknown offline signing key:")) {
+    return "Unknown offline signing key. Download a current bundle from Howardism.";
+  }
+  if (
+    error.message.startsWith("Invalid offline object:") ||
+    error.message.startsWith("Unknown offline object:") ||
+    error.message.startsWith("Conflicting offline object length:") ||
+    error.message.startsWith(
+      "Offline object belongs to an incomplete article:"
+    ) ||
+    error.message === "Invalid reader bundle object"
+  ) {
+    return "Damaged or incomplete article data. Download a fresh bundle and try again.";
+  }
+  if (error.message === "Unsupported reader bundle version") {
+    return "Unsupported bundle version. Open the current Howardism site or download a current bundle.";
+  }
+  if (
+    error.name === "SyntaxError" ||
+    error.name === "ZodError" ||
+    error.message.includes("reader bundle") ||
+    error.message.startsWith("Invalid offline ") ||
+    error.message === "Invalid base64 encoding"
+  ) {
+    return "Invalid offline bundle. Choose a .howardism file downloaded from Howardism or exported from Shelf.";
+  }
+  return IMPORT_FAILED;
+}
+
+function notifyOfflineChange(): void {
+  window.dispatchEvent(new Event(OFFLINE_EVENT));
+}
+
+export async function importOfflineBundle(blob: Blob): Promise<string> {
+  const { history, updated } = await importOffline(blob);
+  notifyOfflineChange();
+  const message = offlineUpdateMessage(updated);
+  try {
+    mergeReadingHistory(history);
+    return message;
+  } catch {
+    return `${message} Reading history could not be saved.`;
+  }
+}
+
+type SaveTarget = { slug: string } | { slugs: string[] };
+
+export function SaveOfflineButton(target: SaveTarget) {
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const cryptoSupported = useOfflineCryptoSupport();
+  const status = cryptoSupported === false ? OFFLINE_CRYPTO_REQUIRED : message;
+
+  const save = useCallback(async () => {
+    setPending(true);
+    setMessage("");
+    try {
+      requestOfflinePersistence();
+      if ("slug" in target) {
+        await saveOffline(target.slug);
+        setMessage("Article saved offline.");
+      } else {
+        await saveOfflineMany(target.slugs);
+        setMessage("This month is saved offline.");
+      }
+      notifyOfflineChange();
+    } catch (error) {
+      if (error instanceof Error && error.name === "NotSupportedError") {
+        setMessage(OFFLINE_SIGNATURE_UNSUPPORTED);
+      } else {
+        setMessage(
+          "slug" in target
+            ? "Could not save this article offline."
+            : "Could not save this month offline."
+        );
+      }
+    } finally {
+      setPending(false);
+    }
+  }, [target]);
+
+  if (Object.keys(offlineKeys).length === 0) {
+    return null;
+  }
+
+  return (
+    <div>
+      <Button
+        className={OFFLINE_ACTION_CLASS}
+        data-appearance="editorial"
+        disabled={pending || cryptoSupported !== true}
+        onClick={save}
+      >
+        {pending ? "Saving offline…" : "Save offline"}
+      </Button>
+      <p
+        aria-atomic="true"
+        className="text-foreground-subtle font-mono text-xs empty:m-0"
+        role="status"
+      >
+        {status}
+      </p>
+    </div>
+  );
+}
