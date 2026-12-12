@@ -299,9 +299,15 @@ test("keeps an open source preview in the viewport when the edition changes", ()
   const citation = screen.getByRole("link", { name: firstSourceName });
   const origin = citation.parentElement;
   const reader = container.querySelector(".er-reader");
+  const viewportWidth = 1024;
+  const viewportHeight = 768;
+  // Pin the viewport so window sizes left behind by other suites cannot move
+  // the expected placement.
   const viewport = document.documentElement;
-  const viewportWidth = viewport.clientWidth || window.innerWidth;
-  const viewportHeight = viewport.clientHeight || window.innerHeight;
+  Object.defineProperties(viewport, {
+    clientHeight: { configurable: true, value: viewportHeight },
+    clientWidth: { configurable: true, value: viewportWidth },
+  });
   const fontSize = 24;
   const bounds = spyOn(
     HTMLElement.prototype,
@@ -343,6 +349,8 @@ test("keeps an open source preview in the viewport when the edition changes", ()
     ).toBeTruthy();
   } finally {
     bounds.mockRestore();
+    Reflect.deleteProperty(viewport, "clientHeight");
+    Reflect.deleteProperty(viewport, "clientWidth");
   }
 });
 
