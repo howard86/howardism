@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import rehypeCollapseSources from "../lib/rehype-collapse-sources.mjs";
+import rehypeJournalSectionIds from "../lib/rehype-journal-section-ids.mjs";
 
 function heading(tagName, value, id) {
   return {
@@ -78,4 +79,29 @@ describe("rehype-collapse-sources", () => {
 
     expect(tree.children).toEqual(original);
   });
+});
+
+it("keeps localized fragments as aliases while assigning unique section IDs", () => {
+  const localized = heading("h2", "資料來源 ", undefined);
+  localized.children.push({
+    type: "mdxTextExpression",
+    value: "/* journal-section-id:sources */",
+  });
+  const fallback = heading("h3", "Sources", undefined);
+  const tree = { type: "root", children: [localized, fallback] };
+  rehypeJournalSectionIds()(tree);
+  expect(localized.properties.id).toBe("sources");
+  expect(localized.children).toEqual([
+    {
+      type: "element",
+      tagName: "span",
+      properties: { id: "資料來源", ariaHidden: true },
+      children: [],
+    },
+    { type: "text", value: "資料來源" },
+  ]);
+  expect(fallback.properties.id).toBe("sources-1");
+  const [details] = transform(tree.children).children;
+  expect(details.tagName).toBe("details");
+  expect(details.children[0].children[0]).toBe(localized);
 });

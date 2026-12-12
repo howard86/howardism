@@ -10,6 +10,7 @@ import {
 import { join } from "node:path";
 import { surfaceHash } from "@howardism/article-contract/surface";
 import { runWithConcurrency } from "../concurrency.ts";
+import { contentPaths } from "../content/paths";
 import { resolveAuthoringPath } from "../content/workspace.ts";
 import {
   addEnglishJournalSectionIds,
@@ -18,6 +19,7 @@ import {
   writeJournalSectionIds,
 } from "../import-wiki/headings.ts";
 import { HEADING_MAP } from "./headings.ts";
+import { readProjection, recordedHashOf } from "./tracking/projection.ts";
 import {
   extractFencedCodeBlocks,
   extractInlineCodeSpans,
@@ -51,7 +53,8 @@ function confirmLegacyAlignment(
   english: string,
   translated: string,
   source: ReturnType<typeof journalSections>,
-  output: ReturnType<typeof journalSections>
+  output: ReturnType<typeof journalSections>,
+  currentSource: boolean
 ): void {
   const englishEvidence = sectionEvidence(english, source);
   const translatedEvidence = sectionEvidence(translated, output);
@@ -59,19 +62,32 @@ function confirmLegacyAlignment(
     if (section.id !== undefined) {
       continue;
     }
-    const matches = englishEvidence.flatMap((evidence, position) => {
-      const candidate = translatedEvidence[index];
-      if (
-        (evidence.heading && evidence.heading === candidate.heading) ||
-        (evidence.tokens && evidence.tokens === candidate.tokens)
-      ) {
-        return [position];
+    const candidate = translatedEvidence[index];
+    const matches = new Set<number>();
+    for (const field of ["heading", "tokens"] as const) {
+      if (!candidate[field]) {
+        continue;
       }
-      return [];
-    });
-    if (matches.length === 1 && matches[0] !== index) {
+      const first = englishEvidence.findIndex(
+        (evidence) => evidence[field] === candidate[field]
+      );
+      const last = englishEvidence.findLastIndex(
+        (evidence) => evidence[field] === candidate[field]
+      );
+      if (first !== -1 && first === last) {
+        matches.add(first);
+      }
+    }
+    for (const position of matches) {
+      if (position !== index) {
+        throw new Error(
+          `Translated H2 ${index + 1} matches English H2 ${position + 1}`
+        );
+      }
+    }
+    if (!(currentSource || matches.has(index))) {
       throw new Error(
-        `Translated H2 ${index + 1} matches English H2 ${matches[0] + 1}`
+        `Cannot verify alignment of translated H2 ${index + 1} with the current source`
       );
     }
   }
@@ -87,7 +103,8 @@ function assertIdsOnly(before: string, after: string, locale: string): void {
 
 export function backfillJournalSectionIds(
   english: string,
-  translated: string | null
+  translated: string | null,
+  recordedSourceHash: string | null = null
 ): { english: string; translated: string | null } {
   const nextEnglish = addEnglishJournalSectionIds(english);
   assertIdsOnly(english, nextEnglish, "English");
@@ -98,7 +115,13 @@ export function backfillJournalSectionIds(
   const output = journalSections(translated);
   const ids = source.map(({ id }) => id ?? "");
   const nextTranslated = writeJournalSectionIds(translated, output, ids);
-  confirmLegacyAlignment(nextEnglish, translated, source, output);
+  confirmLegacyAlignment(
+    nextEnglish,
+    translated,
+    source,
+    output,
+    recordedSourceHash === surfaceHash(nextEnglish)
+  );
   assertIdsOnly(translated, nextTranslated, "zh-TW");
   return { english: nextEnglish, translated: nextTranslated };
 }
@@ -155,9 +178,20 @@ async function backfillDirectories(args: string[]): Promise<void> {
       "English and translated article directories must be distinct"
     );
   }
-  const [englishNames, translatedNames] = await Promise.all([
+  const [englishNames, translatedNames, projection] = await Promise.all([
     readdir(englishDir),
-    readdir(translatedDir).then((names) => new Set(names)),
+    readdir(translatedDir)
+      .catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") {
+          return [];
+        }
+        throw error;
+      })
+      .then((names) => new Set(names)),
+    readProjection(
+      process.env.TRANSLATE_PROJECTION_PATH ??
+        contentPaths().manifest("translations.json")
+    ),
   ]);
   const results = await runWithConcurrency(
     englishNames.filter((name) => name.endsWith(".mdx")).sort(),
@@ -172,7 +206,8 @@ async function backfillDirectories(args: string[]): Promise<void> {
         ]);
         const next = backfillJournalSectionIds(
           english.text,
-          translated?.text ?? null
+          translated?.text ?? null,
+          recordedHashOf(projection, name.slice(0, -".mdx".length))
         );
         if (apply) {
           await replaceArticle(englishPath, english, next.english);

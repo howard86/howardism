@@ -19,6 +19,7 @@ import {
   openDb,
   seedGlossary,
 } from "../glossary/store.ts";
+import { backfillJournalSectionIds } from "./backfill-section-ids.ts";
 import { chunkArticle, reassembleChunks } from "./chunk.ts";
 import { enforceGlossary, GlossaryTermMatcher } from "./enforce.ts";
 import type { Engine, EngineRunner, EngineUsage } from "./engines.ts";
@@ -42,7 +43,11 @@ import {
   TRANSLATION_OUTPUT_SCHEMA,
 } from "./prompt.ts";
 import { registerSignalShutdown } from "./shutdown.ts";
-import { resyncVerbatimFields, sourceTitle } from "./surface.ts";
+import {
+  resyncVerbatimFields,
+  sourceTitle,
+  verbatimDiffers,
+} from "./surface.ts";
 import type { TranslationStatus } from "./tracking/classify.ts";
 import { ACTIONABLE_STATUSES, classifyArticle } from "./tracking/classify.ts";
 import type {
@@ -471,11 +476,24 @@ async function processArticle(slug: string, ctx: RunContext): Promise<void> {
   try {
     const sourceText = await Bun.file(sourceAbsPath).text();
     const outputText = await readFileOrNull(outputAbsPath);
-    const status = classifyArticle({
-      sourceText,
-      outputText,
-      recordedHash: recordedHashOf(projection, slug),
-    });
+    const recordedHash = recordedHashOf(projection, slug);
+    const status = classifyArticle({ sourceText, outputText, recordedHash });
+
+    if (
+      !opts.force &&
+      status === "section-drift" &&
+      outputText !== null &&
+      (await resyncJournalArticle({
+        ctx,
+        slug,
+        sourceText,
+        outputText,
+        outputAbsPath,
+        recordedHash,
+      }))
+    ) {
+      return;
+    }
 
     if (!opts.force && status === "fresh") {
       ctx.summary.skipped.push(slug);
@@ -539,6 +557,55 @@ interface ResyncArgs {
   outputText: string;
   slug: string;
   sourceText: string;
+}
+
+async function resyncJournalArticle(
+  args: ResyncArgs & { recordedHash: string | null }
+): Promise<boolean> {
+  const { ctx, slug, sourceText, outputText, outputAbsPath, recordedHash } =
+    args;
+  const next = planJournalResync(sourceText, outputText, recordedHash);
+  if (next.error !== undefined) {
+    if (!ctx.opts.update) {
+      throw new Error(`${next.error}. Run with --update to retranslate.`);
+    }
+    return false;
+  }
+  if (ctx.opts.dryRun) {
+    ctx.summary.skipped.push(slug);
+    console.log(`[translate] DRY_RUN — would resync ${slug} (section IDs)`);
+    return true;
+  }
+
+  if (verbatimDiffers(sourceText, next.text)) {
+    await resyncArticle({ ...args, outputText: next.text });
+  } else {
+    await Bun.write(outputAbsPath, next.text);
+    ctx.summary.resynced.push(slug);
+    console.log(`[translate] resync ${slug} (section IDs)`);
+  }
+  return true;
+}
+
+function planJournalResync(
+  sourceText: string,
+  outputText: string,
+  recordedHash: string | null
+): { error: string; text?: never } | { error?: never; text: string } {
+  try {
+    const { translated } = backfillJournalSectionIds(
+      sourceText,
+      outputText,
+      recordedHash
+    );
+    const errors = checkJournalSectionIds(sourceText, translated ?? outputText);
+    if (translated === null || errors.length > 0) {
+      return { error: errors.join("; ") || "Cannot resync section IDs" };
+    }
+    return { text: translated };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
 }
 
 /** Re-copy drifted verbatim frontmatter into the existing translation; no engine. */
@@ -858,6 +925,7 @@ async function runCheck(opts: RunOptions): Promise<void> {
     missing: [],
     stale: [],
     "verbatim-drift": [],
+    "section-drift": [],
     orphan: [],
     untranslated: [],
   };
@@ -879,10 +947,8 @@ async function runCheck(opts: RunOptions): Promise<void> {
       return { recordedHash, sectionErrors, slug, status };
     }
   );
-  let sectionDrift = false;
   for (const { slug, status, recordedHash, sectionErrors } of classified) {
     if (sectionErrors.length > 0) {
-      sectionDrift = true;
       const message = `${opts.locale} translation ${slug}: ${sectionErrors.join("; ")}`;
       if (opts.warn) {
         console.log(
@@ -924,9 +990,6 @@ async function runCheck(opts: RunOptions): Promise<void> {
       process.exitCode = 1;
     }
   }
-  if (sectionDrift && !opts.warn) {
-    process.exitCode = 1;
-  }
 }
 
 /** One GitHub Actions `::warning::` per drifted slug — visible on the run, exit 0. */
@@ -958,6 +1021,7 @@ function printCheck(
   console.log(line("Fresh:", buckets.fresh));
   console.log(line("Stale:", buckets.stale));
   console.log(line("Verbatim-drift:", buckets["verbatim-drift"]));
+  console.log(line("Section-drift:", buckets["section-drift"]));
   console.log(line("Missing (tracked):", buckets.missing));
   console.log(line("Orphan:", buckets.orphan));
   console.log(line("Untranslated:", buckets.untranslated));

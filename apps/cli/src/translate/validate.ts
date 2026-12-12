@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 
+import { stripJournalSectionIds } from "@howardism/article-contract/journal-sections";
 import { ArticleContractSchema } from "@howardism/article-contract/schema";
 import matter from "gray-matter";
 import { journalSections, SECTION_ID_PREFIX } from "../import-wiki/headings.ts";
@@ -704,7 +705,13 @@ export async function validateTranslation(
 
   // 14. Translation-quality heuristics: residual English + length ratio.
   if (sourceBody !== null && outputBody !== null) {
-    errors.push(...checkTranslationQuality(sourceBody, outputBody, partial));
+    errors.push(
+      ...checkTranslationQuality(
+        stripJournalSectionIds(sourceBody),
+        stripJournalSectionIds(outputBody),
+        partial
+      )
+    );
   }
 
   return { ok: errors.length === 0, errors };

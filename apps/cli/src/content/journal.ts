@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Journal } from "@howardism/article-contract/manifests";
 import { parseJournal } from "@howardism/article-contract/manifests";
 import { runWithConcurrency } from "../concurrency";
-import { indexHeadings } from "../import-wiki/headings";
+import { journalHeadingIds } from "../import-wiki/headings";
 import type { ContentPaths } from "./paths";
 
 export const JOURNAL_MANIFEST = "journal.json";
@@ -53,12 +53,6 @@ export async function checkJournalReferences(
       steps.map(({ slug }) => slug).filter((slug) => articles.has(slug))
     )
   );
-  const headingIds = (raw: string) =>
-    new Set(
-      indexHeadings(raw)
-        .filter(({ rank }) => rank === 2)
-        .map(({ id }) => id)
-    );
   const headings = new Map(
     await runWithConcurrency([...targets], 16, async (slug) => {
       const translated = Bun.file(join(paths.translated, `${slug}.mdx`));
@@ -70,7 +64,10 @@ export async function checkJournalReferences(
       ]);
       return [
         slug,
-        { en: headingIds(en), zh: zh === null ? null : headingIds(zh) },
+        {
+          en: journalHeadingIds(en),
+          zh: zh === null ? null : journalHeadingIds(zh),
+        },
       ] as const;
     })
   );
