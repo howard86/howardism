@@ -8,6 +8,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { editorialDataset } from "@/lib/editorial/dataset";
 import { JournalShell } from "../shell";
 import { projectEssayReader } from "./data";
@@ -252,9 +253,25 @@ test.each([signalSlug, dashboardSlug])(
   }
 );
 
+test("renders numbered bibliography links and citation targets before hydration", () => {
+  const markup = renderToStaticMarkup(
+    <EssayReader data={projectEssayReader(findEssay(signalSlug))} />
+  );
+  const page = new DOMParser().parseFromString(markup, "text/html");
+  const citations = page.querySelectorAll('.er-citations a[href^="#"]');
+  expect(citations.length).toBeGreaterThan(0);
+  for (const citation of citations) {
+    const id = citation.getAttribute("href")?.slice(1) ?? "";
+    const source = page.getElementById(id);
+    expect(source?.querySelector("a")?.textContent).toStartWith(
+      `${citation.textContent} `
+    );
+  }
+});
+
 test("opens source previews by hover and tap, supports Escape and exposes bibliography jumps", () => {
   renderEssay();
-  const citation = screen.getByRole("button", { name: firstSourceName });
+  const citation = screen.getByRole("link", { name: firstSourceName });
   const wrapper = citation.parentElement ?? citation;
   expect(citation.getAttribute("aria-expanded")).toBe("false");
   fireEvent.pointerEnter(wrapper, { pointerType: "mouse" });
@@ -266,7 +283,9 @@ test("opens source previews by hover and tap, supports Escape and exposes biblio
   ).toBe("#source-simon-1955");
   fireEvent.pointerLeave(wrapper, { pointerType: "mouse" });
   expect(citation.getAttribute("aria-expanded")).toBe("false");
-  fireEvent.click(citation);
+  expect(fireEvent.click(citation, { ctrlKey: true })).toBe(true);
+  expect(citation.getAttribute("aria-expanded")).toBe("false");
+  expect(fireEvent.click(citation)).toBe(false);
   const jump = screen.getByRole("link", { name: "Jump to bibliography" });
   jump.focus();
   fireEvent.keyDown(jump, { key: "Escape" });
@@ -277,7 +296,7 @@ test("opens source previews by hover and tap, supports Escape and exposes biblio
 
 test("keeps an open source preview in the viewport when the edition changes", () => {
   const { container } = renderEssay();
-  const citation = screen.getByRole("button", { name: firstSourceName });
+  const citation = screen.getByRole("link", { name: firstSourceName });
   const origin = citation.parentElement;
   const reader = container.querySelector(".er-reader");
   const viewport = document.documentElement;
@@ -473,8 +492,10 @@ test("opens and keeps the drawer at desktop width in focus mode and returns focu
   await waitFor(() => expect(document.activeElement).toBe(trigger));
 });
 
-test("a failed graph import leaves the surrounding content usable", async () => {
-  const loadGraph = mock(() => Promise.reject(new Error("Chunk unavailable")));
+test("a failed graph import leaves content usable and retries on reopen", async () => {
+  const loadGraph = mock(() => import("./graph")).mockRejectedValueOnce(
+    new Error("Chunk unavailable")
+  );
   const { container } = render(
     <>
       <h1>Essay content</h1>
@@ -494,6 +515,9 @@ test("a failed graph import leaves the surrounding content usable", async () => 
   expect(screen.getByRole("heading", { name: "Essay content" })).toBeTruthy();
   fireEvent.click(trigger);
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(trigger);
+  expect(await graph.findByLabelText("Topic")).toBeTruthy();
+  expect(loadGraph).toHaveBeenCalledTimes(2);
 });
 
 test("loads the graph on demand and filters directed relationships with node previews", async () => {

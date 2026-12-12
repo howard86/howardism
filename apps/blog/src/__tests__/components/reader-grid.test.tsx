@@ -1,5 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
 import { ReaderGrid } from "@/components/reader-grid";
 
 afterEach(cleanup);
@@ -56,18 +57,21 @@ test("switching article language preserves paragraph position across different h
     english.unmount();
     browser.happyDOM.setURL(`http://localhost${target}/`);
     const translated = render(
-      <ReaderGrid>
-        <article data-article-body="">
-          <p>第一段</p>
-          <p>第二段</p>
-        </article>
-      </ReaderGrid>
+      <StrictMode>
+        <ReaderGrid>
+          <article data-article-body="">
+            <p>第一段</p>
+            <p>第二段</p>
+          </article>
+        </ReaderGrid>
+      </StrictMode>
     );
     translated.getByText("第二段").getBoundingClientRect = () =>
       new DOMRect(0, 196, 300, 100);
     await waitFor(() =>
       expect(scroll).toHaveBeenCalledWith({ top: 100, behavior: "instant" })
     );
+    expect(scroll).toHaveBeenCalledTimes(1);
   } finally {
     browser.happyDOM.setURL(original);
     scroll.mockRestore();

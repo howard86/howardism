@@ -227,7 +227,7 @@ export function GraphDisclosure({
   const labels = copy[lang];
   const toggle = useCallback(() => {
     setExpanded(!expanded);
-    if (!(expanded || graph)) {
+    if (!expanded && (!graph || graph === "failed")) {
       setGraph("loading");
       void loadGraph().then(setGraph, () => setGraph("failed"));
     }
