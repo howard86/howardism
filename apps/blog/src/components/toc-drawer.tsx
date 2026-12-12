@@ -20,6 +20,7 @@ import { useCallback, useRef, useState } from "react";
 import { ArticleToc } from "@/app/(blog)/articles/[slug]/article-toc";
 
 import { useArticleNav } from "./article-nav-context";
+import { PassageSources } from "./passage-sources";
 
 function centerActiveHeading(active: HTMLAnchorElement | null) {
   const container = active?.closest<HTMLElement>("[data-toc-scroll]");
@@ -128,6 +129,11 @@ export function TocDrawer({
             hideLabel
             onNavigate={navigate}
             surface="drawer"
+          />
+          <PassageSources
+            chinese={nav.chinese}
+            onNavigate={navigate}
+            sources={nav.references}
           />
         </div>
       </DrawerContent>

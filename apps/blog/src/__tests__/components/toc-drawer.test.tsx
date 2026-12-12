@@ -37,6 +37,29 @@ function ControlledContents() {
 }
 
 describe("TocDrawer navigation", () => {
+  it("keeps the original source and the cited passage reachable together", async () => {
+    const references = [
+      {
+        id: "passage-a",
+        title: "Evidence",
+        href: "https://example.org/research",
+      },
+    ];
+    render(
+      <ArticleNavProvider nav={{ ...NAV, references }}>
+        <TocDrawer />
+      </ArticleNavProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "On this page" }));
+    fireEvent.click(await screen.findByText("Cited passages (1)"));
+    expect(
+      screen.getByRole("link", { name: "Evidence ↗" }).getAttribute("href")
+    ).toBe(references[0].href);
+    expect(
+      screen.getByRole("link", { name: "Go to passage →" }).getAttribute("href")
+    ).toBe("#passage-a");
+  });
+
   it("marks and centers the current section when opened below the rail breakpoint", async () => {
     const media = Object.assign(new EventTarget(), { matches: false });
     const matchMedia = spyOn(window, "matchMedia").mockReturnValue(
