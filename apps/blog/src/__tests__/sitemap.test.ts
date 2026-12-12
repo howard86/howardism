@@ -9,7 +9,16 @@ import { TAG_SECTIONS } from "@/app/(blog)/articles/tag-sections";
 import sitemap from "@/app/sitemap";
 import { env } from "@/config/env";
 
+const journalPath =
+  /^\/(?:essays|concepts|open-questions|paths|reading-list)(?:\/|$)/u;
+
 describe("sitemap", () => {
+  it("excludes sample journal hubs and details", async () => {
+    for (const { url } of await sitemap()) {
+      expect(new URL(url).pathname).not.toMatch(journalPath);
+    }
+  });
+
   it("includes an entry for every /articles/tag section page", async () => {
     const entries = await sitemap();
     const urls = entries.map((entry) => entry.url);
@@ -93,6 +102,7 @@ describe("sitemap on the Pages export", () => {
     expect(entries[0]?.url).toBe(`${base}/`);
     for (const entry of entries) {
       expect(entry.url.endsWith("/")).toBe(true);
+      expect(new URL(entry.url).pathname).not.toMatch(journalPath);
       for (const url of Object.values(entry.alternates?.languages ?? {})) {
         expect(url?.endsWith("/")).toBe(true);
       }

@@ -15,7 +15,7 @@ import EssayPage, {
   generateStaticParams as essayParams,
 } from "./essays/[slug]/page";
 import EssaysPage from "./essays/page";
-import JournalLayout from "./layout";
+import JournalLayout, { metadata } from "./layout";
 import QuestionsPage from "./open-questions/page";
 import PathsPage from "./paths/page";
 import ReadingListPage from "./reading-list/page";
@@ -26,6 +26,10 @@ const { concepts, essays, openQuestions, readingPaths, sources } =
 afterEach(() => {
   cleanup();
   localStorage.removeItem("howardism:journal-preferences");
+});
+
+test("sample journal routes stay out of search indexes", () => {
+  expect(metadata.robots.index).toBe(false);
 });
 
 test("the journal layout exposes the discovery pages and the routes render their hubs", () => {
