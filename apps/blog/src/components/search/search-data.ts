@@ -1,34 +1,114 @@
-import type {
-  SearchIndex,
-  SearchIndexEntry,
-} from "@howardism/article-contract/manifests/search-index";
+import type { ArticleLocale } from "@howardism/article-contract";
+import type { SearchIndexEntry } from "@howardism/article-contract/manifests/search-index";
+import { createFuse, resolveLimit } from "@howardism/article-contract/search";
 
-/**
- * One searchable article. The shape is owned by `@howardism/article-contract`
- * and gated at write time by the CLI; this chunk loads in the browser, so it is
- * read against the shared type without a zod parse on read.
- */
-export type SearchEntry = SearchIndexEntry;
+export type SearchTranslation = Pick<SearchIndexEntry, "description" | "title">;
+
+export interface SearchEntry extends SearchIndexEntry {
+  translation?: SearchTranslation;
+}
 
 let indexPromise: Promise<SearchEntry[]> | null = null;
 
 /**
- * Lazily fetch the prebuilt search index. The dynamic import keeps the JSON out
- * of the main bundle — it loads only when the palette first opens — and the
- * cached promise means repeat opens never refetch.
+ * Fetch searchable text on first open or WebMCP execution. Successful requests
+ * are shared across the palette and tools.
  */
 export function loadSearchIndex(): Promise<SearchEntry[]> {
   if (!indexPromise) {
-    indexPromise = import("@/data/search-index.json")
-      .then((mod) => (mod.default as SearchIndex).entries)
+    indexPromise = fetch("/api/search/articles.json")
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(
+            `Couldn't load search articles (HTTP ${response.status})`
+          );
+        }
+        return response.json() as Promise<SearchEntry[]>;
+      })
       .catch((err) => {
-        // Drop the cached rejection so a later open retries the chunk fetch
-        // instead of being stuck with a permanently-failed promise.
         indexPromise = null;
         throw err;
       });
   }
   return indexPromise;
+}
+
+export function createArticleRanker(entries: SearchEntry[]) {
+  const english = createFuse(entries);
+  const translatedEntries = entries.flatMap((entry) => {
+    const { slug, translation } = entry;
+    if (!translation) {
+      return [];
+    }
+    const text = { slug, keywords: "", tag: "", ...translation };
+    return [{ entry, text }];
+  });
+  const chinese = createFuse(translatedEntries.map(({ text }) => text));
+
+  return (query: string, limit: number): SearchEntry[] => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      return [];
+    }
+    const size = resolveLimit(limit);
+    const results = [
+      ...english.search(trimmed, { limit: size }),
+      ...chinese.search(trimmed, { limit: size }).map((result) => ({
+        ...result,
+        item: translatedEntries[result.refIndex].entry,
+      })),
+    ];
+    const ranked = results.sort(
+      (left, right) => (left.score ?? 1) - (right.score ?? 1)
+    );
+    return Array.from(new Set(ranked.map(({ item }) => item))).slice(0, size);
+  };
+}
+
+type LocalizedText = Record<ArticleLocale, string>;
+
+export interface SearchPath {
+  id: string;
+  notes: LocalizedText[];
+  title: LocalizedText;
+}
+
+let pathsPromise: Promise<SearchPath[]> | null = null;
+
+export function loadSearchPaths(): Promise<SearchPath[]> {
+  if (!pathsPromise) {
+    pathsPromise = fetch("/api/search/paths.json")
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(
+            `Couldn't load search paths (HTTP ${response.status})`
+          );
+        }
+        return response.json() as Promise<SearchPath[]>;
+      })
+      .catch((error) => {
+        pathsPromise = null;
+        throw error;
+      });
+  }
+  return pathsPromise;
+}
+
+export function findSearchPaths(paths: SearchPath[], lowerQuery: string) {
+  if (!lowerQuery) {
+    return [];
+  }
+  return paths.filter(({ id, title, notes }) =>
+    [
+      id,
+      ...Object.values(title),
+      ...notes.flatMap((note) => Object.values(note)),
+    ].some((text) => text.toLowerCase().includes(lowerQuery))
+  );
+}
+
+export function searchPathHref(id: string): string {
+  return `/paths#${encodeURIComponent(id)}`;
 }
 
 export interface Snippet {

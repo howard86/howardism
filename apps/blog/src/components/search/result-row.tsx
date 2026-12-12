@@ -1,3 +1,4 @@
+import type { ArticleLocale } from "@howardism/article-contract";
 import { resolveDomain } from "@/app/(blog)/articles/domain-meta";
 import { KIND_META } from "@/app/(blog)/articles/kind-meta";
 import type { TagSectionSlug } from "@/app/(blog)/articles/tag-sections";
@@ -27,10 +28,12 @@ function rankedTags(tags: string[] | undefined, lowerQuery: string) {
 /** A single article result: kind badge + title, summary, domain, tag chips. */
 export function ResultRow({
   entry,
+  lang = "en",
   lowerQuery,
   showDomain = true,
 }: {
   entry: SearchEntry;
+  lang?: ArticleLocale;
   /** The palette's current query, trimmed and lowercased once per render. */
   lowerQuery: string;
   /** Off when the list is grouped by domain — the heading already says it. */
@@ -61,12 +64,18 @@ export function ResultRow({
             {kind.prefix}
           </span>
         ) : null}
-        <span className="font-display text-foreground truncate text-[15px] font-medium">
+        <span
+          className="font-display text-foreground truncate text-[15px] font-medium"
+          lang={lang}
+        >
           {entry.title}
         </span>
       </div>
 
-      <p className="text-muted-foreground line-clamp-2 text-[13px] leading-snug">
+      <p
+        className="text-muted-foreground line-clamp-2 text-[13px] leading-snug"
+        lang={lang}
+      >
         {snippet ? (
           <>
             {snippet.before}

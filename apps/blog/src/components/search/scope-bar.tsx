@@ -127,6 +127,7 @@ function FacetChip({
 export function ScopeBar({
   articleActive = false,
   articleCount = 0,
+  articleLabel,
   hasArticle = false,
   onArticleSelect,
   facets,
@@ -135,6 +136,7 @@ export function ScopeBar({
 }: {
   articleActive?: boolean;
   articleCount?: number;
+  articleLabel: string;
   hasArticle?: boolean;
   onArticleSelect?: (pressed: boolean) => void;
   facets: Facet[];
@@ -154,7 +156,7 @@ export function ScopeBar({
           onPressedChange={onArticleSelect}
           pressed={articleActive}
         >
-          This article
+          {articleLabel}
           <span aria-live="polite" className="opacity-70">
             {articleCount}
           </span>

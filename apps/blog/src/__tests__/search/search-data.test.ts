@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 
 import {
   createFuse,
@@ -6,7 +6,12 @@ import {
   searchEntries,
 } from "@howardism/article-contract/search";
 import type { SearchEntry } from "@/components/search/search-data";
-import { buildSnippet, matchesQuery } from "@/components/search/search-data";
+import {
+  buildSnippet,
+  createArticleRanker,
+  loadSearchIndex,
+  matchesQuery,
+} from "@/components/search/search-data";
 
 const entries: SearchEntry[] = [
   {
@@ -84,6 +89,56 @@ describe("searchEntries limit", () => {
     const fuse = createFuse(entries);
     expect(searchEntries(fuse, "loop", 1)).toHaveLength(1);
   });
+});
+
+describe("bilingual ranking", () => {
+  const localized: SearchEntry = {
+    ...entries[0],
+    translation: {
+      title: "代理迴圈模式",
+      description: "將反覆執行視為基本操作。",
+    },
+  };
+
+  it("preserves the English ranking for matches in the existing index", () => {
+    const rank = createArticleRanker([localized, ...entries.slice(1)]);
+    expect(rank("loop", 50).map(({ slug }) => slug)).toEqual(
+      searchEntries(createFuse(entries), "loop", 50).map(({ slug }) => slug)
+    );
+  });
+
+  it("uses the best language score, returning each slug only once", () => {
+    const bilingual = {
+      ...localized,
+      translation: { title: "loop", description: "反覆執行" },
+    };
+    const rank = createArticleRanker([entries[1], bilingual, entries[2]]);
+    expect(rank("loop", 50).map(({ slug }) => slug)).toEqual([
+      "agent-loop-pattern",
+      "claude-code",
+    ]);
+    expect(rank("loop", 1)).toEqual([bilingual]);
+  });
+});
+
+it("loads the article feed once after success and retries a failed request", async () => {
+  const fetchFeed = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json(entries));
+  try {
+    await expect(loadSearchIndex()).rejects.toThrow(
+      "Couldn't load search articles (HTTP 503)"
+    );
+    const pending = loadSearchIndex();
+    expect(loadSearchIndex()).toBe(pending);
+    expect(await pending).toEqual(entries);
+    expect(fetchFeed.mock.calls).toEqual([
+      ["/api/search/articles.json"],
+      ["/api/search/articles.json"],
+    ]);
+  } finally {
+    fetchFeed.mockRestore();
+  }
 });
 
 describe("buildSnippet", () => {

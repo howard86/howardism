@@ -1,0 +1,43 @@
+export const searchCopy = {
+  en: {
+    description: "Search wiki articles and reading paths",
+    empty: "No results found.",
+    emptyFilter: "No articles in this filter.",
+    failure: "Couldn't load all search results. Close search and try again.",
+    find: {
+      first: "Go to first match",
+      matches: (count: number) =>
+        `${count} ${count === 1 ? "match" : "matches"}`,
+      noMatches: "No matches in this article",
+      placeholder: "Search, or find in this article",
+      search: "Search or find in this article",
+      scope: "This article",
+    },
+    loading: "Loading search…",
+    path: "Reading path",
+    paths: "Reading paths",
+    placeholder: "Search the site…",
+    prompt: "Type to search, or pick a filter above.",
+    search: "Search site",
+  },
+  "zh-TW": {
+    description: "搜尋維基文章與閱讀路徑",
+    empty: "沒有符合的搜尋結果。",
+    emptyFilter: "此篩選條件下沒有文章。",
+    failure: "部分搜尋結果無法載入。請關閉搜尋後再試一次。",
+    find: {
+      first: "前往第一筆符合項目",
+      matches: (count: number) => `${count} 筆符合項目`,
+      noMatches: "本文沒有符合項目",
+      placeholder: "搜尋本站或在本文中尋找",
+      search: "搜尋本站或在本文中尋找",
+      scope: "本文",
+    },
+    loading: "正在載入搜尋資料…",
+    path: "閱讀路徑",
+    paths: "閱讀路徑",
+    placeholder: "搜尋本站…",
+    prompt: "輸入關鍵字搜尋，或選擇上方的篩選條件。",
+    search: "搜尋本站",
+  },
+};

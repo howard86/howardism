@@ -1,5 +1,6 @@
 "use client";
 
+import type { ArticleLocale } from "@howardism/article-contract";
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import {
@@ -23,6 +24,7 @@ const WebMcpTools = dynamic(
 );
 
 interface SearchContextValue {
+  lang: ArticleLocale;
   openSearch: () => void;
   /**
    * Start fetching the palette chunk without mounting it, so the first
@@ -47,7 +49,13 @@ const SearchContext = createContext<SearchContextValue | null>(null);
  * chord), and the WebMCP tools only where `document.modelContext` exists —
  * Chrome 150 behind a flag, a no-op everywhere else.
  */
-export function SearchProvider({ children }: { children: ReactNode }) {
+export function SearchProvider({
+  children,
+  lang = "en",
+}: {
+  children: ReactNode;
+  lang?: ArticleLocale;
+}) {
   const [open, setOpen] = useState(false);
   const [paletteMounted, setPaletteMounted] = useState(false);
   const [webMcpSupported, setWebMcpSupported] = useState(false);
@@ -96,8 +104,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ openSearch, warmSearch }),
-    [openSearch, warmSearch]
+    () => ({ lang, openSearch, warmSearch }),
+    [lang, openSearch, warmSearch]
   );
 
   return (
@@ -105,7 +113,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       {children}
       <span hidden ref={attachSearch} />
       {paletteMounted ? (
-        <SearchPalette onOpenChange={setOpen} open={open} />
+        <SearchPalette lang={lang} onOpenChange={setOpen} open={open} />
       ) : null}
       {webMcpSupported ? <WebMcpTools /> : null}
     </SearchContext>
