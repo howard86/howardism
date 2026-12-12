@@ -1,3 +1,5 @@
+import type { PassageSource } from "@/components/passage-sources";
+import { PassageSources } from "@/components/passage-sources";
 import type { ArticleHeading, ArticleLink } from "../service";
 import { getArticleConnections } from "../service";
 import { ArticleLinkRow } from "./article-link-row";
@@ -5,46 +7,54 @@ import { ArticleToc } from "./article-toc";
 import { formatBacklinkLabel } from "./backlinks-disclosure";
 
 interface ArticleRailProps {
+  chinese?: boolean;
   headings: ArticleHeading[];
+  references?: PassageSource[];
   slug: string;
 }
 
-export async function ArticleRail({ headings, slug }: ArticleRailProps) {
+export async function ArticleRail({
+  headings,
+  slug,
+  references,
+  chinese,
+}: ArticleRailProps) {
   const { backlinks, related } = await getArticleConnections(slug);
 
   const isEmpty =
-    headings.length === 0 && related.length === 0 && backlinks.length === 0;
+    headings.length === 0 &&
+    related.length === 0 &&
+    backlinks.length === 0 &&
+    !references?.length;
   if (isEmpty) {
     return null;
   }
 
-  const hasConnections = related.length > 0 || backlinks.length > 0;
+  const hasConnections =
+    related.length > 0 || backlinks.length > 0 || Boolean(references?.length);
 
   return (
-    <aside aria-label="Article navigation rail" className="rail:block hidden">
-      <div className="sticky top-20 flex h-[calc(100vh-6rem)] flex-col gap-6">
-        {headings.length >= 2 && (
-          <div
-            className={`[scrollbar-width:thin] overflow-y-auto overscroll-contain ${hasConnections ? "max-h-[45vh] shrink-0" : "min-h-0 flex-1"}`}
-          >
-            <div className="pr-3">
-              <ArticleToc headings={headings} />
-            </div>
+    <>
+      {headings.length >= 2 && (
+        <aside aria-label="Article navigation rail" className="reader-left">
+          <div className="pr-3">
+            <ArticleToc headings={headings} />
           </div>
-        )}
-        {hasConnections ? (
-          <div className="min-h-0 flex-1 [scrollbar-width:thin] overflow-y-auto overscroll-contain">
-            <div className="flex flex-col gap-8 pr-3 pb-4">
-              <RailSection label="Related articles" links={related} />
-              <RailSection
-                label={formatBacklinkLabel(backlinks.length)}
-                links={backlinks}
-              />
-            </div>
+        </aside>
+      )}
+      {hasConnections ? (
+        <aside aria-label="Article connections" className="reader-right">
+          <div className="flex flex-col gap-8 pr-3 pb-4">
+            <PassageSources chinese={chinese} sources={references} />
+            <RailSection label="Related articles" links={related} />
+            <RailSection
+              label={formatBacklinkLabel(backlinks.length)}
+              links={backlinks}
+            />
           </div>
-        ) : null}
-      </div>
-    </aside>
+        </aside>
+      ) : null}
+    </>
   );
 }
 

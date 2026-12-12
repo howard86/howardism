@@ -21,14 +21,23 @@ export default function rehypeCollapseSources() {
     }
 
     let endIndex = headingIndex + 1;
-    while (
-      endIndex < children.length &&
-      !(
-        children[endIndex].type === "element" &&
-        children[endIndex].tagName === "h2"
-      )
-    ) {
-      endIndex += 1;
+    const next = children
+      .slice(endIndex)
+      .findIndex((node) => node.type !== "text" || node.value.trim());
+    const listIndex = next < 0 ? -1 : endIndex + next;
+    // The importer writes one source list before the article's opening prose.
+    if (children[listIndex]?.tagName === "ul") {
+      endIndex = listIndex + 1;
+    } else {
+      while (
+        endIndex < children.length &&
+        !(
+          children[endIndex].type === "element" &&
+          children[endIndex].tagName === "h2"
+        )
+      ) {
+        endIndex += 1;
+      }
     }
 
     const section = children.splice(headingIndex, endIndex - headingIndex);

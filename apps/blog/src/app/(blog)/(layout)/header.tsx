@@ -191,6 +191,7 @@ function FocusPlate({
           <span aria-hidden="true">·</span>
           <span className="tabular-nums">{progressPercent}%</span>
         </div>
+        <TocDrawer />
         <Button
           aria-label="Exit focus mode"
           className="text-foreground-subtle hover:bg-accent hover:text-foreground flex items-center justify-center rounded-full px-2.5 py-1 font-mono text-[10px] font-medium transition-colors duration-[120ms] motion-reduce:transition-none"
