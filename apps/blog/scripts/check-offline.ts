@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import type { Page } from "playwright-core";
+import { chromium } from "playwright-core";
+
+const out = join(import.meta.dir, "../out");
+const articleHref = /href="(?<article>\/articles\/[^"?#/]+)\/?"/gu;
+const trailingSlash = /\/$/u;
+const extension = /\.[^/]+$/u;
+const monthlyBundle = /^\d{4}-\d{2}\.howardism$/u;
+const importStatus = /^\d+ offline articles? updated\.$/u;
+
+async function mergeMonth(page: Page) {
+  const directory = join(out, "offline");
+  const [month] = readdirSync(directory)
+    .filter((name) => monthlyBundle.test(name))
+    .map((name) => join(directory, name))
+    .sort((left, right) => statSync(left).size - statSync(right).size);
+  if (!month) {
+    assert.equal(
+      readdirSync(join(out, "archive")).some((name) => name.startsWith("20")),
+      false
+    );
+    return;
+  }
+  const input = page.locator('input[type="file"][accept=".howardism"]');
+  await input.setInputFiles(month);
+  await page.getByText(importStatus).first().waitFor({ timeout: 120_000 });
+  await input.setInputFiles(month);
+  await page
+    .getByText("0 offline articles updated.", { exact: true })
+    .waitFor({ timeout: 120_000 });
+}
+
+async function importSite(page: Page) {
+  const entries: { archived: boolean }[] = await Bun.file(
+    join(out, "shelf/manifest.json")
+  ).json();
+  const count = entries.filter((entry) => !entry.archived).length;
+  const region = page.getByRole("region", { name: "Offline reading" });
+  await region
+    .locator('input[type="file"]')
+    .setInputFiles(join(out, "offline/site.howardism"));
+  await page.waitForFunction(
+    (expected) =>
+      document.querySelectorAll('section[aria-label="Offline reading"] li')
+        .length === expected,
+    count,
+    { timeout: 240_000 }
+  );
+  console.log(`Verified ${count} offline Shelf entries after site import`);
+}
+
+async function linkedArticles() {
+  const entries: { archived: boolean; href: string }[] = await Bun.file(
+    join(out, "shelf/manifest.json")
+  ).json();
+  const published = new Set(
+    entries.filter((entry) => !entry.archived).map((entry) => entry.href)
+  );
+  for (const path of published) {
+    const html = readFileSync(join(out, path, "index.html"), "utf8");
+    for (const [, href] of html.matchAll(articleHref)) {
+      if (href && href !== path && published.has(href)) {
+        return { path, href };
+      }
+    }
+  }
+  throw new Error("The export needs two linked public articles");
+}
+
+async function follow(page: Page, target: string) {
+  const link = page
+    .locator(`a[href="${target}"], a[href="${target}/"]`)
+    .first();
+  await link.evaluate((element) => (element as HTMLAnchorElement).click());
+  await page.waitForURL(
+    (url) => url.pathname.replace(trailingSlash, "") === target
+  );
+  await page.locator("article h1, main h1").first().waitFor();
+}
+
+async function save(page: Page, url: URL) {
+  await page.goto(url.href);
+  await page
+    .getByRole("button", { name: "Save offline", exact: true })
+    .first()
+    .click();
+  await page
+    .getByText("Article saved offline.", { exact: true })
+    .first()
+    .waitFor();
+}
+
+const { path, href } = await linkedArticles();
+const server = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  async fetch(request) {
+    const pathname = decodeURIComponent(new URL(request.url).pathname);
+    if (pathname.includes("..")) {
+      return new Response(null, { status: 400 });
+    }
+    const file = Bun.file(
+      join(out, pathname, extension.test(pathname) ? "" : "index.html")
+    );
+    return (await file.exists())
+      ? new Response(file)
+      : new Response(null, { status: 404 });
+  },
+});
+
+try {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const requests = new Set<string>();
+    page.on("pageerror", (error) => console.error(error.message));
+    await page.goto(server.url.href);
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    const marker = await page.evaluate(async () => {
+      const response = await fetch("/.well-known/howardism-content.json");
+      return response.json();
+    });
+    assert.deepEqual(
+      marker,
+      await Bun.file(join(out, ".well-known/howardism-content.json")).json()
+    );
+    await save(page, new URL(href, server.url));
+    await save(page, new URL(path, server.url));
+    page.on("request", (request) => {
+      const route = new URL(request.url()).pathname;
+      if (route.startsWith(`${href}/`)) {
+        requests.add(route);
+      }
+    });
+    await follow(page, href);
+    const title = await page.title();
+    await context.setOffline(true);
+    const response = await page.goto(new URL(path, server.url).href);
+    assert.ok(response?.fromServiceWorker() && response.ok());
+    const reload = await page.reload();
+    assert.ok(reload?.fromServiceWorker() && reload.ok());
+    await follow(page, href);
+    await page.waitForFunction(
+      (expected) => document.title === expected,
+      title
+    );
+    const shelf = await page.goto(new URL("/shelf/", server.url).href);
+    assert.ok(shelf?.fromServiceWorker() && shelf.ok());
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Export shelf" }).click(),
+    ]);
+    const bundle = await download.path();
+    const destination = await browser.newContext();
+    const reader = await destination.newPage();
+    await reader.goto(new URL("/shelf/", server.url).href);
+    await reader.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await destination.setOffline(true);
+    await reader
+      .locator('input[type="file"][accept=".howardism"]')
+      .setInputFiles(bundle);
+    await reader
+      .getByText("2 offline articles updated.", { exact: true })
+      .waitFor();
+    const imported = await reader.goto(new URL(href, server.url).href);
+    assert.ok(imported?.fromServiceWorker() && imported.ok());
+    assert.equal(await reader.title(), title);
+    await reader.goto(new URL("/shelf/", server.url).href);
+    await mergeMonth(reader);
+    await importSite(reader);
+    await destination.close();
+    await context.close();
+    console.log({ path, href, title, requests: [...requests] });
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await server.stop(true);
+}
