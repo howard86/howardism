@@ -120,7 +120,6 @@ export function Search() {
 
   const followResult = useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
-      close();
       if (
         event.button !== 0 ||
         event.altKey ||
@@ -130,6 +129,7 @@ export function Search() {
       ) {
         return;
       }
+      close();
       const destination = event.currentTarget;
       const { location } = window;
       if (

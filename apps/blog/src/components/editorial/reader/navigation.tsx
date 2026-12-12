@@ -47,7 +47,6 @@ export function useReadingPosition() {
       .closest(".journal")
       ?.querySelector<HTMLElement>(".journal-header");
     let offset = 0;
-    let observer: IntersectionObserver | undefined;
     let pendingFrame: number | undefined;
 
     function syncSection() {
@@ -70,29 +69,18 @@ export function useReadingPosition() {
         distance > 0 ? (offset - top) / distance : Number(top <= offset);
       meter.value = Math.min(1, Math.max(0, ratio));
     }
-    function updateProgress() {
+    function updatePosition() {
       if (pendingFrame === undefined) {
         pendingFrame = window.requestAnimationFrame(() => {
           pendingFrame = undefined;
           syncProgress();
-          if (!observer) {
-            syncSection();
-          }
+          syncSection();
         });
       }
     }
     function updateViewport() {
       offset = Math.ceil(header?.getBoundingClientRect().height ?? 0);
       frame?.style.setProperty("--er-header", `${offset}px`);
-      observer?.disconnect();
-      if (typeof IntersectionObserver !== "undefined") {
-        observer = new IntersectionObserver(syncSection, {
-          rootMargin: `-${offset + 32}px 0px 0px`,
-        });
-        for (const section of sections) {
-          observer.observe(section);
-        }
-      }
       syncSection();
       syncProgress();
     }
@@ -112,20 +100,19 @@ export function useReadingPosition() {
             if (entries.some((entry) => entry.target === header)) {
               updateViewport();
             } else {
-              updateProgress();
+              updatePosition();
             }
           });
     resizeObserver?.observe(content);
     if (header) {
       resizeObserver?.observe(header);
     }
-    window.addEventListener("scroll", updateProgress, { passive: true });
+    window.addEventListener("scroll", updatePosition, { passive: true });
     window.addEventListener("resize", updateViewport);
     window.addEventListener("hashchange", syncHash);
     return () => {
-      observer?.disconnect();
       resizeObserver?.disconnect();
-      window.removeEventListener("scroll", updateProgress);
+      window.removeEventListener("scroll", updatePosition);
       window.removeEventListener("resize", updateViewport);
       window.removeEventListener("hashchange", syncHash);
       if (pendingFrame !== undefined) {
@@ -284,7 +271,7 @@ export function MobileNotes({
     <ol className="er-drawer-notes">
       {notes.map((note) => (
         <li key={`${note.kind}-${note.id}`}>
-          <MarginNote note={note} />
+          <MarginNote note={note} onFragmentClick={select} />
           <a href={`#${anchors.get(note.anchor)}`} onClick={select}>
             {labels.essay} <span aria-hidden="true">↗</span>
           </a>

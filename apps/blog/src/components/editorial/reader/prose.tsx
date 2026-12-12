@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 import { useCallback, useId, useRef, useState } from "react";
 import type {
   ConceptNode,
@@ -292,16 +292,33 @@ export function Citations({
   );
 }
 
-export function MarginNote({ note }: { note: Note }) {
+export function MarginNote({
+  note,
+  onFragmentClick,
+}: {
+  note: Note;
+  onFragmentClick?: MouseEventHandler<HTMLAnchorElement>;
+}) {
+  const linkLabel = (
+    <>
+      {note.linkLabel} <span aria-hidden="true">↗</span>
+    </>
+  );
+  let link: ReactNode;
+  if (note.href) {
+    link = note.href.startsWith("#") ? (
+      <a href={note.href} onClick={onFragmentClick}>
+        {linkLabel}
+      </a>
+    ) : (
+      <Link href={note.href}>{linkLabel}</Link>
+    );
+  }
   return (
     <div className="er-note" data-kind={note.kind}>
       <strong className="er-note-label">{note.title}</strong>
       <p>{note.body}</p>
-      {note.href ? (
-        <Link href={note.href}>
-          {note.linkLabel} <span aria-hidden="true">↗</span>
-        </Link>
-      ) : null}
+      {link}
     </div>
   );
 }

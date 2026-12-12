@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { EssayReading } from "@/components/editorial/hubs/reading";
+import { EssayReader } from "@/components/editorial/reader";
 import { essays } from "@/lib/editorial/essays";
 
 interface PageProps {
@@ -34,5 +34,5 @@ export default async function EssayPage({ params }: PageProps) {
   if (!entry) {
     notFound();
   }
-  return <EssayReading essay={entry} />;
+  return <EssayReader slug={entry.id} />;
 }

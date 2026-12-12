@@ -28,7 +28,7 @@ afterEach(() => {
   localStorage.removeItem("howardism:journal-preferences");
 });
 
-test("the journal layout exposes the discovery pages and the routes render their hubs", () => {
+test("the journal layout exposes search and the discovery routes render their hubs", async () => {
   const { rerender } = render(
     <JournalLayout>
       <EssaysPage />
@@ -40,6 +40,17 @@ test("the journal layout exposes the discovery pages and the routes render their
   const hubNav = within(
     screen.getByRole("navigation", { name: "Explore the journal" })
   );
+
+  expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
+  fireEvent.keyDown(window, { key: "/" });
+  const search = within(screen.getByRole("dialog", { name: "Search" }));
+  const field = search.getByRole("searchbox");
+  expect(field).toBe(document.activeElement);
+  fireEvent.change(field, { target: { value: essays[0].title.en } });
+  expect(
+    await search.findByRole("link", { name: `${essays[0].title.en} Essay` })
+  ).toBeTruthy();
+  fireEvent.click(search.getByRole("button", { name: "Close" }));
 
   for (const [name, href] of [
     ["Essays & Notes", "/essays"],
@@ -141,6 +152,7 @@ test("question and reading-path links resolve to published passages in both lang
       params: Promise.resolve({ slug: essay.id }),
     });
     rerender(<JournalLayout>{page}</JournalLayout>);
+    expect(screen.getByRole("progressbar")).toBeTruthy();
     const paragraphs = essay.sections.flatMap(
       ({ paragraphs: entries }) => entries
     );

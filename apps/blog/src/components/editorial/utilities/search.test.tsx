@@ -101,3 +101,21 @@ test("search links cover all result types and Enter activates the first same-pag
   expect(scroll).toHaveBeenCalledTimes(1);
   expect(ui.queryByRole("dialog")).toBeNull();
 });
+
+test("modified result clicks keep search open", async () => {
+  const { container } = render(<Search />);
+  const ui = within(container);
+  fireEvent.click(ui.getByRole("button", { name: "Search" }));
+  const dialog = ui.getByRole("dialog");
+  fireEvent.change(within(dialog).getByRole("searchbox"), {
+    target: { value: essay.title.en },
+  });
+  const result = await within(dialog).findByRole("link", {
+    name: `${essay.title.en} Essay`,
+  });
+  result.addEventListener("click", (event) => event.preventDefault());
+  for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
+    fireEvent.click(result, modifier);
+    expect(ui.getByRole("dialog")).toBe(dialog);
+  }
+});

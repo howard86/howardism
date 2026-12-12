@@ -1,6 +1,5 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -239,6 +238,18 @@ test("filters notes at paragraph anchors and in the mobile drawer", () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+test("jumps from a mobile synthesis note to the essay and restores focus there", async () => {
+  renderEssay();
+  fireEvent.click(screen.getByRole("button", { name: "Margin notes" }));
+  const drawer = screen.getByRole("dialog", { name: "Margin notes" });
+  fireEvent.click(within(drawer).getByRole("link", { name: "Synthesis" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(() => {
+    expect(window.location.hash).toBe("#essay-synthesis");
+    expect(document.activeElement?.id).toBe("essay-synthesis");
+  });
+});
+
 test("loads the graph on demand and filters directed relationships with node previews", async () => {
   renderEssay();
   fireEvent.click(screen.getByRole("button", { name: "Contents" }));
@@ -282,23 +293,12 @@ test("loads the graph on demand and filters directed relationships with node pre
   );
 });
 
-test("updates both contents views from observed sections and tracks article scroll progress", async () => {
+test("updates both contents views at the reading line and tracks article scroll progress", async () => {
   const originalObserver = globalThis.IntersectionObserver;
-  const observedSections: string[] = [];
-  let syncSections: () => void = () => undefined;
   let reachedSecondSection = false;
   globalThis.IntersectionObserver = class {
-    private readonly ids = observedSections;
-
-    constructor(callback: () => void) {
-      syncSections = callback;
-    }
-    observe(section: HTMLElement) {
-      this.ids.push(section.id);
-    }
-    disconnect() {
-      this.ids.length = 0;
-    }
+    observe = mock();
+    disconnect = mock();
   } as unknown as typeof IntersectionObserver;
   const sectionSpy = spyOn(
     HTMLElement.prototype,
@@ -307,17 +307,15 @@ test("updates both contents views from observed sections and tracks article scro
     if (this.classList.contains("journal-header")) {
       return new DOMRect(0, 0, 500, 50);
     }
-    const passed =
-      this.tagName === "ARTICLE" ||
-      this.id === "the-decision" ||
-      (reachedSecondSection && this.id === "where-feedback-comes-from");
+    if (this.id === "where-feedback-comes-from") {
+      return new DOMRect(0, reachedSecondSection ? 70 : 100, 500, 300);
+    }
+    const passed = this.tagName === "ARTICLE" || this.id === "the-decision";
     const offset = passed ? -300 : 400;
     return new DOMRect(0, offset, 500, 2000);
   });
   try {
     const { container } = renderEssay();
-    expect(observedSections).toContain("the-decision");
-    expect(observedSections).toContain("where-feedback-comes-from");
     const nav = screen.getByRole("navigation", { name: "Contents" });
     expect(
       within(nav)
@@ -328,8 +326,10 @@ test("updates both contents views from observed sections and tracks article scro
       name: "Account for the intervention",
     });
     reachedSecondSection = true;
-    act(syncSections);
-    expect(next.getAttribute("aria-current")).toBe("location");
+    fireEvent.scroll(window);
+    await waitFor(() =>
+      expect(next.getAttribute("aria-current")).toBe("location")
+    );
     fireEvent.click(screen.getByRole("button", { name: "Contents" }));
     const drawer = screen.getByRole("dialog", { name: "Contents" });
     expect(
