@@ -264,7 +264,9 @@ test.each([
       onchange: null,
       removeListener: mock(),
     });
-    const matchMedia = spyOn(window, "matchMedia").mockReturnValue(media);
+    const matchMedia = spyOn(window, "matchMedia").mockReturnValue(
+      media as unknown as MediaQueryList
+    );
     try {
       const { container } = renderEssay();
       fireEvent.click(screen.getByRole("button", { name: label }));
