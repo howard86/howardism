@@ -54,10 +54,11 @@ jobs:
           target: pages
           cache: "false"
       - name: Build offline reader
+        id: reader
         run: bun apps/blog/scripts/build-worker.ts
       - name: Sign published reader files
         id: bundles
-        if: vars.OFFLINE_PUBLIC_KEYS != ''
+        if: steps.reader.outputs.enabled == 'true'
         env:
           OFFLINE_PRIVATE_KEY: ${{ secrets.OFFLINE_PRIVATE_KEY }}
           OFFLINE_PUBLIC_KEYS: ${{ vars.OFFLINE_PUBLIC_KEYS }}
@@ -68,7 +69,7 @@ jobs:
           mv apps/blog/out/offline/*.howardism reader-bundles/
           echo "tag=offline-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: vars.OFFLINE_PUBLIC_KEYS != ''
+        if: steps.reader.outputs.enabled == 'true'
         with:
           name: reader-bundles
           path: reader-bundles/*.howardism

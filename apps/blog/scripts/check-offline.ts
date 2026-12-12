@@ -186,7 +186,9 @@ try {
     await importSite(reader);
     await destination.close();
 
-    retiredWorker = await buildWorker("{}");
+    const { enabled, worker } = await buildWorker("{}");
+    assert.equal(enabled, false);
+    retiredWorker = worker;
     await context.setOffline(false);
     await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();

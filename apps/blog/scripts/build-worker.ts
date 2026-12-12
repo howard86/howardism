@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { appendFile, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const root = join(import.meta.dir, "..");
@@ -26,9 +26,8 @@ async function exportShell() {
 }
 
 export async function buildWorker(publicKeys: string, publish = false) {
-  const shell = Object.keys(JSON.parse(publicKeys)).length
-    ? await exportShell()
-    : [];
+  const enabled = Object.keys(JSON.parse(publicKeys)).length > 0;
+  const shell = enabled ? await exportShell() : [];
   const revision = createHash("sha256");
   for (const bytes of await Promise.all(
     shell.map((path) => readFile(join(outdir, path)))
@@ -52,9 +51,15 @@ export async function buildWorker(publicKeys: string, publish = false) {
   if (!(result.success && worker)) {
     throw new Error("Could not build the offline reader worker");
   }
-  return worker;
+  return { enabled, worker };
 }
 
 if (import.meta.main) {
-  await buildWorker(process.env.NEXT_PUBLIC_OFFLINE_KEYS || "{}", true);
+  const { enabled } = await buildWorker(
+    process.env.NEXT_PUBLIC_OFFLINE_KEYS || "{}",
+    true
+  );
+  if (process.env.GITHUB_OUTPUT) {
+    await appendFile(process.env.GITHUB_OUTPUT, `enabled=${enabled}\n`);
+  }
 }

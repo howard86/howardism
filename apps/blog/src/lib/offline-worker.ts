@@ -7,6 +7,7 @@ const PASSTHROUGH_PATH =
   /^\/(?:\.|api(?:\/|$)|rss(?:\/|$)|offline(?:\/|$)|_next(?:\/|$)|assets(?:\/|$))/u;
 
 export const OFFLINE_EVENT = "howardism:offline";
+export const OFFLINE_WORKER_PATH = "/sw.js";
 
 export interface OfflineWorkerMessage {
   type: "refresh";

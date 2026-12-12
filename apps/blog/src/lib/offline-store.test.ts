@@ -411,6 +411,51 @@ it("imports an older article offline and updates it on the next online sync", as
   expect(await (await offlineResponse(english))?.text()).toBe("New English");
 });
 
+it("downloads from the live catalog after importing a newer site manifest", async () => {
+  index = await sign(resources);
+  const upcoming = new Map(resources);
+  upcoming.set(second, "Second article in the next deploy");
+  const newer = await sign(upcoming, laterDate);
+  await importOffline(
+    await packing({ history: [], manifests: [newer], objects: {}, version: 1 })
+  );
+
+  await saveOffline("second");
+  expect(await (await offlineResponse(second))?.text()).toBe("Second");
+  const { manifests } = await unpacking(await exportOffline([]));
+  expect(manifests).toEqual([index, newer]);
+
+  index = newer;
+  resources = upcoming;
+  expect(await syncOffline()).toBe(1);
+  expect(await (await offlineResponse(second))?.text()).toBe(
+    "Second article in the next deploy"
+  );
+});
+
+it("clears the archived badge when an imported site catalog republishes a saved article", async () => {
+  index = await sign(resources);
+  await saveOffline("first");
+  index = await sign(selected("second"), laterDate);
+  await syncOffline();
+  expect(await listOffline()).toEqual([{ archived: true, slug: "first" }]);
+
+  const republished = new Map(resources);
+  republished.set(english, "Republished article");
+  const manifest = await sign(republished, "2026-12-01T00:00:00.000Z");
+  await importOffline(
+    await packing({
+      history: [],
+      manifests: [manifest],
+      objects: {},
+      version: 1,
+    })
+  );
+
+  expect(await listOffline()).toEqual([{ archived: false, slug: "first" }]);
+  expect(await (await offlineResponse(english))?.text()).toBe("English");
+});
+
 it("keeps the old snapshot after bad network bytes or a failed metadata write", async () => {
   index = await sign(resources);
   await saveOffline("first");
@@ -482,6 +527,61 @@ it("serves committed articles and resolves cache misses during a stalled refresh
     await refresh;
   }
 });
+
+it.each(["index", "object"])(
+  "allows Shelf transfers after a stalled refresh %s request times out",
+  async (stage) => {
+    index = await sign(resources);
+    await saveOffline("first");
+    resources.set(english, "Updated English");
+    index = await sign(resources, laterDate);
+    const bundle = await exportOffline([]);
+    const deadline = new AbortController();
+    const started = Promise.withResolvers<void>();
+    const timeout = spyOn(AbortSignal, "timeout").mockReturnValue(
+      deadline.signal
+    );
+    const originalFetch = network.getMockImplementation();
+    network.mockImplementation(
+      Object.assign(
+        (input: URL | RequestInfo, init?: RequestInit) => {
+          const path = new URL(String(input)).pathname;
+          const stalled = stage === "index" ? "/offline/index.json" : english;
+          if (path !== stalled) {
+            if (!originalFetch) {
+              throw new Error("Missing fetch stub");
+            }
+            return originalFetch(input, init);
+          }
+          const { promise, reject } = Promise.withResolvers<Response>();
+          init?.signal?.addEventListener(
+            "abort",
+            () => reject(init.signal?.reason),
+            { once: true }
+          );
+          started.resolve();
+          return promise;
+        },
+        { preconnect: globalThis.fetch.preconnect }
+      )
+    );
+    try {
+      const refresh = syncOffline();
+      await started.promise;
+      const exported = exportOffline([]);
+      const imported = importOffline(bundle);
+      deadline.abort(new DOMException("Network deadline", "TimeoutError"));
+      await expect(refresh).rejects.toThrow("Network deadline");
+      expect(timeout).toHaveBeenCalledWith(30_000);
+      expect((await unpacking(await exported)).objects).toEqual(
+        (await unpacking(bundle)).objects
+      );
+      expect(await imported).toEqual({ history: [], updated: 0 });
+    } finally {
+      timeout.mockRestore();
+    }
+  }
+);
 
 it("hides retired signatures immediately and recovers saved slugs from a newly signed site", async () => {
   index = await sign(resources);

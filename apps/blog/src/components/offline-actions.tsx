@@ -9,7 +9,7 @@ import {
   saveOffline,
   saveOfflineMany,
 } from "@/lib/offline-store";
-import { OFFLINE_EVENT } from "@/lib/offline-worker";
+import { OFFLINE_EVENT, OFFLINE_WORKER_PATH } from "@/lib/offline-worker";
 import { mergeReadingHistory } from "@/lib/reading-store";
 
 export const OFFLINE_ACTION_CLASS =
@@ -21,6 +21,8 @@ const OFFLINE_SIGNATURE_UNSUPPORTED =
   "This browser cannot verify offline signatures. Try a current browser.";
 const IMPORT_FAILED =
   "Could not import this offline bundle. Try again or download a fresh copy.";
+const OFFLINE_WORKER_REQUIRED =
+  "Offline reader is unavailable on this page. Reload while online and try again.";
 
 const subscribeToCrypto = () => () => undefined;
 const getServerCryptoSnapshot = () => null;
@@ -40,6 +42,19 @@ export function useOfflineCryptoSupport(): boolean | null {
     hasWebCrypto,
     getServerCryptoSnapshot
   );
+}
+
+function hasOfflineController(): boolean {
+  return (
+    navigator.serviceWorker?.controller?.scriptURL ===
+    `${window.location.origin}${OFFLINE_WORKER_PATH}`
+  );
+}
+
+function subscribeToController(listener: () => void): () => void {
+  const workers = navigator.serviceWorker;
+  workers?.addEventListener("controllerchange", listener);
+  return () => workers?.removeEventListener("controllerchange", listener);
 }
 
 export function requestOfflinePersistence(): void {
@@ -116,20 +131,36 @@ export function SaveOfflineButton(target: SaveTarget) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const cryptoSupported = useOfflineCryptoSupport();
-  const status = cryptoSupported === false ? OFFLINE_CRYPTO_REQUIRED : message;
+  const controlled = useSyncExternalStore(
+    subscribeToController,
+    hasOfflineController,
+    getServerCryptoSnapshot
+  );
+  let status = message;
+  if (cryptoSupported === false) {
+    status = OFFLINE_CRYPTO_REQUIRED;
+  } else if (controlled === false) {
+    status = OFFLINE_WORKER_REQUIRED;
+  }
 
   const save = useCallback(async () => {
+    if (!hasOfflineController()) {
+      return;
+    }
     setPending(true);
     setMessage("");
     try {
       requestOfflinePersistence();
       if ("slug" in target) {
         await saveOffline(target.slug);
-        setMessage("Article saved offline.");
       } else {
         await saveOfflineMany(target.slugs);
-        setMessage("This month is saved offline.");
       }
+      setMessage(
+        "slug" in target
+          ? "Article saved offline."
+          : "This month is saved offline."
+      );
       notifyOfflineChange();
     } catch (error) {
       if (error instanceof Error && error.name === "NotSupportedError") {
@@ -155,7 +186,7 @@ export function SaveOfflineButton(target: SaveTarget) {
       <Button
         className={OFFLINE_ACTION_CLASS}
         data-appearance="editorial"
-        disabled={pending || cryptoSupported !== true}
+        disabled={pending || cryptoSupported !== true || controlled !== true}
         onClick={save}
       >
         {pending ? "Saving offline…" : "Save offline"}

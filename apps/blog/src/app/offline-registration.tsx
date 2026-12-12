@@ -6,7 +6,7 @@ import type {
   OfflineWorkerMessage,
   OfflineWorkerUpdate,
 } from "@/lib/offline-worker";
-import { OFFLINE_EVENT } from "@/lib/offline-worker";
+import { OFFLINE_EVENT, OFFLINE_WORKER_PATH } from "@/lib/offline-worker";
 
 const enabled = Object.keys(offlineKeys).length > 0;
 const getSnapshot = () => null;
@@ -40,7 +40,7 @@ function subscribeToWorker(): () => void {
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("online", refresh);
   workers
-    .register("/sw.js")
+    .register(OFFLINE_WORKER_PATH)
     .then(() => {
       if (subscribed) {
         refresh();

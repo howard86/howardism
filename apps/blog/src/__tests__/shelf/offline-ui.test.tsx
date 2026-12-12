@@ -1,4 +1,12 @@
-import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
 import {
   act,
   cleanup,
@@ -13,27 +21,53 @@ import { ShelfOffline } from "@/app/(blog)/shelf/shelf-offline";
 import { SaveOfflineButton } from "@/components/offline-actions";
 import { offlineBundleUrl, offlineKeys } from "@/lib/offline-keys";
 import * as offlineStore from "@/lib/offline-store";
-import { OFFLINE_EVENT } from "@/lib/offline-worker";
+import { OFFLINE_EVENT, OFFLINE_WORKER_PATH } from "@/lib/offline-worker";
 import { resetReadingStoreCache } from "@/lib/reading-store";
 import { resetShelfManifestCache } from "@/lib/shelf-manifest";
 
 const keys = { ...offlineKeys };
 const previousStorage = Object.getOwnPropertyDescriptor(navigator, "storage");
+const previousServiceWorker = Object.getOwnPropertyDescriptor(
+  navigator,
+  "serviceWorker"
+);
 const previousCrypto = Object.getOwnPropertyDescriptor(window, "crypto");
 const previousFetch = globalThis.fetch;
+const originalUrl = window.location.href;
+const { happyDOM } = window as unknown as {
+  happyDOM: { setURL: (url: string) => void };
+};
 
-function enableOffline(): void {
+beforeEach(() => happyDOM.setURL("https://reader.example/"));
+
+function enableOffline(controlled = true) {
   offlineKeys["ui-test"] = "test-key";
+  const workers = Object.assign(new EventTarget(), {
+    controller: controlled
+      ? { scriptURL: new URL(OFFLINE_WORKER_PATH, location.origin).href }
+      : null,
+  });
+  Object.defineProperty(navigator, "serviceWorker", {
+    configurable: true,
+    value: workers,
+  });
+  return workers;
 }
 
 afterEach(() => {
   cleanup();
+  happyDOM.setURL(originalUrl);
   mock.restore();
   globalThis.fetch = previousFetch;
   if (previousStorage) {
     Object.defineProperty(navigator, "storage", previousStorage);
   } else {
     Reflect.deleteProperty(navigator, "storage");
+  }
+  if (previousServiceWorker) {
+    Object.defineProperty(navigator, "serviceWorker", previousServiceWorker);
+  } else {
+    Reflect.deleteProperty(navigator, "serviceWorker");
   }
   if (previousCrypto) {
     Object.defineProperty(window, "crypto", previousCrypto);
@@ -80,6 +114,31 @@ describe("offline reading UI", () => {
 
     expect(await screen.findByText("Article saved offline.")).toBeTruthy();
     expect(persist).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith("alpha");
+  });
+
+  it("waits for the offline worker to control the page before saving", async () => {
+    const workers = enableOffline(false);
+    const save = spyOn(offlineStore, "saveOffline").mockResolvedValue();
+    render(<SaveOfflineButton slug="alpha" />);
+
+    const button = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Save offline",
+    });
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.queryByText("Article saved offline.")).toBeNull();
+
+    act(() => {
+      workers.controller = {
+        scriptURL: new URL(OFFLINE_WORKER_PATH, location.origin).href,
+      };
+      workers.dispatchEvent(new Event("controllerchange"));
+    });
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(await screen.findByText("Article saved offline.")).toBeTruthy();
     expect(save).toHaveBeenCalledWith("alpha");
   });
 

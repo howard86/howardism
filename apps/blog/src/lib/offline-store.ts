@@ -17,6 +17,7 @@ const articlePath =
 const sharedPath = /^\/(?:_next\/static|assets)\/.+$/u;
 const unsafeSegment = /[\\/?#%\p{Cc}\p{White_Space}]|\.mdx$/iu;
 const hashPattern = /^[a-f0-9]{64}$/u;
+const networkTimeoutMs = 30_000;
 
 interface Catalog {
   articles: Map<string, OfflineFile[]>;
@@ -36,6 +37,8 @@ interface Article {
 
 interface State {
   articles: Record<string, Article>;
+  live?: string | null;
+  // The newest known site catalog can come from an import or a live fetch.
   online: string | null;
   recovery?: string[];
   sources: Record<string, SignedManifest>;
@@ -295,13 +298,14 @@ async function validateState(state: State): Promise<VerifiedState> {
   );
   const online =
     state.online && catalogs.get(state.online)?.site ? state.online : null;
+  const live = state.live && catalogs.get(state.live)?.site ? state.live : null;
   return {
     catalogs,
     recovery: [
       ...new Set([...(state.recovery ?? []), ...Object.keys(state.articles)]),
     ].filter((slug) => !articles.has(slug)),
     routes: routesFor(selection(articles, catalogs)),
-    state: { ...state, articles: Object.fromEntries(articles), online },
+    state: { ...state, articles: Object.fromEntries(articles), live, online },
   };
 }
 
@@ -311,6 +315,7 @@ class Store {
   readonly catalogs: Map<string, Catalog>;
   readonly recovery: string[];
   readonly written = new Set<string>();
+  live: string | null;
   online: string | null;
 
   constructor(cache: Cache, original: VerifiedState) {
@@ -318,6 +323,7 @@ class Store {
     this.articles = new Map(Object.entries(original.state.articles));
     this.catalogs = new Map(original.catalogs);
     this.recovery = original.recovery;
+    this.live = original.state.live ?? null;
     this.online = original.state.online;
   }
 
@@ -343,9 +349,11 @@ class Store {
     const groups = this.selected();
     const routes = routesFor(groups);
     const sources = new Map<string, SignedManifest>();
-    const site = this.site();
-    if (site) {
-      sources.set(site.signed.signature, site.signed);
+    for (const id of [this.online, this.live]) {
+      const source = id && this.source(id);
+      if (source) {
+        sources.set(source.signed.signature, source.signed);
+      }
     }
     for (const { source } of groups) {
       sources.set(source.signed.signature, source.signed);
@@ -353,6 +361,7 @@ class Store {
     const recovery = this.recovery.filter((slug) => !this.articles.has(slug));
     const state: State = {
       articles: Object.fromEntries(this.articles),
+      live: this.live,
       online: this.online,
       recovery,
       sources: Object.fromEntries(sources),
@@ -405,7 +414,7 @@ class Store {
   async applyOnline(
     source: Catalog,
     slugs: Iterable<string>,
-    archive: boolean
+    refreshing: boolean
   ) {
     const selected: string[] = [];
     let updated = 0;
@@ -423,14 +432,16 @@ class Store {
           archived: false,
           source: this.remember(source),
         });
-      } else if (archive && current) {
-        this.articles.set(slug, { ...current, archived: true });
-      } else if (!(archive || current)) {
+      } else if (!(refreshing || current)) {
         throw new Error(`Offline article is unavailable: ${slug}`);
       }
     }
     if (selected.length) {
       await downloadFiles(this, selectedFiles(source, selected));
+    }
+    const site = this.site();
+    if (site) {
+      reconcileArchived(this, site);
     }
     await this.commit();
     return updated;
@@ -452,32 +463,35 @@ function locked<Result>(
   });
 }
 
+function fetchSite(store: Store, required: true): Promise<Catalog>;
+function fetchSite(store: Store, required: false): Promise<Catalog | undefined>;
 async function fetchSite(store: Store, required: boolean) {
-  const current = store.site();
   const response = await fetch(
     url(`/offline/index.json?v=${crypto.randomUUID()}`),
     {
       cache: "no-store",
+      signal: AbortSignal.timeout(networkTimeoutMs),
     }
   ).catch((error: unknown) => {
-    if (required || !current) {
+    if (required) {
       throw error;
     }
   });
   if (!response?.ok) {
-    if (required || !current) {
+    if (required) {
       throw new Error(`Offline index request failed: ${response?.status}`);
     }
-    return current;
+    return store.live ? store.source(store.live) : undefined;
   }
   const source = await catalog(await response.json());
   if (!source.site) {
     throw new Error("Offline index must have site scope");
   }
-  if (current && compare(source, current) <= 0) {
-    return current;
+  store.live = store.remember(source);
+  const latest = store.site();
+  if (!latest || compare(source, latest) > 0) {
+    store.online = store.live;
   }
-  store.online = store.remember(source);
   return source;
 }
 
@@ -498,7 +512,9 @@ async function downloadFiles(store: Store, files: Iterable<OfflineFile>) {
     unique.set(file.sha256, file);
   }
   const queue = unique.values();
+  const transfer = new AbortController();
   async function download(file: OfflineFile) {
+    transfer.signal.throwIfAborted();
     const key = url(objectPath + file.sha256);
     const cached = await store.cache.match(key);
     if (cached) {
@@ -509,6 +525,10 @@ async function downloadFiles(store: Store, files: Iterable<OfflineFile>) {
       url(`${file.path}?offline-sha256=${file.sha256}`),
       {
         cache: "no-store",
+        signal: AbortSignal.any([
+          transfer.signal,
+          AbortSignal.timeout(networkTimeoutMs),
+        ]),
       }
     );
     if (!response.ok) {
@@ -528,7 +548,12 @@ async function downloadFiles(store: Store, files: Iterable<OfflineFile>) {
         yield download(file);
       }
     }
-    await Array.fromAsync(transfers());
+    try {
+      await Array.fromAsync(transfers());
+    } catch (error) {
+      transfer.abort(error);
+      throw error;
+    }
   }
   const workers = Array.from({ length: Math.min(unique.size, 8) }, worker);
   const results = await Promise.allSettled(workers);
@@ -556,11 +581,12 @@ export function saveOffline(slug: string): Promise<void> {
 export async function saveOfflineMany(slugs: string[]): Promise<void> {
   if (slugs.length) {
     await locked(async (store) => {
-      await store.applyOnline(
-        await fetchSite(store, false),
-        new Set(slugs),
-        false
-      );
+      const site = await fetchSite(store, false);
+      if (site) {
+        await store.applyOnline(site, new Set(slugs), false);
+      } else if (!slugs.every((slug) => store.articles.has(slug))) {
+        throw new Error("Offline index is unavailable");
+      }
     });
   }
 }
@@ -808,15 +834,16 @@ function selectImported(
   return { selected, updated };
 }
 
-function archiveMissing(store: Store, online: Catalog) {
+function reconcileArchived(store: Store, online: Catalog) {
   for (const [slug, article] of store.articles) {
     const previous = store.source(article.source);
+    const archived = !online.articles.has(slug);
     if (
       previous &&
-      !online.articles.has(slug) &&
+      archived !== article.archived &&
       compare(online, previous) >= 0
     ) {
-      store.articles.set(slug, { ...article, archived: true });
+      store.articles.set(slug, { ...article, archived });
     }
   }
 }
@@ -830,7 +857,7 @@ export function importOffline(
     const online = adoptSite(store, catalogs);
     const { selected, updated } = selectImported(store, candidates, online);
     if (online && online !== previousSite) {
-      archiveMissing(store, online);
+      reconcileArchived(store, online);
     }
     if (selected || online !== previousSite) {
       await store.commit();
