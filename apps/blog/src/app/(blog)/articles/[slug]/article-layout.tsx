@@ -12,6 +12,7 @@ import { InternalLink } from "@/components/internal-link";
 import type { PassageSource } from "@/components/passage-sources";
 import { ReaderGrid } from "@/components/reader-grid";
 import { SaveButton } from "@/components/save-button";
+import { env } from "@/config/env";
 import { formatDate } from "@/utils/time";
 import { PlateContent } from "../../_shell/plate-page";
 import { plainDescription } from "../../[locale]/articles/plain-description";
@@ -26,6 +27,7 @@ import type {
 } from "../service";
 import { ArticleRail } from "./article-rail";
 import { BacklinksDisclosure } from "./backlinks-disclosure";
+import { CitationTools } from "./citation-tools";
 import { ResumeReading } from "./resume-reading";
 import { TapScrollZones } from "./tap-scroll-zones";
 
@@ -50,6 +52,10 @@ interface ArticleLayoutProps {
 }
 
 const NO_NAVIGABLE_TAGS: ReadonlySet<string> = new Set();
+const ARTICLE_ROUTE: Record<Locale, string> = {
+  en: "/articles",
+  "zh-TW": "/zh-TW/articles",
+};
 
 const NAV_KICKER_CLASS =
   "font-mono text-[10.5px] text-[var(--article-accent)] uppercase tracking-[0.22em]";
@@ -192,6 +198,10 @@ export function ArticleLayout({
   slug,
   translationHref,
 }: ArticleLayoutProps) {
+  const citationUrl = new URL(
+    `${ARTICLE_ROUTE[locale]}/${slug}`,
+    env.NEXT_PUBLIC_DOMAIN_NAME
+  ).href;
   const accent = meta.domain ? DOMAIN_META[meta.domain].color : "var(--brand)";
   const domainRow: [string, ReactNode] | null = meta.domain
     ? ["Domain", <DomainLabel domain={meta.domain} key="domain" />]
@@ -277,7 +287,20 @@ export function ArticleLayout({
       title={meta.title}
       variant="compact"
     >
-      <SaveButton showLabel slug={slug} />
+      <div
+        className="flex flex-wrap items-start gap-x-4 gap-y-2"
+        data-reader-utility=""
+      >
+        <SaveButton showLabel slug={slug} />
+        <CitationTools
+          date={meta.date}
+          key={citationUrl}
+          locale={locale}
+          slug={slug}
+          title={meta.title}
+          url={citationUrl}
+        />
+      </div>
     </DiscPageHeader>
   );
 
@@ -287,13 +310,13 @@ export function ArticleLayout({
       {description.length > (locale === "zh-TW" ? 140 : 280) ? (
         <details className="group">
           <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-            <span className="line-clamp-5 group-open:line-clamp-none">
+            <span className="line-clamp-5 group-open:line-clamp-none print:line-clamp-none">
               {description}
             </span>
-            <span className="text-foreground mt-2 block font-mono text-xs group-open:hidden">
+            <span className="text-foreground mt-2 block font-mono text-xs group-open:hidden print:hidden">
               {locale === "zh-TW" ? "展開摘要 ↓" : "Show full introduction ↓"}
             </span>
-            <span className="text-foreground mt-2 hidden font-mono text-xs group-open:block">
+            <span className="text-foreground mt-2 hidden font-mono text-xs group-open:block print:hidden">
               {locale === "zh-TW" ? "收合摘要 ↑" : "Collapse introduction ↑"}
             </span>
           </summary>
@@ -344,13 +367,13 @@ export function ArticleLayout({
   );
 
   const articleTail = (
-    <>
+    <div data-reader-utility="">
       <div className="reader-connections">
         <BacklinksDisclosure preview={false} slug={slug} />
       </div>
 
       <ArticleNav siblings={siblings} />
-    </>
+    </div>
   );
 
   const articleHead = (
@@ -395,7 +418,7 @@ export function ArticleLayout({
     >
       <TapScrollZones />
       <ResumeReading headings={headings} slug={slug} />
-      <ReaderGrid translationHref={translationHref}>
+      <ReaderGrid className="article-print" translationHref={translationHref}>
         <div className="reader-main">
           {articleHead}
 
