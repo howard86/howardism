@@ -1,0 +1,110 @@
+.reader-grid {
+  --reader-gap: clamp(1.25rem, 2.4vw, 2.25rem);
+  --reader-rail: clamp(11rem, 15vw, 13rem);
+  --reader-column: min(var(--measure), var(--container-read));
+  display: grid;
+  grid-template-columns: minmax(0, var(--reader-column));
+  gap: var(--reader-gap);
+  align-items: start;
+  justify-content: center;
+  font-family: var(--font-body);
+  font-size: var(--reading-size);
+}
+
+.reader-grid > * {
+  min-inline-size: 0;
+}
+
+.reader-left,
+.reader-right {
+  position: sticky;
+  inset-block-start: var(--reader-top, 5rem);
+  display: none;
+  grid-row: 1;
+  max-block-size: calc(100dvh - var(--reader-top, 5rem) - 1rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+
+.reader-main {
+  font-size: 1rem;
+}
+
+.reader-main .prose {
+  overflow-wrap: anywhere;
+}
+
+.reader-main .prose h2[id] {
+  scroll-margin-block-start: 6rem;
+}
+
+.reader-main .prose h2[id]:target {
+  outline: 1px solid var(--article-accent);
+  outline-offset: 0.45rem;
+}
+
+@media (min-width: 68.75rem) and (max-width: 79.999rem) {
+  :root:not([data-focus-mode="true"])
+    .reader-grid:has(.reader-main):has(.reader-right) {
+    grid-template-columns: minmax(0, var(--reader-column)) var(--reader-rail);
+  }
+
+  :root:not([data-focus-mode="true"]) .reader-main ~ .reader-right {
+    display: block;
+    grid-column: 2;
+  }
+}
+
+@media (min-width: 80rem) {
+  .reader-grid {
+    grid-template-columns: var(--reader-rail) minmax(0, var(--reader-column)) var(
+        --reader-rail
+      );
+  }
+
+  .reader-main {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .reader-left {
+    display: block;
+    grid-column: 1;
+  }
+
+  .reader-right {
+    display: block;
+    grid-column: 3;
+  }
+}
+
+@media (min-width: 68.75rem) {
+  :root:not([data-focus-mode="true"]) .reader-main .reader-connections {
+    display: none;
+  }
+}
+
+:root[data-focus-mode="true"] .reader-grid {
+  grid-template-columns: minmax(0, var(--reader-column));
+}
+
+:root[data-focus-mode="true"] .reader-grid > .reader-main {
+  grid-column: 1;
+}
+
+:root[data-focus-mode="true"] .reader-grid > :is(.reader-left, .reader-right) {
+  display: none;
+}
+
+@media print {
+  .reader-grid {
+    display: block;
+  }
+
+  .reader-grid > :is(.reader-left, .reader-right) {
+    display: none;
+  }
+}

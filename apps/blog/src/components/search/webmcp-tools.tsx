@@ -189,7 +189,7 @@ function attachTools(node: HTMLSpanElement | null) {
       required: ["query"],
     },
     annotations: { readOnlyHint: true },
-    // `loadSearchIndex()` pulls the index chunk; it is called only here,
+    // `loadSearchIndex()` fetches the feed; it is called only here,
     // inside `execute`, never at registration/mount time.
     execute: async (input) => {
       const entries = await loadSearchIndex();

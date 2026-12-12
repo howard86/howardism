@@ -37,6 +37,44 @@ function ControlledContents() {
 }
 
 describe("TocDrawer navigation", () => {
+  it("keeps the original source and the cited passage reachable together", async () => {
+    const originalUrl = window.location.href;
+    const scroll = spyOn(HTMLElement.prototype, "scrollIntoView");
+    const references = [
+      {
+        id: "passage-a",
+        title: "Evidence",
+        href: "https://example.org/research",
+      },
+    ];
+    try {
+      render(
+        <ArticleNavProvider nav={{ ...NAV, references }}>
+          <p id="passage-a">Evidence passage</p>
+          <TocDrawer />
+        </ArticleNavProvider>
+      );
+      fireEvent.click(screen.getByRole("button", { name: "On this page" }));
+      fireEvent.click(await screen.findByText("Cited passages (1)"));
+      expect(
+        screen.getByRole("link", { name: "Evidence ↗" }).getAttribute("href")
+      ).toBe(references[0].href);
+      const passage = screen.getByRole("link", { name: "Go to passage →" });
+      expect(passage.getAttribute("href")).toBe("#passage-a");
+      expect(fireEvent.click(passage, { ctrlKey: true })).toBe(true);
+      expect(fireEvent.click(passage, { metaKey: true })).toBe(true);
+      expect(screen.getByRole("dialog")).toBeTruthy();
+      expect(fireEvent.click(passage)).toBe(false);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await waitFor(() =>
+        expect(scroll).toHaveBeenCalledWith({ block: "start" })
+      );
+    } finally {
+      scroll.mockRestore();
+      history.replaceState(null, "", originalUrl);
+    }
+  });
+
   it("marks and centers the current section when opened below the rail breakpoint", async () => {
     const media = Object.assign(new EventTarget(), { matches: false });
     const matchMedia = spyOn(window, "matchMedia").mockReturnValue(

@@ -9,6 +9,7 @@ import {
 import { renderToString } from "react-dom/server";
 
 import { SearchProvider } from "@/components/search/search-provider";
+import { SearchTrigger } from "@/components/search/search-trigger";
 
 afterEach(() => {
   cleanup();
@@ -55,6 +56,45 @@ describe("SearchProvider lazy children", () => {
     });
     render(<SearchProvider>content</SearchProvider>);
     expect(screen.queryAllByTestId("dynamic-component")).toHaveLength(0);
+  });
+
+  it.each([
+    { lang: undefined, name: "Search site" },
+    { lang: "zh-TW" as const, name: "搜尋本站" },
+  ])("opens with slash only on the focused $name trigger", ({ lang, name }) => {
+    render(
+      <SearchProvider lang={lang}>
+        <SearchTrigger />
+        <input aria-label="Text field" />
+      </SearchProvider>
+    );
+    const field = screen.getByRole("textbox", { name: "Text field" });
+    field.focus();
+    expect(fireEvent.keyDown(field, { key: "/" })).toBe(true);
+    expect(fireEvent.keyDown(document, { key: "/" })).toBe(true);
+    expect(screen.queryByTestId("dynamic-component")).toBeNull();
+
+    const trigger = screen.getByRole("button", { name });
+    expect(trigger.getAttribute("aria-keyshortcuts")).toBe(
+      "/ Control+K Meta+K"
+    );
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+    for (const ignored of [
+      { ctrlKey: true },
+      { metaKey: true },
+      { altKey: true },
+      { shiftKey: true },
+      { isComposing: true },
+      { keyCode: 229 },
+      { repeat: true },
+    ]) {
+      expect(fireEvent.keyDown(trigger, { key: "/", ...ignored })).toBe(true);
+      expect(screen.queryByTestId("dynamic-component")).toBeNull();
+    }
+
+    expect(fireEvent.keyDown(trigger, { key: "/" })).toBe(false);
+    expect(screen.getAllByTestId("dynamic-component")).toHaveLength(1);
   });
 
   it.each([{ ctrlKey: true }, { metaKey: true }])(

@@ -146,7 +146,19 @@ export function Essays({
   );
 }
 
-function PathStep({ step }: { step: JournalStep }) {
+function PathText({ text }: { text: LocalizedText }) {
+  const { lang } = useJournal();
+  return (
+    <span
+      className="editorial-hub__localized"
+      data-alternate={text[lang === "en" ? "zh-TW" : "en"]}
+    >
+      <span>{text[lang]}</span>
+    </span>
+  );
+}
+
+export function PathStep({ step }: { step: JournalStep }) {
   const { lang } = useJournal();
   const { article, section, translatedSection } = step;
   const translated = lang === "zh-TW" && translatedSection;
@@ -160,10 +172,25 @@ function PathStep({ step }: { step: JournalStep }) {
         lang={locale}
         prefetch={false}
       >
-        <span>{passage.title}</span>
-        <span>{translated ? article.translatedTitle : article.title}</span>
+        <PathText
+          text={{
+            en: section.title,
+            "zh-TW": translatedSection?.title ?? section.title,
+          }}
+        />
+        <PathText
+          text={{
+            en: article.title,
+            "zh-TW":
+              translatedSection && article.translatedTitle
+                ? article.translatedTitle
+                : article.title,
+          }}
+        />
       </Link>
-      <p>{step.note[lang]}</p>
+      <p>
+        <PathText text={step.note} />
+      </p>
     </>
   );
 }
@@ -171,12 +198,12 @@ function PathStep({ step }: { step: JournalStep }) {
 export function Paths({ paths }: { paths: JournalPath[] }) {
   const { lang } = useJournal();
   return (
-    <Hub current="/paths" title={copy.paths[lang]}>
+    <Hub current="/paths" title={<PathText text={copy.paths} />}>
       {paths.length ? (
         paths.map(({ id, title, steps }) => (
           <section id={id} key={id}>
             <h2>
-              {title[lang]}
+              <PathText text={title} />
               <Gloss text={title} />
             </h2>
             <ol className="editorial-hub__steps">

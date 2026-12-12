@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
-import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ArticleLayout } from "@/app/(blog)/articles/[slug]/article-layout";
@@ -9,6 +9,7 @@ import {
 } from "@/app/(blog)/articles/[slug]/backlinks-disclosure";
 import type { ArticleMeta } from "@/app/(blog)/articles/service";
 import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
+import { env } from "@/config/env";
 
 // Value copy of the real backlinks-disclosure exports, taken before the stub
 // below replaces the module. mock.module is process-wide, so the stub leaks
@@ -123,6 +124,23 @@ describe("ArticleLayout hero", () => {
 });
 
 describe("ArticleLayout metadata", () => {
+  it("preserves the entire long introduction in a native disclosure", () => {
+    const description = `A \`signal\` ${"with context ".repeat(26)}ends here.`;
+    const { container } = render(
+      <ArticleLayout meta={{ ...BASE_META, description }} slug="example">
+        <h2 id="original">Body</h2>
+      </ArticleLayout>,
+      { wrapper: Providers }
+    );
+    const summary = container.querySelector("details summary");
+    expect(summary?.textContent).toContain("A signal with context");
+    expect(summary?.textContent).toContain("ends here.");
+    expect(
+      container.querySelector(".reader-main [data-article-body] #original")
+    ).toBeTruthy();
+    expect(container.querySelectorAll("details")).toHaveLength(2);
+  });
+
   it("opens the server-rendered metadata without hydration", () => {
     const markup = document.createElement("div");
     markup.innerHTML = renderToStaticMarkup(
@@ -142,3 +160,53 @@ describe("ArticleLayout metadata", () => {
     expect(details?.open).toBe(true);
   });
 });
+
+it.each([
+  [
+    "en",
+    "Test Article",
+    "Copy citation",
+    "Citation copied.",
+    "/articles/example",
+  ],
+  [
+    "zh-TW",
+    "測試文章",
+    "複製引用",
+    "已複製引用資料。",
+    "/zh-TW/articles/example",
+  ],
+] as const)(
+  "cites the %s MDX reader at its canonical URL",
+  async (locale, title, label, success, pathname) => {
+    const write = spyOn(navigator.clipboard, "writeText").mockResolvedValue(
+      undefined
+    );
+    try {
+      const { container } = render(
+        <ArticleLayout
+          locale={locale}
+          meta={{ ...BASE_META, title }}
+          slug="example"
+        >
+          <h2 id="original">Body</h2>
+        </ArticleLayout>,
+        { wrapper: Providers }
+      );
+      const button = screen.getByRole("button", { name: label });
+      expect(
+        button.closest(".article-print [data-reader-utility]")
+      ).toBeTruthy();
+      expect(
+        container.querySelector(".article-print [data-article-body] #original")
+      ).toBeTruthy();
+      fireEvent.click(button);
+      await screen.findByText(success);
+      expect(write).toHaveBeenCalledWith(
+        `Howard Tai. (${BASE_META.date}). ${title}. Howardism. ${new URL(pathname, env.NEXT_PUBLIC_DOMAIN_NAME).href}`
+      );
+    } finally {
+      write.mockRestore();
+    }
+  }
+);

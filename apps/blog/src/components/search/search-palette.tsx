@@ -1,6 +1,6 @@
 "use client";
 
-import { createFuse, searchEntries } from "@howardism/article-contract/search";
+import type { ArticleLocale } from "@howardism/article-contract";
 import {
   Command,
   CommandGroup,
@@ -35,10 +35,18 @@ import { useFindHighlights } from "../find/use-find-highlights";
 import { ResultRow } from "./result-row";
 import type { Scope } from "./scope-bar";
 import { buildFacets, ScopeBar } from "./scope-bar";
-import type { SearchEntry } from "./search-data";
-import { loadSearchIndex } from "./search-data";
+import { searchCopy } from "./search-copy";
+import type { SearchEntry, SearchPath } from "./search-data";
+import {
+  createArticleRanker,
+  findSearchPaths,
+  loadSearchIndex,
+  loadSearchPaths,
+  searchPathHref,
+} from "./search-data";
 
 interface SearchPaletteProps {
+  lang?: ArticleLocale;
   onOpenChange: (open: boolean) => void;
   open: boolean;
 }
@@ -51,40 +59,232 @@ interface SearchPaletteProps {
 const SHOWN_LIMIT = 12;
 const RANK_LIMIT = 50;
 const FIND_MATCH_VALUE = "go-to-first-match";
-
 function emptyLabel(
+  copy: (typeof searchCopy)[ArticleLocale],
   status: "error" | "idle" | "loading",
   query: string,
   scoped: boolean
 ): string {
   if (status === "error") {
-    return "Couldn't load search. Close and try again.";
+    return copy.failure;
   }
   if (status === "loading") {
-    return "Loading articles…";
+    return copy.loading;
   }
   if (query.trim().length > 0) {
-    return scoped ? "No articles in this filter." : "No articles found.";
+    return scoped ? copy.emptyFilter : copy.empty;
   }
-  return "Type to search, or pick a filter above.";
+  return copy.prompt;
+}
+
+const trailingSlash = /\/$/u;
+
+function followLocalHash(href: string): boolean {
+  const { location } = window;
+  const [path, id] = href.split("#");
+  if (!id || path !== location.pathname.replace(trailingSlash, "")) {
+    return false;
+  }
+  const hash = `#${id}`;
+  if (hash === location.hash) {
+    document.getElementById(decodeURIComponent(id))?.scrollIntoView();
+  } else {
+    location.hash = hash;
+  }
+  return true;
 }
 
 /** Group heading for a result, falling back for articles without a domain. */
-function domainLabel(entry: SearchEntry): string {
-  const resolved = entry.domain ? resolveDomain(entry.domain) : null;
-  return resolved ? DOMAIN_META[resolved].label : "Other";
+function groupByDomain(entries: SearchEntry[]) {
+  const groups = new Map<string, SearchEntry[]>();
+  for (const entry of entries) {
+    const domain = entry.domain && resolveDomain(entry.domain);
+    const label = domain ? DOMAIN_META[domain].label : "Other";
+    const group = groups.get(label);
+    if (group) {
+      group.push(entry);
+    } else {
+      groups.set(label, [entry]);
+    }
+  }
+  return [...groups.entries()];
 }
 
-export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
-  const router = useRouter();
-  const nav = useArticleNav();
-  const [command] = useState(createCommandController);
-  const [query, setQuery] = useState("");
-  const [scope, setScope] = useState<Scope | null>(null);
+function shortcutIndex(key: string, values: string[], current: string) {
+  switch (key.toLowerCase()) {
+    case "home":
+      return 0;
+    case "end":
+      return -1;
+    case "j":
+      return values.indexOf(current) + 1;
+    default:
+      return null;
+  }
+}
+
+function ArticleResults({
+  groups,
+  locale,
+  lowerQuery,
+  scope,
+}: {
+  groups: [string, SearchEntry[]][];
+  locale: ArticleLocale;
+  lowerQuery: string;
+  scope: Scope | null;
+}) {
+  return groups.map(([label, entries]) => (
+    <CommandGroup key={label}>
+      {groups.length > 1 ? (
+        <CommandGroupLabel>{label}</CommandGroupLabel>
+      ) : null}
+      {entries.map((entry) => {
+        const translation = locale === "zh-TW" ? entry.translation : undefined;
+        const display = translation ? { ...entry, ...translation } : entry;
+        return (
+          <CommandItem
+            key={entry.slug}
+            label={display.title}
+            value={entry.slug}
+          >
+            <ResultRow
+              entry={display}
+              lang={translation ? "zh-TW" : "en"}
+              lowerQuery={lowerQuery}
+              showDomain={groups.length === 1 && scope?.field !== "domain"}
+            />
+          </CommandItem>
+        );
+      })}
+    </CommandGroup>
+  ));
+}
+
+function PathResults({
+  locale,
+  paths,
+}: {
+  locale: ArticleLocale;
+  paths: SearchPath[];
+}) {
+  if (paths.length === 0) {
+    return null;
+  }
+  const copy = searchCopy[locale];
+  return (
+    <CommandGroup>
+      <CommandGroupLabel>{copy.paths}</CommandGroupLabel>
+      {paths.map(({ id, title }) => (
+        <CommandItem key={id} label={title[locale]} value={searchPathHref(id)}>
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="font-display text-foreground text-[15px] font-medium">
+              {title[locale]}
+            </span>
+            <span className="text-muted-foreground font-mono text-[10px]">
+              {copy.path}
+            </span>
+          </span>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  );
+}
+
+function PaletteResults({
+  articleScope,
+  canGoToMatch,
+  groups,
+  locale,
+  lowerQuery,
+  pathMatches,
+  scope,
+}: {
+  articleScope: boolean;
+  canGoToMatch: boolean;
+  groups: [string, SearchEntry[]][];
+  locale: ArticleLocale;
+  lowerQuery: string;
+  pathMatches: SearchPath[];
+  scope: Scope | null;
+}) {
+  if (articleScope) {
+    return canGoToMatch ? (
+      <CommandGroup>
+        <CommandItem value={FIND_MATCH_VALUE}>
+          {searchCopy[locale].find.first}
+        </CommandItem>
+      </CommandGroup>
+    ) : null;
+  }
+  return (
+    <>
+      <ArticleResults
+        groups={groups}
+        locale={locale}
+        lowerQuery={lowerQuery}
+        scope={scope}
+      />
+      <PathResults locale={locale} paths={pathMatches} />
+    </>
+  );
+}
+
+function useSearchCorpus(open: boolean) {
   const [entries, setEntries] = useState<SearchEntry[] | null>(null);
+  const [paths, setPaths] = useState<SearchPath[] | null>(null);
   const [indexStatus, setIndexStatus] = useState<"error" | "idle" | "loading">(
     "loading"
   );
+  const corpusLoaded = entries !== null && paths !== null;
+  const loadIndexOnOpen = useCallback(
+    (node: HTMLSpanElement | null) => {
+      if (!(node && open) || corpusLoaded) {
+        return;
+      }
+      let active = true;
+      setIndexStatus("loading");
+      Promise.allSettled([loadSearchIndex(), loadSearchPaths()]).then(
+        ([articleIndex, readingPaths]) => {
+          if (active) {
+            if (articleIndex.status === "fulfilled") {
+              setEntries(articleIndex.value);
+            }
+            if (readingPaths.status === "fulfilled") {
+              setPaths(readingPaths.value);
+            }
+            setIndexStatus(
+              articleIndex.status === "fulfilled" &&
+                readingPaths.status === "fulfilled"
+                ? "idle"
+                : "error"
+            );
+          }
+        }
+      );
+      return () => {
+        active = false;
+      };
+    },
+    [open, corpusLoaded]
+  );
+  return { entries, indexStatus, loadIndexOnOpen, paths };
+}
+
+export function SearchPalette({
+  lang: locale = "en",
+  open,
+  onOpenChange,
+}: SearchPaletteProps) {
+  const copy = searchCopy[locale];
+  const router = useRouter();
+  const nav = useArticleNav();
+  const inputCopy = nav ? copy.find : copy;
+  const [command] = useState(createCommandController);
+  const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<Scope | null>(null);
+  const { entries, indexStatus, loadIndexOnOpen, paths } =
+    useSearchCorpus(open);
   const [articleScope, setArticleScope] = useState(false);
   const [findBarOpen, setFindBarOpen] = useState(false);
   const findBarRequested = useRef(false);
@@ -94,35 +294,10 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
     nav?.slug ?? null
   );
 
-  const loadIndexOnOpen = useCallback(
-    (node: HTMLSpanElement | null) => {
-      if (!(node && open && entries === null)) {
-        return;
-      }
-      let active = true;
-      setIndexStatus("loading");
-      loadSearchIndex()
-        .then((loaded) => {
-          if (active) {
-            setEntries(loaded);
-            setIndexStatus("idle");
-          }
-        })
-        .catch(() => {
-          // `entries` stays null so reopening retries (loadSearchIndex cleared
-          // its cached rejection); surface a message instead of hanging.
-          if (active) {
-            setIndexStatus("error");
-          }
-        });
-      return () => {
-        active = false;
-      };
-    },
-    [open, entries]
+  const rankArticles = useMemo(
+    () => (entries ? createArticleRanker(entries) : null),
+    [entries]
   );
-
-  const fuse = useMemo(() => (entries ? createFuse(entries) : null), [entries]);
   // Ranking is synchronous and the corpus is large enough to be felt (tens of
   // ms per keystroke), so let the input paint the typed character first and
   // rank against the settled query.
@@ -133,10 +308,10 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
   // ranking — an empty search box is otherwise a dead end.
   const ranked = useMemo(() => {
     if (deferredQuery.trim().length > 0) {
-      return fuse ? searchEntries(fuse, deferredQuery, RANK_LIMIT) : [];
+      return rankArticles?.(deferredQuery, RANK_LIMIT) ?? [];
     }
     return scope && entries ? entries : [];
-  }, [fuse, entries, deferredQuery, scope]);
+  }, [rankArticles, entries, deferredQuery, scope]);
 
   // Facets come from the unscoped result set, so picking one narrows the list
   // without collapsing the row you'd need to click to undo it.
@@ -153,22 +328,16 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
       scope ? ranked.filter((e) => e[scope.field] === scope.value) : ranked,
     [ranked, scope]
   );
-  const shown = matches.slice(0, SHOWN_LIMIT);
+  const shown = useMemo(() => matches.slice(0, SHOWN_LIMIT), [matches]);
+  const groups = useMemo(() => groupByDomain(shown), [shown]);
 
-  const groups = useMemo(() => {
-    const byDomain = new Map<string, SearchEntry[]>();
-    for (const entry of shown) {
-      const label = domainLabel(entry);
-      const group = byDomain.get(label);
-      if (group) {
-        group.push(entry);
-      } else {
-        byDomain.set(label, [entry]);
-      }
-    }
-    return [...byDomain.entries()];
-  }, [shown]);
-
+  const pathMatches = useMemo(
+    () =>
+      paths && !(scope || articleScope)
+        ? findSearchPaths(paths, lowerQuery)
+        : [],
+    [articleScope, lowerQuery, paths, scope]
+  );
   const handleOpenChange = useCallback(
     (next: boolean) => {
       findBarRequested.current = false;
@@ -194,9 +363,12 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
     [handleOpenChange]
   );
 
-  // Both read the deferred query so the highlighted span and the "no articles"
-  // copy always describe the result set actually on screen.
-  const emptyMessage = emptyLabel(indexStatus, deferredQuery, scope !== null);
+  const emptyMessage = emptyLabel(
+    copy,
+    indexStatus,
+    deferredQuery,
+    scope !== null
+  );
   const openFindBar = useCallback(() => {
     findBarRequested.current = true;
     onOpenChange(false);
@@ -208,15 +380,23 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
     findBarRequested.current = false;
   }, []);
   const handleAction = useCallback(
-    (slug: string) => {
+    (value: string) => {
       if (articleScope) {
         openFindBar();
         return;
       }
       handleOpenChange(false);
-      router.push(`/articles/${slug}`);
+      if (value.startsWith("/paths#")) {
+        if (!followLocalHash(value)) {
+          router.push(value);
+        }
+        return;
+      }
+      const translated = shown.find(({ slug }) => slug === value)?.translation;
+      const prefix = locale === "zh-TW" && translated ? "/zh-TW" : "";
+      router.push(`${prefix}/articles/${value}`);
     },
-    [articleScope, handleOpenChange, openFindBar, router]
+    [articleScope, handleOpenChange, locale, openFindBar, router, shown]
   );
   const closeFindBar = useCallback(() => {
     setFindBarOpen(false);
@@ -227,7 +407,11 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
     setArticleScope(active);
     setScope(null);
   }, []);
-  const findCountLabel = `${find.count} ${find.count === 1 ? "match" : "matches"}`;
+  const selectScope = useCallback((next: Scope | null) => {
+    setScope(next);
+    setArticleScope(false);
+  }, []);
+  const findCountLabel = copy.find.matches(find.count);
   const showFindCount = articleScope && query.trim().length > 0;
   const canGoToMatch = showFindCount && find.count > 0;
   const handlePaletteKeyDown = useCallback(
@@ -245,26 +429,24 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
         return;
       }
 
-      const values = articleScope
+      const articleValues = articleScope
         ? []
         : groups.flatMap(([, articles]) => articles.map(({ slug }) => slug));
+      const values = [
+        ...articleValues,
+        ...pathMatches.map(({ id }) => searchPathHref(id)),
+      ];
       if (canGoToMatch) {
         values.push(FIND_MATCH_VALUE);
       }
 
-      let nextIndex: number;
-      switch (event.key.toLowerCase()) {
-        case "home":
-          nextIndex = 0;
-          break;
-        case "end":
-          nextIndex = -1;
-          break;
-        case "j":
-          nextIndex = values.indexOf(command.getValue() ?? "") + 1;
-          break;
-        default:
-          return;
+      const nextIndex = shortcutIndex(
+        event.key,
+        values,
+        command.getValue() ?? ""
+      );
+      if (nextIndex === null) {
+        return;
       }
       event.preventDefault();
       const next = values.at(nextIndex);
@@ -275,7 +457,7 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
         });
       }
     },
-    [articleScope, canGoToMatch, command, groups, openFindBar]
+    [articleScope, canGoToMatch, command, groups, openFindBar, pathMatches]
   );
 
   return (
@@ -293,10 +475,11 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
         <DialogContent
           className="top-[calc(var(--visual-viewport-top,0px)+var(--search-inset))] right-0 bottom-auto left-0 mx-auto my-0 h-auto max-h-[calc(var(--search-height)-var(--search-inset)-1rem)] translate-x-0 translate-y-0 gap-0 overflow-hidden p-0 [--search-height:var(--visual-viewport-height,100dvh)] [--search-inset:calc(var(--search-height)*0.12)]"
           initialFocus='[data-slot="command-input"]'
+          lang={locale}
         >
-          <DialogTitle className="sr-only">Search</DialogTitle>
+          <DialogTitle className="sr-only">{copy.search}</DialogTitle>
           <DialogDescription className="sr-only">
-            Search the site
+            {copy.description}
           </DialogDescription>
           <Command
             className="h-auto min-h-0"
@@ -308,69 +491,42 @@ export function SearchPalette({ open, onOpenChange }: SearchPaletteProps) {
             status={indexStatus}
           >
             <CommandInput
-              aria-label={
-                nav ? "Search or find in this article" : "Search articles"
-              }
+              aria-label={inputCopy.search}
               onKeyDown={handlePaletteKeyDown}
-              placeholder={
-                nav ? "Search, or find in this article" : "Search articles…"
-              }
+              placeholder={inputCopy.placeholder}
             />
             <ScopeBar
               articleActive={articleScope}
               articleCount={find.count}
+              articleLabel={copy.find.scope}
               facets={facets.length > 0 || !entries ? facets : fallbackFacets}
               hasArticle={nav !== null}
               onArticleSelect={selectArticleScope}
-              onSelect={setScope}
+              onSelect={selectScope}
               scope={scope}
             />
-            {!articleScope && shown.length === 0 ? (
+            {!articleScope &&
+            ((shown.length === 0 && pathMatches.length === 0) ||
+              indexStatus === "error") ? (
               <CommandStatus className="text-muted-foreground py-10 text-center text-sm">
                 {emptyMessage}
               </CommandStatus>
             ) : null}
             {showFindCount ? (
               <div aria-live="polite" className="px-3 py-2 font-mono text-xs">
-                {find.count > 0 ? findCountLabel : "No matches in this article"}
+                {find.count > 0 ? findCountLabel : copy.find.noMatches}
               </div>
             ) : null}
             <CommandList className="min-h-0 overscroll-contain">
-              {canGoToMatch ? (
-                <CommandGroup>
-                  <CommandItem value={FIND_MATCH_VALUE}>
-                    Go to first match
-                  </CommandItem>
-                </CommandGroup>
-              ) : null}
-              {articleScope
-                ? null
-                : groups.map(([label, groupEntries]) => (
-                    // One group needs no heading — it would just restate the active chip,
-                    // or label a list with nothing to be distinguished from. Whichever of
-                    // the heading and the per-row domain is redundant is the one dropped,
-                    // so the domain is stated exactly once per result either way.
-                    <CommandGroup key={label}>
-                      {groups.length > 1 ? (
-                        <CommandGroupLabel>{label}</CommandGroupLabel>
-                      ) : null}
-                      {groupEntries.map((entry) => (
-                        <CommandItem
-                          key={entry.slug}
-                          label={entry.title}
-                          value={entry.slug}
-                        >
-                          <ResultRow
-                            entry={entry}
-                            lowerQuery={lowerQuery}
-                            showDomain={
-                              groups.length === 1 && scope?.field !== "domain"
-                            }
-                          />
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  ))}
+              <PaletteResults
+                articleScope={articleScope}
+                canGoToMatch={canGoToMatch}
+                groups={groups}
+                locale={locale}
+                lowerQuery={lowerQuery}
+                pathMatches={pathMatches}
+                scope={scope}
+              />
             </CommandList>
             {!articleScope && matches.length > shown.length && (
               <div className="border-border text-foreground-subtle border-t px-3 py-2 font-mono text-[10px] tracking-[0.12em] uppercase">

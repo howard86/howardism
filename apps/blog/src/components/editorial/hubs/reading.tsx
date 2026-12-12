@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import type { JournalSource } from "@/lib/editorial/model";
+import type { JournalPath, JournalSource } from "@/lib/editorial/model";
 import { useJournal } from "../shell";
 import { copy } from "./copy";
-import { Hub, WikiArticleLink } from "./index";
+import { Hub, PathStep, WikiArticleLink } from "./index";
 
-export function ReadingList({ sources }: { sources: JournalSource[] }) {
+export function ReadingList({
+  paths = [],
+  sources,
+}: {
+  paths?: JournalPath[];
+  sources: JournalSource[];
+}) {
   const { lang } = useJournal();
   return (
     <Hub current="/reading-list" title={copy.readingList[lang]}>
@@ -16,6 +22,20 @@ export function ReadingList({ sources }: { sources: JournalSource[] }) {
         </h2>
         <p>{copy.shelfIntro[lang]}</p>
       </section>
+      {paths.map(({ id, title, steps }) => (
+        <section key={id}>
+          <h2>
+            <Link href={`/paths#${id}`}>{title[lang]}</Link>
+          </h2>
+          <ol className="editorial-hub__steps">
+            {steps.map((step) => (
+              <li key={step.article.slug}>
+                <PathStep step={step} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
       <section>
         <h2>{copy.sources[lang]}</h2>
         {sources.length ? (

@@ -156,7 +156,7 @@ export function ResumeReading({ headings, slug }: ResumeReadingProps) {
     () =>
       createResumeController(
         slug,
-        headings.map(({ id }) => id)
+        headings.filter(({ depth }) => depth === 2).map(({ id }) => id)
       ),
     [headings, slug]
   );

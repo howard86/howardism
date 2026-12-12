@@ -22,7 +22,7 @@ function contrast(first: string, second: string): number {
   return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
 }
 
-for (const theme of ["paper", "sepia", "dark"]) {
+for (const theme of ["light", "sepia", "dark"]) {
   test(`${theme} meets AAA contrast for text and AA for component boundaries`, () => {
     const block = css
       .split(`.journal[data-theme="${theme}"] {`)[1]

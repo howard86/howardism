@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import {
   act,
   cleanup,
@@ -6,9 +6,17 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import { TweaksProvider, useTweaks } from "@/components/tweaks/tweaks-provider";
+import {
+  JOURNAL_STORAGE_KEY,
+  TWEAKS_STORAGE_KEY,
+} from "@/components/tweaks/types";
 import { JournalShell, useJournal } from "./index";
 
-const storageKey = "howardism:journal-preferences";
+beforeEach(() => {
+  localStorage.removeItem(JOURNAL_STORAGE_KEY);
+  localStorage.removeItem(TWEAKS_STORAGE_KEY);
+});
 
 afterEach(() => {
   cleanup();
@@ -21,12 +29,12 @@ function Article() {
 
   return (
     <>
-      <p id="first" key={`${lang}-first`}>
+      <section id="first" key={`${lang}-first`}>
         {lang === "en" ? "First paragraph" : "第一段"}
-      </p>
-      <p data-journal-paragraph="second" id={`${lang}-second`} key={lang}>
+      </section>
+      <section id="second" key={lang}>
         {lang === "en" ? "Second paragraph" : "第二段"}
-      </p>
+      </section>
       {gloss ? <p>Gloss</p> : null}
     </>
   );
@@ -72,6 +80,23 @@ test("renders the navigation, search slot and a skip link to main", () => {
   ).toBe(`#${main.id}`);
 });
 
+test.each([
+  ["en", "Search site"],
+  ["zh-TW", "搜尋本站"],
+] as const)("lazily opens search from the %s Journal", (lang, name) => {
+  render(
+    <JournalShell>
+      <Article />
+    </JournalShell>
+  );
+  if (lang === "zh-TW") {
+    fireEvent.click(screen.getByRole("button", { name: "繁體中文" }));
+  }
+  expect(screen.queryByTestId("dynamic-component")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name }));
+  expect(screen.getByTestId("dynamic-component")).toBeTruthy();
+});
+
 test("updates preferences, exposes gloss state and restores the settings on remount", () => {
   const article = showArticle();
   const summary = preferencesSummary();
@@ -79,7 +104,7 @@ test("updates preferences, exposes gloss state and restores the settings on remo
   const theme = screen.getByLabelText("Theme");
   fireEvent.change(theme, { target: { value: "dark" } });
   fireEvent.change(screen.getByLabelText("Type size"), {
-    target: { value: "large" },
+    target: { value: "l" },
   });
   fireEvent.change(screen.getByLabelText("Line spacing"), {
     target: { value: "relaxed" },
@@ -98,7 +123,7 @@ test("updates preferences, exposes gloss state and restores the settings on remo
   const remounted = showArticle();
   const shell = remounted.container.querySelector(".journal");
   expect(shell?.getAttribute("data-theme")).toBe("dark");
-  expect(shell?.getAttribute("data-reading-size")).toBe("large");
+  expect(shell?.getAttribute("data-text-size")).toBe("l");
   expect(shell?.getAttribute("data-leading")).toBe("relaxed");
   expect(shell?.getAttribute("data-measure")).toBe("72");
   expect(shell?.getAttribute("lang")).toBe("zh-TW");
@@ -112,33 +137,96 @@ test("updates preferences, exposes gloss state and restores the settings on remo
 });
 
 test("migrates legacy Traditional Chinese without losing other preferences", () => {
-  localStorage.setItem(
-    storageKey,
-    JSON.stringify({ lang: "zh-Hant", theme: "sepia", gloss: true })
-  );
+  const legacy = JSON.stringify({
+    lang: "zh-Hant",
+    theme: "sepia",
+    size: "small",
+    gloss: true,
+  });
+  localStorage.setItem(JOURNAL_STORAGE_KEY, legacy);
   const { container } = showArticle();
   const shell = container.querySelector(".journal");
   expect(shell?.getAttribute("lang")).toBe("zh-TW");
   expect(shell?.getAttribute("data-theme")).toBe("sepia");
+  expect(shell?.getAttribute("data-text-size")).toBe("s");
   expect(screen.getByText("Gloss")).toBeTruthy();
-  expect(JSON.parse(localStorage.getItem(storageKey) ?? "")).toMatchObject({
-    lang: "zh-TW",
-    theme: "sepia",
+  fireEvent.click(screen.getByText("閱讀偏好"));
+  fireEvent.change(screen.getByLabelText("行寬"), { target: { value: "72" } });
+  expect(
+    JSON.parse(localStorage.getItem(TWEAKS_STORAGE_KEY) ?? "")
+  ).toMatchObject({
+    journalLang: "zh-TW",
+    mode: "sepia",
+    textSize: "s",
     gloss: true,
+    measure: "72",
   });
+  expect(localStorage.getItem(JOURNAL_STORAGE_KEY)).toBe(legacy);
 });
 
 test("recovers safely from invalid persisted preferences", () => {
   localStorage.setItem(
-    storageKey,
+    JOURNAL_STORAGE_KEY,
     JSON.stringify({ lang: "fr", theme: "unknown", size: false, measure: 72 })
   );
   const { container } = showArticle();
   const shell = container.querySelector(".journal");
-  expect(shell?.getAttribute("data-theme")).toBe("paper");
-  expect(shell?.getAttribute("data-reading-size")).toBe("standard");
+  expect(shell?.getAttribute("data-theme")).toBe("light");
+  expect(shell?.getAttribute("data-text-size")).toBe("m");
   expect(shell?.getAttribute("data-measure")).toBe("67");
   expect(shell?.getAttribute("lang")).toBe("en");
+});
+
+function SharedControls() {
+  const { state, setMode } = useTweaks();
+  return (
+    <>
+      <output aria-label="Shared text size">{state.textSize}</output>
+      <button onClick={() => setMode("sepia")} type="button">
+        Use sepia
+      </button>
+    </>
+  );
+}
+
+test("shares preferences in both directions with the parent tweaks provider", () => {
+  render(
+    <TweaksProvider>
+      <SharedControls />
+      <JournalShell search={null}>
+        <Article />
+      </JournalShell>
+    </TweaksProvider>
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Use sepia" }));
+  fireEvent.click(preferencesSummary());
+  expect(
+    screen.getByRole<HTMLSelectElement>("combobox", { name: "Theme" }).value
+  ).toBe("sepia");
+  fireEvent.change(screen.getByLabelText("Type size"), {
+    target: { value: "l" },
+  });
+  expect(screen.getByLabelText("Shared text size").textContent).toBe("l");
+  expect(document.documentElement.dataset.textSize).toBe("l");
+});
+
+test("focus mode hides the header and restores keyboard focus on exit", () => {
+  showArticle();
+  const summary = preferencesSummary();
+  fireEvent.click(summary);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Focus mode" }));
+  const exit = screen.getByRole("button", { name: "Exit focus mode" });
+  expect(document.activeElement).toBe(exit);
+  expect(
+    screen.queryByRole("navigation", { name: "Journal navigation" })
+  ).toBeNull();
+  expect(document.documentElement.dataset.focusMode).toBe("true");
+  fireEvent.click(exit);
+  expect(document.activeElement).toBe(summary);
+  expect(
+    screen.getByRole("navigation", { name: "Journal navigation" })
+  ).toBeTruthy();
+  expect(document.documentElement.dataset.focusMode).toBeUndefined();
 });
 
 test("closes preferences on outside pointer interaction or keyboard focus", () => {
@@ -159,7 +247,7 @@ test.each([
   ["first", "First paragraph", "第一段"],
   ["second", "Second paragraph", "第二段"],
 ])(
-  "restores the position of the %s paragraph after translation",
+  "restores the position of the %s section after translation",
   (_id, original, translated) => {
     showArticle();
     spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(function (
@@ -223,7 +311,7 @@ test("commits the translation and anchor inside the native view transition while
       if (this.tagName === "HEADER") {
         return new DOMRect(0, 0, 500, 50);
       }
-      const top = this.id === "en-second" ? 30 : 170;
+      const top = this.textContent === "Second paragraph" ? 30 : 170;
       return new DOMRect(0, this.id === "first" ? -200 : top, 500, 80);
     }
   );
