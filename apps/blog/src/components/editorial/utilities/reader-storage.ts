@@ -42,12 +42,15 @@ export function trackEssayProgress(article: HTMLElement, readingKey: string) {
   const position = readPosition(storageKey);
   const saved = sections.find(({ id }) => id === position?.headingId);
   let restore: number | undefined;
+  let restoredScrollY: number | undefined;
   if (saved && !window.location.hash) {
     restore = window.requestAnimationFrame(() => {
-      restore = undefined;
       if (!window.location.hash) {
         saved.scrollIntoView({ behavior: "instant", block: "start" });
+        // The scroll event may arrive after this callback has finished.
+        restoredScrollY = window.scrollY;
       }
+      restore = undefined;
     });
   }
 
@@ -79,10 +82,12 @@ export function trackEssayProgress(article: HTMLElement, readingKey: string) {
 
   const persist = throttle(persistPosition, 2000);
   function onScroll() {
-    if (restore === undefined) {
-      pending = true;
-      persist();
+    if (restore !== undefined || window.scrollY === restoredScrollY) {
+      return;
     }
+    restoredScrollY = undefined;
+    pending = true;
+    persist();
   }
   function flush() {
     persist.cancel();

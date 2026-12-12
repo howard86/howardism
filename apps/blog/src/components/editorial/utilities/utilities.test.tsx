@@ -178,6 +178,56 @@ test("an explicit paragraph hash takes precedence over saved section memory", as
   expect(scrollIntoView).not.toHaveBeenCalled();
 });
 
+test("restoring a section preserves Shelf progress until the reader scrolls", async () => {
+  setUrl(`http://localhost${essayHref}`);
+  const saved = { headingId: section.id, pct: 0.7 };
+  const history = [{ slug: readingKey, pct: saved.pct, lastReadAt: 100 }];
+  localStorage.setItem(perSlugKey(readingKey), JSON.stringify(saved));
+  localStorage.setItem("howardism:reading-history", JSON.stringify(history));
+
+  let scrollY = 0;
+  const original = Object.getOwnPropertyDescriptor(window, "scrollY");
+  Object.defineProperty(window, "scrollY", {
+    configurable: true,
+    get: () => scrollY,
+  });
+  const restore = spyOn(
+    HTMLElement.prototype,
+    "scrollIntoView"
+  ).mockImplementation(() => {
+    scrollY = 400;
+  });
+  try {
+    render(<ActionsArticle />);
+    spyOn(
+      screen.getByRole("article"),
+      "getBoundingClientRect"
+    ).mockImplementation(
+      () => new DOMRect(0, -scrollY, 500, window.innerHeight + 1000)
+    );
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
+
+    fireEvent.scroll(window);
+    fireEvent(window, new Event("pagehide"));
+    expect(localStorage.getItem(perSlugKey(readingKey))).toBe(
+      JSON.stringify(saved)
+    );
+    expect(localStorage.getItem("howardism:reading-history")).toBe(
+      JSON.stringify(history)
+    );
+
+    scrollY = 500;
+    fireEvent.scroll(window);
+    expect(getHistory()[0]?.pct).toBe(0.5);
+  } finally {
+    if (original) {
+      Object.defineProperty(window, "scrollY", original);
+    } else {
+      Reflect.deleteProperty(window, "scrollY");
+    }
+  }
+});
+
 test("a completed essay starts from the beginning", async () => {
   localStorage.setItem(
     perSlugKey(readingKey),

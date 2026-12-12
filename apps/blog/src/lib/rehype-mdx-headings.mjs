@@ -3,9 +3,16 @@ import { valueToEstree } from "estree-util-value-to-estree";
 import { headingRank } from "hast-util-heading-rank";
 import { toString as hastToString } from "hast-util-to-string";
 import { define } from "unist-util-mdx-define";
-import { visit } from "unist-util-visit";
+import { SKIP, visit } from "unist-util-visit";
 
 const webSource = /^https?:\/\//iu;
+
+function isSourcesDisclosure(node) {
+  return (
+    node.tagName === "details" &&
+    node.properties?.className?.includes("sources-disclosure")
+  );
+}
 
 export function passageReferences(tree) {
   const sources = new Map();
@@ -14,10 +21,7 @@ export function passageReferences(tree) {
     if (node.properties?.id) {
       ids.add(node.properties.id);
     }
-    if (
-      node.tagName === "details" &&
-      node.properties?.className?.includes("sources-disclosure")
-    ) {
+    if (isSourcesDisclosure(node)) {
       visit(node, "element", (link) => {
         const href = link.properties?.href;
         const title = hastToString(link).trim();
@@ -36,9 +40,12 @@ export function passageReferences(tree) {
   if (!sources.size) {
     return references;
   }
-  for (const paragraph of tree.children) {
+  visit(tree, "element", (paragraph) => {
+    if (isSourcesDisclosure(paragraph)) {
+      return SKIP;
+    }
     if (paragraph.tagName !== "p") {
-      continue;
+      return;
     }
     visit(paragraph, "element", (link) => {
       const href = link.properties?.href;
@@ -63,7 +70,7 @@ export function passageReferences(tree) {
       references.push({ href, title, id: paragraph.properties.id });
       sources.delete(href);
     });
-  }
+  });
   return references;
 }
 

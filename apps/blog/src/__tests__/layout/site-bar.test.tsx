@@ -17,6 +17,7 @@ import type { ArticleHeading } from "@/app/(blog)/articles/service";
 import type { ArticleNav } from "@/components/article-nav-context";
 import { useArticleNav } from "@/components/article-nav-context";
 import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
+import { TWEAKS_STORAGE_KEY } from "@/components/tweaks/types";
 import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
 
 let pathname = "/";
@@ -152,6 +153,22 @@ describe("SiteBar", () => {
     pathname = "/articles/empty";
     render(page({ headings: [], slug: "empty" }));
     expect(screen.queryByRole("button", { name: "Contents" })).toBeNull();
+  });
+
+  it("keeps the article contents reachable from the focus controls", async () => {
+    localStorage.setItem(
+      TWEAKS_STORAGE_KEY,
+      JSON.stringify({ focusMode: true })
+    );
+    renderSiteBar("/articles/example", true);
+    const focusPlate = screen.getByRole("button", {
+      name: "Exit focus mode",
+    }).parentElement as HTMLElement;
+    fireEvent.click(
+      within(focusPlate).getByRole("button", { name: "On this page" })
+    );
+    const dialog = await screen.findByRole("dialog", { name: "On this page" });
+    expect(within(dialog).getByRole("link", { name: "Details" })).toBeTruthy();
   });
 
   it("prerenders the reader controls and body under one shell", () => {
