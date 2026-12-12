@@ -1,3 +1,11 @@
+# [v2.53.0](https://github.com/howard86/howardism/compare/v2.52.0...v2.53.0) (2026-12-12)
+
+## ✨ New Features
+
+- [`ed2da818`](https://github.com/howard86/howardism/commit/ed2da818) feat(offline): define and sign reader bundles
+- [`1d086e6a`](https://github.com/howard86/howardism/commit/1d086e6a) feat(blog): add verified offline storage and service worker
+- [`a3ff111c`](https://github.com/howard86/howardism/commit/a3ff111c) feat(blog): add offline Shelf controls and monthly archives
+
 # [v2.52.0](https://github.com/howard86/howardism/compare/v2.51.1...v2.52.0) (2026-12-12)
 
 ## ✨ New Features
