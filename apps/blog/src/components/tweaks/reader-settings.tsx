@@ -11,6 +11,7 @@ import {
 } from "@ui-sdk/react/segmented-control";
 import { Switch } from "@ui-sdk/react/switch";
 import { usePathname } from "next/navigation";
+import type { ChangeEvent } from "react";
 import { useCallback, useState } from "react";
 
 import { useArticleNav } from "@/components/article-nav-context";
@@ -20,6 +21,7 @@ import { languageSwitch } from "@/utils/locale";
 
 import { useTweaks } from "./tweaks-provider";
 import type { Mode, TextSize } from "./types";
+import { LEADINGS, MEASURES } from "./types";
 
 const TEXT_SIZES: { value: TextSize; label: string }[] = [
   { value: "s", label: "S" },
@@ -29,6 +31,7 @@ const TEXT_SIZES: { value: TextSize; label: string }[] = [
 const MODES = [
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
+  { value: "sepia", label: "Sepia" },
 ] as const;
 
 const PILL_CONTROL =
@@ -41,8 +44,15 @@ const LINK_PILL =
   "text-muted-foreground hover:text-foreground rounded-full px-3 py-1.5 text-sm transition-colors";
 
 export function ReaderSettings() {
-  const { state, setFocusMode, setMode, setTapToScroll, setTextSize } =
-    useTweaks();
+  const {
+    state,
+    setFocusMode,
+    setLeading,
+    setMeasure,
+    setMode,
+    setTapToScroll,
+    setTextSize,
+  } = useTweaks();
   const articleNav = useArticleNav();
   const pathname = usePathname();
   const language = languageSwitch(pathname, articleNav?.translationHref);
@@ -63,6 +73,28 @@ export function ReaderSettings() {
       }
     },
     [setTextSize]
+  );
+  const handleLeadingChange = useCallback(
+    (event: ChangeEvent<HTMLSelectElement>) => {
+      const leading = LEADINGS.find(
+        (value) => value === event.currentTarget.value
+      );
+      if (leading) {
+        setLeading(leading);
+      }
+    },
+    [setLeading]
+  );
+  const handleMeasureChange = useCallback(
+    (event: ChangeEvent<HTMLSelectElement>) => {
+      const measure = MEASURES.find(
+        (value) => value === event.currentTarget.value
+      );
+      if (measure) {
+        setMeasure(measure);
+      }
+    },
+    [setMeasure]
   );
 
   // Focus mode collapses the bar this popover is anchored to, so close it too.
@@ -150,6 +182,38 @@ export function ReaderSettings() {
 
           {articleNav ? (
             <>
+              <div className="flex flex-wrap gap-x-4 gap-y-2">
+                <label className="flex flex-col gap-1 text-sm">
+                  Line spacing
+                  <select
+                    className="bg-card border-input rounded-md border px-2 py-1 capitalize"
+                    onChange={handleLeadingChange}
+                    value={state.leading}
+                  >
+                    {LEADINGS.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-sm">
+                  Line width
+                  <select
+                    className="bg-card border-input rounded-md border px-2 py-1"
+                    onChange={handleMeasureChange}
+                    value={state.measure}
+                  >
+                    {MEASURES.map((value, index) => (
+                      <option key={value} value={value}>
+                        {language.isChinese
+                          ? `${32 + index * 4} 字`
+                          : `${value} ch`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
               <section aria-label="Focus mode">
                 <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
                   Focus mode

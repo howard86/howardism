@@ -6,9 +6,12 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import { TweaksProvider, useTweaks } from "@/components/tweaks/tweaks-provider";
+import {
+  JOURNAL_STORAGE_KEY,
+  TWEAKS_STORAGE_KEY,
+} from "@/components/tweaks/types";
 import { JournalShell, useJournal } from "./index";
-
-const storageKey = "howardism:journal-preferences";
 
 afterEach(() => {
   cleanup();
@@ -58,6 +61,7 @@ test("renders the navigation, search slot and a skip link to main", () => {
     ["Concept Maps", "/concepts"],
     ["Open Questions", "/open-questions"],
     ["Reading List", "/reading-list"],
+    ["Articles", "/articles"],
   ]) {
     expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(href);
   }
@@ -71,6 +75,17 @@ test("renders the navigation, search slot and a skip link to main", () => {
   ).toBe(`#${main.id}`);
 });
 
+test("passes the current language to the default search trigger", () => {
+  render(
+    <JournalShell>
+      <Article />
+    </JournalShell>
+  );
+  expect(screen.getByRole("button", { name: "Search site" })).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "繁體中文" }));
+  expect(screen.getByRole("button", { name: "搜尋本站" })).not.toBeNull();
+});
+
 test("updates preferences, exposes gloss state and restores the settings on remount", () => {
   const article = showArticle();
   const summary = preferencesSummary();
@@ -78,7 +93,7 @@ test("updates preferences, exposes gloss state and restores the settings on remo
   const theme = screen.getByLabelText("Theme");
   fireEvent.change(theme, { target: { value: "dark" } });
   fireEvent.change(screen.getByLabelText("Type size"), {
-    target: { value: "large" },
+    target: { value: "l" },
   });
   fireEvent.change(screen.getByLabelText("Line spacing"), {
     target: { value: "relaxed" },
@@ -97,12 +112,15 @@ test("updates preferences, exposes gloss state and restores the settings on remo
   const remounted = showArticle();
   const shell = remounted.container.querySelector(".journal");
   expect(shell?.getAttribute("data-theme")).toBe("dark");
-  expect(shell?.getAttribute("data-reading-size")).toBe("large");
+  expect(shell?.getAttribute("data-text-size")).toBe("l");
   expect(shell?.getAttribute("data-leading")).toBe("relaxed");
   expect(shell?.getAttribute("data-measure")).toBe("72");
   expect(shell?.getAttribute("lang")).toBe("zh-Hant");
   expect(screen.queryByText("Gloss")).not.toBeNull();
   expect(screen.queryByRole("link", { name: "文章與筆記" })).not.toBeNull();
+  expect(screen.getByRole("link", { name: "文章" }).getAttribute("href")).toBe(
+    "/zh-TW/articles"
+  );
   expect(
     screen
       .getByRole("button", { name: "繁體中文" })
@@ -112,15 +130,80 @@ test("updates preferences, exposes gloss state and restores the settings on remo
 
 test("recovers safely from invalid persisted preferences", () => {
   localStorage.setItem(
-    storageKey,
+    JOURNAL_STORAGE_KEY,
     JSON.stringify({ lang: "fr", theme: "unknown", size: false, measure: 72 })
   );
   const { container } = showArticle();
   const shell = container.querySelector(".journal");
-  expect(shell?.getAttribute("data-theme")).toBe("paper");
-  expect(shell?.getAttribute("data-reading-size")).toBe("standard");
+  expect(shell?.getAttribute("data-theme")).toBe("light");
+  expect(shell?.getAttribute("data-text-size")).toBe("m");
   expect(shell?.getAttribute("data-measure")).toBe("67");
   expect(shell?.getAttribute("lang")).toBe("en");
+});
+
+function SharedControls() {
+  const { state, setMode } = useTweaks();
+  return (
+    <>
+      <output aria-label="Shared text size">{state.textSize}</output>
+      <button onClick={() => setMode("sepia")} type="button">
+        Use sepia
+      </button>
+    </>
+  );
+}
+
+test("shares the parent store in both directions and persists only to the shared key", () => {
+  localStorage.setItem(JOURNAL_STORAGE_KEY, JSON.stringify({ size: "small" }));
+  render(
+    <TweaksProvider>
+      <SharedControls />
+      <JournalShell search={null}>
+        <Article />
+      </JournalShell>
+    </TweaksProvider>
+  );
+  fireEvent.click(preferencesSummary());
+  const size = screen.getByRole<HTMLSelectElement>("combobox", {
+    name: "Type size",
+  });
+  expect(size.value).toBe("s");
+  fireEvent.change(size, { target: { value: "l" } });
+  expect(screen.getByLabelText("Shared text size").textContent).toBe("l");
+  fireEvent.click(screen.getByRole("button", { name: "Use sepia" }));
+  expect(
+    screen.getByRole<HTMLSelectElement>("combobox", { name: "Theme" }).value
+  ).toBe("sepia");
+  expect(document.documentElement.dataset.theme).toBe("sepia");
+  expect(
+    JSON.parse(localStorage.getItem(TWEAKS_STORAGE_KEY) ?? "{}")
+  ).toMatchObject({
+    mode: "sepia",
+    textSize: "l",
+  });
+  expect(localStorage.getItem(JOURNAL_STORAGE_KEY)).toBe(
+    JSON.stringify({ size: "small" })
+  );
+});
+
+test("exposes a keyboard-focusable exit when essay focus mode is enabled", () => {
+  render(
+    <JournalShell search={null}>
+      <div className="er-reader">
+        <Article />
+      </div>
+    </JournalShell>
+  );
+  const summary = preferencesSummary();
+  fireEvent.click(summary);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Focus mode" }));
+  const exit = screen.getByRole("button", { name: "Exit focus mode" });
+  expect(document.activeElement).toBe(exit);
+  expect(document.documentElement.dataset.focusMode).toBe("true");
+  fireEvent.click(exit);
+  expect(document.documentElement.dataset.focusMode).toBeUndefined();
+  expect(document.activeElement).toBe(summary);
+  expect(screen.queryByRole("button", { name: "Exit focus mode" })).toBeNull();
 });
 
 test("closes preferences on outside pointer interaction or keyboard focus", () => {
