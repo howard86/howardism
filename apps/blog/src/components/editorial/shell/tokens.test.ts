@@ -5,6 +5,10 @@ const journalCss = await readFile(
   new URL("./tokens.css", import.meta.url),
   "utf8"
 );
+const shellCss = await readFile(
+  new URL("./shell.css", import.meta.url),
+  "utf8"
+);
 const sharedCss = await readFile(
   new URL(
     "../../../../../../packages/ui/src/styles/globals.css",
@@ -25,6 +29,8 @@ const MOBILE_SCALE =
   /@media \(max-width: 39\.999rem\)[\s\S]*?--reading-base-size: 1\.125rem;\s+--leading: 1\.7;/u;
 const CHINESE_MEASURE =
   /:lang\(zh\)\s*\{\s*--measure: var\(--measure-chinese\);/u;
+const SEARCH_ACCENT_OVERRIDE =
+  /\.journal-search-trigger\s*\{[^}]*--accent\s*:/u;
 
 type Color = readonly [lightness: number, greenRed: number, blueYellow: number];
 
@@ -170,6 +176,11 @@ test("journal colors use semantic theme tokens", () => {
   expect(journalCss).toContain("var(--brand)");
   expect(journalCss).not.toContain("data-theme");
   expect(sharedCss).toContain(':root[data-theme="sepia"]');
+});
+
+test("the journal search hover color preserves the shared focus outline", () => {
+  expect(shellCss).not.toMatch(SEARCH_ACCENT_OVERRIDE);
+  expect(journalCss).toContain("outline: 2px solid var(--accent);");
 });
 
 test("journal and article prose share responsive reading tokens", () => {

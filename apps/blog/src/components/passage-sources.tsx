@@ -38,6 +38,16 @@ export function PassageSources({
               onClick={
                 onNavigate
                   ? (event) => {
+                      if (
+                        event.defaultPrevented ||
+                        event.button !== 0 ||
+                        event.altKey ||
+                        event.ctrlKey ||
+                        event.metaKey ||
+                        event.shiftKey
+                      ) {
+                        return;
+                      }
                       event.preventDefault();
                       onNavigate(id);
                     }
