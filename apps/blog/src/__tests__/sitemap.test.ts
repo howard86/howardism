@@ -12,11 +12,18 @@ import { env } from "@/config/env";
 const journalPath =
   /^\/(?:essays|concepts|open-questions|paths|reading-list)(?:\/|$)/u;
 
+function journalUrls(entries: { url: string }[]) {
+  return entries
+    .map(({ url }) => new URL(url).pathname)
+    .filter((path) => journalPath.test(path))
+    .sort();
+}
+
+const hubs = ["/concepts", "/essays", "/paths", "/reading-list"];
+
 describe("sitemap", () => {
-  it("excludes sample journal hubs and details", async () => {
-    for (const { url } of await sitemap()) {
-      expect(new URL(url).pathname).not.toMatch(journalPath);
-    }
+  it("lists only the four canonical journal hubs", async () => {
+    expect(journalUrls(await sitemap())).toEqual(hubs);
   });
 
   it("includes an entry for every /articles/tag section page", async () => {
@@ -100,9 +107,9 @@ describe("sitemap on the Pages export", () => {
 
     expect(entries.length).toBeGreaterThan(0);
     expect(entries[0]?.url).toBe(`${base}/`);
+    expect(journalUrls(entries)).toEqual(hubs.map((path) => `${path}/`));
     for (const entry of entries) {
       expect(entry.url.endsWith("/")).toBe(true);
-      expect(new URL(entry.url).pathname).not.toMatch(journalPath);
       for (const url of Object.values(entry.alternates?.languages ?? {})) {
         expect(url?.endsWith("/")).toBe(true);
       }

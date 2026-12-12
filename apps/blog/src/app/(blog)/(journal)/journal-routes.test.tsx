@@ -7,7 +7,7 @@ import ConceptDomainPage, {
 } from "./concepts/domain/[domain]/page";
 import ConceptsPage, { metadata as conceptsMetadata } from "./concepts/page";
 import EssaysPage, { metadata as essaysMetadata } from "./essays/page";
-import JournalLayout, { metadata as journalMetadata } from "./layout";
+import JournalLayout from "./layout";
 import { metadata as pathsMetadata } from "./paths/page";
 import ReadingListPage, { metadata as listMetadata } from "./reading-list/page";
 
@@ -70,8 +70,7 @@ test("the journal and its visible concept domains expose the static route entry 
   ).toBe("/shelf");
 });
 
-test("hub metadata carries each canonical, social description and both site feeds under noindex", () => {
-  expect(journalMetadata.robots).toEqual({ index: false, follow: true });
+test("hub metadata inherits site indexing and provides canonicals, social descriptions and feeds", () => {
   for (const [path, metadata] of [
     ["/essays", essaysMetadata],
     ["/concepts", conceptsMetadata],
