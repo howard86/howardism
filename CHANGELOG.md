@@ -1,3 +1,9 @@
+# [v2.46.0](https://github.com/howard86/howardism/compare/v2.45.1...v2.46.0) (2026-12-12)
+
+## ✨ New Features
+
+- [`0888cc54`](https://github.com/howard86/howardism/commit/0888cc54) feat(blog): model bilingual essays and their research connections
+
 # [v2.45.1](https://github.com/howard86/howardism/compare/v2.45.0...v2.45.1) (2026-12-11)
 
 ## 🐛 Bug Fixes
