@@ -20,6 +20,7 @@ import {
   SITE_DESCRIPTION,
   SITE_NAME,
 } from "../constants";
+import { OfflineRegistration } from "../offline-registration";
 import { baseOpenGraph, baseTwitter, feedAlternates } from "./shared-metadata";
 
 const fraunces = Fraunces({
@@ -132,6 +133,7 @@ export default function RootLayout({ children }: ChildrenProps) {
         <InitTweaksScript />
       </head>
       <body>
+        {isPagesExport ? <OfflineRegistration /> : null}
         <TweaksProvider>
           <div className="fixed inset-0 flex justify-center sm:px-8">
             <div className="flex w-full max-w-7xl lg:px-8">

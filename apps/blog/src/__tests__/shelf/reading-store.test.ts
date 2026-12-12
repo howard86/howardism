@@ -6,6 +6,7 @@ import {
   getSaved,
   getSavedSlugSet,
   isSaved,
+  mergeReadingHistory,
   perSlugKey,
   recordProgress,
   removeFromHistory,
@@ -130,6 +131,80 @@ describe("reading-store save-for-later", () => {
     expect(getSaved()).toEqual([]);
     localStorage.setItem(SAVED_KEY, "{not-json");
     expect(getSaved()).toEqual([]);
+  });
+});
+
+describe("reading history import", () => {
+  it("merges earliest reads and keeps progress from the latest read per slug", () => {
+    const original = [
+      { slug: "alpha", firstReadAt: 20, lastReadAt: 40, pct: 0.7 },
+    ];
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(original));
+    const listener = mock(() => undefined);
+    const unsubscribe = subscribeReadingStore(listener);
+
+    mergeReadingHistory([
+      { slug: "alpha", firstReadAt: 10, lastReadAt: 30, pct: 0.9 },
+      { slug: "alpha", firstReadAt: 25, lastReadAt: 45, pct: 0.5 },
+      { slug: "alpha", firstReadAt: 25, lastReadAt: 45, pct: 0.3 },
+      { slug: "beta", lastReadAt: 50, pct: 0.6 },
+    ]);
+    unsubscribe();
+
+    expect(getHistory()).toEqual([
+      { slug: "beta", firstReadAt: 50, lastReadAt: 50, pct: 0.6 },
+      { slug: "alpha", firstReadAt: 10, lastReadAt: 45, pct: 0.5 },
+    ]);
+    expect(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "null")).toEqual(
+      getHistory()
+    );
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores unsafe slugs, invalid progress, and malformed dates", () => {
+    recordProgress("alpha", 0.7);
+    const before = getHistory();
+    mergeReadingHistory({ history: before });
+    mergeReadingHistory([
+      { slug: "../unsafe", lastReadAt: 30, pct: 0.7 },
+      { slug: "over", lastReadAt: 30, pct: 1.1 },
+      { slug: "nan", lastReadAt: 30, pct: Number.NaN },
+      { slug: "infinite", lastReadAt: Number.POSITIVE_INFINITY, pct: 0.7 },
+      { slug: "negative", lastReadAt: -1, pct: 0.7 },
+      { slug: "backwards", firstReadAt: 40, lastReadAt: 30, pct: 0.7 },
+      { slug: "bad-first", firstReadAt: "10", lastReadAt: 30, pct: 0.7 },
+      { slug: "alpha", lastReadAt: Date.now() + 86_400_000, pct: 0 },
+      null,
+    ]);
+    expect(getHistory()).toBe(before);
+  });
+
+  it("fills available slots without letting newer imported entries evict local reads", () => {
+    const original = {
+      slug: "oldest",
+      firstReadAt: 1,
+      lastReadAt: 1,
+      pct: 0.5,
+    };
+    const resume = JSON.stringify({ headingId: "intro", pct: 0.5 });
+    localStorage.setItem(perSlugKey("oldest"), resume);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify([original]));
+    mergeReadingHistory(
+      Array.from({ length: CAP }, (_, index) => ({
+        slug: `item-${index}`,
+        lastReadAt: index + 2,
+        pct: 0.5,
+      }))
+    );
+    expect(getHistory()).toHaveLength(CAP);
+    expect(getHistory()[0]?.slug).toBe("item-49");
+    expect(getHistory().at(-1)).toEqual(original);
+    expect(getHistory().some(({ slug }) => slug === "item-0")).toBe(false);
+    expect(localStorage.getItem(perSlugKey("oldest"))).toBe(resume);
+
+    const full = getHistory();
+    mergeReadingHistory([{ slug: "newer", lastReadAt: 1000, pct: 0.8 }]);
+    expect(getHistory()).toBe(full);
   });
 });
 

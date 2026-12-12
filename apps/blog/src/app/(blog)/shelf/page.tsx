@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 
+import { InternalLink } from "@/components/internal-link";
+import { isPagesExport } from "@/config/deploy-target";
 import { env } from "@/config/env";
+import { offlineKeys } from "@/lib/offline-keys";
 
 import { PlatePage } from "../_shell/plate-page";
 import { baseOpenGraph, baseTwitter, feedAlternates } from "../shared-metadata";
 import { ClearReadingData } from "./clear-reading-data";
 import { ContinueReading } from "./continue-reading";
+import { ShelfOffline } from "./shelf-offline";
 import { ShelfStats } from "./shelf-stats";
 import { ShelfTabs } from "./shelf-tabs";
 
@@ -36,6 +40,12 @@ export default function ShelfPage() {
           </p>
           <ShelfStats />
           <ClearReadingData />
+          <InternalLink
+            className="text-brand hover:text-foreground mt-4 inline-block font-mono text-[11px] tracking-[0.16em] uppercase transition-colors"
+            href="/archive"
+          >
+            Monthly archive →
+          </InternalLink>
         </>
       }
       plate="shelf"
@@ -45,6 +55,9 @@ export default function ShelfPage() {
     >
       <ContinueReading />
       <ShelfTabs />
+      {Object.keys(offlineKeys).length > 0 && (
+        <ShelfOffline trailingSlash={isPagesExport} />
+      )}
     </PlatePage>
   );
 }

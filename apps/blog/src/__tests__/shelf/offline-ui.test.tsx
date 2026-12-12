@@ -1,0 +1,210 @@
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+
+import { ArchiveDownload } from "@/app/(blog)/archive/archives-links";
+import { ShelfOffline } from "@/app/(blog)/shelf/shelf-offline";
+import { SaveOfflineButton } from "@/components/offline-actions";
+import { offlineBundleUrl, offlineKeys } from "@/lib/offline-keys";
+import * as offlineStore from "@/lib/offline-store";
+import { OFFLINE_EVENT } from "@/lib/offline-worker";
+import { resetReadingStoreCache } from "@/lib/reading-store";
+import { resetShelfManifestCache } from "@/lib/shelf-manifest";
+
+const keys = { ...offlineKeys };
+const previousStorage = Object.getOwnPropertyDescriptor(navigator, "storage");
+const previousCrypto = Object.getOwnPropertyDescriptor(window, "crypto");
+const previousFetch = globalThis.fetch;
+
+function enableOffline(): void {
+  offlineKeys["ui-test"] = "test-key";
+}
+
+afterEach(() => {
+  cleanup();
+  mock.restore();
+  globalThis.fetch = previousFetch;
+  if (previousStorage) {
+    Object.defineProperty(navigator, "storage", previousStorage);
+  } else {
+    Reflect.deleteProperty(navigator, "storage");
+  }
+  if (previousCrypto) {
+    Object.defineProperty(window, "crypto", previousCrypto);
+  } else {
+    Reflect.deleteProperty(window, "crypto");
+  }
+  for (const key of Object.keys(offlineKeys)) {
+    delete offlineKeys[key];
+  }
+  Object.assign(offlineKeys, keys);
+  localStorage.clear();
+  resetReadingStoreCache();
+  resetShelfManifestCache();
+});
+
+describe("offline reading UI", () => {
+  it("hides save controls and bundle links without signing keys", () => {
+    for (const key of Object.keys(offlineKeys)) {
+      delete offlineKeys[key];
+    }
+    render(
+      <>
+        <SaveOfflineButton slug="alpha" />
+        <SaveOfflineButton slugs={["alpha", "beta"]} />
+        <ArchiveDownload />
+        <ArchiveDownload month="2026-01" />
+      </>
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("requests persistence and saves an individual article from its button", async () => {
+    enableOffline();
+    const persist = mock(() => Promise.reject(new Error("Storage denied")));
+    Object.defineProperty(navigator, "storage", {
+      configurable: true,
+      value: { persist },
+    });
+    const save = spyOn(offlineStore, "saveOffline").mockResolvedValue();
+    render(<SaveOfflineButton slug="alpha" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save offline" }));
+
+    expect(await screen.findByText("Article saved offline.")).toBeTruthy();
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith("alpha");
+  });
+
+  it("saves month slugs directly and renders links for the signed downloads", async () => {
+    enableOffline();
+    const save = spyOn(offlineStore, "saveOfflineMany").mockResolvedValue();
+    render(
+      <>
+        <SaveOfflineButton slugs={["alpha", "beta"]} />
+        <ArchiveDownload />
+        <ArchiveDownload month="2026-01" />
+      </>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save offline" }));
+
+    expect(
+      await screen.findByText("This month is saved offline.")
+    ).toBeTruthy();
+    expect(save).toHaveBeenCalledWith(["alpha", "beta"]);
+    expect(
+      screen.getByRole("link", { name: "Download month" }).getAttribute("href")
+    ).toBe(offlineBundleUrl("2026-01"));
+    expect(
+      screen
+        .getByRole("link", { name: "Download full archive" })
+        .getAttribute("href")
+    ).toBe(offlineBundleUrl("site"));
+  });
+
+  it("disables save, import and export when SubtleCrypto is unavailable", () => {
+    enableOffline();
+    Object.defineProperty(window, "crypto", { configurable: true, value: {} });
+    const list = spyOn(offlineStore, "listOffline");
+    render(
+      <>
+        <SaveOfflineButton slug="alpha" />
+        <ShelfOffline trailingSlash />
+      </>
+    );
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Save offline" })
+        .disabled
+    ).toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Export shelf" })
+        .disabled
+    ).toBe(true);
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Import .howardism").disabled
+    ).toBe(true);
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it("imports a bundle, refreshes archived links on sync, and exports merged history", async () => {
+    globalThis.fetch = mock(() =>
+      Promise.resolve(Response.json([]))
+    ) as unknown as typeof fetch;
+    const list = spyOn(offlineStore, "listOffline").mockResolvedValue([]);
+    const imported = spyOn(offlineStore, "importOffline").mockResolvedValue({
+      history: [{ slug: "alpha", lastReadAt: 30, pct: 0.5 }],
+      updated: 1,
+    });
+    const exported = spyOn(offlineStore, "exportOffline").mockResolvedValue(
+      new Blob(["bundle"])
+    );
+    const clickDownload = spyOn(
+      HTMLAnchorElement.prototype,
+      "click"
+    ).mockImplementation(() => undefined);
+    render(<ShelfOffline trailingSlash />);
+    expect(
+      await screen.findByText("No articles saved offline yet.")
+    ).toBeTruthy();
+
+    const file = new File(["bundle"], "shelf.howardism");
+    fireEvent.change(screen.getByLabelText("Import .howardism"), {
+      target: { files: [file] },
+    });
+    expect(await screen.findByText("1 offline article updated.")).toBeTruthy();
+    expect(imported).toHaveBeenCalledWith(file);
+
+    list.mockResolvedValue([{ slug: "alpha", archived: true }]);
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(OFFLINE_EVENT, { detail: { updated: 2 } })
+      );
+    });
+    const archivedLink = await screen.findByRole("link", { name: "alpha" });
+    expect(archivedLink.getAttribute("href")).toBe("/articles/alpha/");
+    expect(screen.getByText("archived")).toBeTruthy();
+    expect(screen.getByText("2 offline articles updated.")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Export shelf" }));
+    await waitFor(() => expect(clickDownload).toHaveBeenCalledTimes(1));
+    expect(exported).toHaveBeenCalledWith([
+      { slug: "alpha", firstReadAt: 30, lastReadAt: 30, pct: 0.5 },
+    ]);
+  });
+
+  it.each([
+    [
+      "Invalid offline manifest signature",
+      "Invalid offline signature. Download a fresh bundle from Howardism.",
+    ],
+    [
+      "Unknown offline signing key: attacker-controlled",
+      "Unknown offline signing key. Download a current bundle from Howardism.",
+    ],
+    [
+      "Invalid offline object: attacker-controlled",
+      "Damaged or incomplete article data. Download a fresh bundle and try again.",
+    ],
+  ])("shows an actionable import failure for %s", async (error, feedback) => {
+    spyOn(offlineStore, "listOffline").mockResolvedValue([]);
+    spyOn(offlineStore, "importOffline").mockRejectedValue(new Error(error));
+    render(<ShelfOffline trailingSlash />);
+
+    fireEvent.change(screen.getByLabelText("Import .howardism"), {
+      target: { files: [new File(["bundle"], "shelf.howardism")] },
+    });
+
+    expect(await screen.findByText(feedback)).toBeTruthy();
+    expect(
+      screen.queryByText("attacker-controlled", { exact: false })
+    ).toBeNull();
+  });
+});

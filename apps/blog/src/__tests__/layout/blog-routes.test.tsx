@@ -8,6 +8,11 @@ import ZhArticle, {
 } from "@/app/(blog)/[locale]/articles/[slug]/page";
 import ZhArticlesIndex from "@/app/(blog)/[locale]/articles/page";
 import LocaleLayout from "@/app/(blog)/[locale]/layout";
+import Archive, {
+  generateMetadata as archiveMetadata,
+  generateStaticParams as archiveParams,
+} from "@/app/(blog)/archive/[[...month]]/page";
+import { getMonthlyArchive } from "@/app/(blog)/archive/archive-data";
 import Article from "@/app/(blog)/articles/[slug]/page";
 import DomainIndex, {
   generateStaticParams as domainParams,
@@ -73,10 +78,44 @@ describe("blog route shells", () => {
     ],
     ["/questions", Questions],
     ["/shelf", Shelf],
+    ["/archive", () => Archive({ params: Promise.resolve({}) })],
   ] as const)("provides the shared shell for %s", async (_path, page) => {
     const shell = getPlateShellProps(await page());
     expect(shell.lang).toBeUndefined();
     expect(shell.articleNav).toBeUndefined();
+  });
+
+  it("generates the archive index and only the months present in the release history", async () => {
+    const { months } = await getMonthlyArchive();
+    const [index, ...monthsParams] = await archiveParams();
+    expect(index).toEqual({ month: [] });
+    expect(monthsParams).toEqual(
+      months.map(({ month }) => ({ month: [month] }))
+    );
+    const params = Promise.resolve(index);
+    const archive = await Archive({ params });
+    const shell = getPlateShellProps(archive);
+    expect(shell.lang).toBeUndefined();
+    expect((await archiveMetadata({ params })).title).toBe("Monthly archive");
+    const [firstMonth] = monthsParams;
+    if (firstMonth) {
+      const monthShell = getPlateShellProps(
+        await Archive({ params: Promise.resolve(firstMonth) })
+      );
+      expect(monthShell.articleNav).toBeUndefined();
+    } else {
+      expect(archive.props.children).toMatchObject({
+        props: { children: "No monthly releases are available yet." },
+      });
+    }
+  });
+
+  it("rejects unknown archive months and paths with extra segments", async () => {
+    for (const month of [["unavailable"], ["2026-01", "extra"]]) {
+      await expect(
+        Archive({ params: Promise.resolve({ month }) })
+      ).rejects.toThrow("NEXT_NOT_FOUND");
+    }
   });
 
   it("provides the shared shell outside the compare body", () => {

@@ -1,0 +1,65 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { offlineKeys } from "@/lib/offline-keys";
+import type {
+  OfflineWorkerMessage,
+  OfflineWorkerUpdate,
+} from "@/lib/offline-worker";
+import { OFFLINE_EVENT } from "@/lib/offline-worker";
+
+const enabled = Object.keys(offlineKeys).length > 0;
+const getSnapshot = () => null;
+
+function subscribeToWorker(): () => void {
+  if (!(enabled && "serviceWorker" in navigator)) {
+    return () => undefined;
+  }
+
+  const workers = navigator.serviceWorker;
+  const messageReceived = (event: MessageEvent<OfflineWorkerUpdate | null>) => {
+    if (event.data?.type === OFFLINE_EVENT) {
+      window.dispatchEvent(
+        new CustomEvent(OFFLINE_EVENT, {
+          detail: { updated: event.data.updated },
+        })
+      );
+    }
+  };
+  const refresh = () => {
+    if (document.visibilityState === "visible") {
+      workers.controller?.postMessage({
+        type: "refresh",
+      } satisfies OfflineWorkerMessage);
+    }
+  };
+  let subscribed = true;
+
+  workers.addEventListener("message", messageReceived);
+  workers.addEventListener("controllerchange", refresh);
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("online", refresh);
+  workers
+    .register("/sw.js")
+    .then(() => {
+      if (subscribed) {
+        refresh();
+      }
+    })
+    .catch((error: unknown) => {
+      console.warn("Could not register the offline reader", error);
+    });
+
+  return () => {
+    subscribed = false;
+    workers.removeEventListener("message", messageReceived);
+    workers.removeEventListener("controllerchange", refresh);
+    document.removeEventListener("visibilitychange", refresh);
+    window.removeEventListener("online", refresh);
+  };
+}
+
+export function OfflineRegistration() {
+  useSyncExternalStore(subscribeToWorker, getSnapshot, getSnapshot);
+  return null;
+}

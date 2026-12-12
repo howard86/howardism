@@ -1,3 +1,4 @@
+import { articleVisibility } from "@howardism/article-contract";
 import { Card } from "@howardism/ui/components/card";
 import { cn } from "@howardism/ui/lib/utils";
 import type { StaticImageData } from "next/image";
@@ -9,6 +10,7 @@ import { DiscPageHeader } from "@/components/howardism/disc-page-header";
 import { DomainLabel } from "@/components/howardism/domain-label";
 import { SubjectChipList } from "@/components/howardism/subject-chip-list";
 import { InternalLink } from "@/components/internal-link";
+import { SaveOfflineButton } from "@/components/offline-actions";
 import { SaveButton } from "@/components/save-button";
 import { formatDate } from "@/utils/time";
 import { PlateContent } from "../../_shell/plate-page";
@@ -272,7 +274,12 @@ export function ArticleLayout({
       title={meta.title}
       variant="compact"
     >
-      <SaveButton showLabel slug={slug} />
+      <div className="flex flex-wrap items-start gap-2">
+        <SaveButton showLabel slug={slug} />
+        {!meta.archived && articleVisibility(meta) === "public" && (
+          <SaveOfflineButton slug={slug} />
+        )}
+      </div>
     </DiscPageHeader>
   );
 
