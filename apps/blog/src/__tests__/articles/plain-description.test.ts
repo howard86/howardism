@@ -30,4 +30,25 @@ describe("plainDescription", () => {
       "See Open Questions and ## literal"
     );
   });
+
+  it("strips emphasis that starts with punctuation or a symbol", () => {
+    expect(plainDescription("*(optional)* step")).toBe("(optional) step");
+    expect(plainDescription("以**「重點」**標示")).toBe("以「重點」標示");
+    expect(plainDescription('Costs **$5** for **"x"**')).toBe(
+      'Costs $5 for "x"'
+    );
+  });
+
+  it("keeps literal asterisks after Latin words", () => {
+    expect(plainDescription("Match A*, B* and C*")).toBe("Match A*, B* and C*");
+  });
+
+  it("strips nested emphasis markers", () => {
+    expect(plainDescription("**bold *italic* text**")).toBe("bold italic text");
+  });
+
+  it("strips wrapping underscores exposed by removed markup", () => {
+    expect(plainDescription("*_note_*")).toBe("note");
+    expect(plainDescription("## _Title_")).toBe("Title");
+  });
 });
