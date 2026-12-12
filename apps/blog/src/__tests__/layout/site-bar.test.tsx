@@ -76,10 +76,8 @@ function renderSiteBar(
   );
 }
 
-function expectGlobalControls() {
-  expect(
-    screen.getAllByRole("button", { name: "Search articles" })
-  ).toHaveLength(1);
+function expectGlobalControls(searchName = "Search site") {
+  expect(screen.getAllByRole("button", { name: searchName })).toHaveLength(1);
   expect(
     screen.getAllByRole("button", { name: "Display and language" })
   ).toHaveLength(1);
@@ -238,7 +236,7 @@ describe("SiteBar", () => {
     expect(screen.getAllByRole("banner")).toHaveLength(1);
     expect(screen.getAllByRole("main")).toHaveLength(1);
     expect(screen.getAllByRole("contentinfo")).toHaveLength(1);
-    expectGlobalControls();
+    expectGlobalControls("搜尋本站");
   });
 
   it("opens the mobile menu with routes and no language choices", async () => {
@@ -254,11 +252,11 @@ describe("SiteBar", () => {
     const navigation = within(
       menu.getByRole("navigation", { name: "Mobile primary" })
     );
-    for (const route of ["Home", "Articles", "Journal", "Questions", "Shelf"]) {
+    for (const route of ["Home", "Articles", "Essays", "Questions", "Shelf"]) {
       expect(navigation.getByRole("link", { name: route })).toBeTruthy();
     }
     expect(
-      navigation.getByRole("link", { name: "Journal" }).getAttribute("href")
+      navigation.getByRole("link", { name: "Essays" }).getAttribute("href")
     ).toBe("/essays");
     expect(menu.queryByText("English")).toBeNull();
     expect(

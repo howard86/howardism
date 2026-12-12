@@ -1,7 +1,7 @@
 export const NavSection = {
   Home: "/",
   Articles: "/articles",
-  Journal: "/essays",
+  Essays: "/essays",
   Questions: "/questions",
   Shelf: "/shelf",
 } as const;
