@@ -35,6 +35,20 @@ const counters = {
   rect: 0,
 };
 
+// The suite resizes the shared happy-dom window; later test files must see
+// the viewport they started with.
+const nativeInnerWidth = Object.getOwnPropertyDescriptor(window, "innerWidth");
+const nativeInnerHeight = window.innerHeight;
+
+function restoreViewport(): void {
+  if (nativeInnerWidth) {
+    Object.defineProperty(window, "innerWidth", nativeInnerWidth);
+  } else {
+    Reflect.deleteProperty(window, "innerWidth");
+  }
+  window.innerHeight = nativeInnerHeight;
+}
+
 const nativeGetElementById = document.getElementById.bind(document);
 const nativeQuerySelector = document.querySelector.bind(document);
 
@@ -225,6 +239,7 @@ function report(label: string, reads: number, commits: number): void {
 afterEach(() => {
   cleanup();
   restoreDocument();
+  restoreViewport();
   document.body.innerHTML = "";
   localStorage.clear();
   // ResumeReading persists into the reading store's module-level cache as well.
