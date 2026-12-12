@@ -25,7 +25,8 @@ const STORAGE_OPTIONS = {
 function readPreferences(options: typeof STORAGE_OPTIONS): Tweaks {
   function read(key: string): Record<string, unknown> {
     try {
-      return JSON.parse(localStorage.getItem(key) ?? "null") ?? {};
+      const stored = JSON.parse(localStorage.getItem(key) ?? "null");
+      return stored && typeof stored === "object" ? stored : {};
     } catch {
       return {};
     }
@@ -47,6 +48,8 @@ function readPreferences(options: typeof STORAGE_OPTIONS): Tweaks {
   const saved = read(options.key);
   const journal = read(options.journalKey);
   const { defaults } = options;
+  // Legacy article records also stored explicit resets as defaults, so keep
+  // valid article values and use the journal for missing or invalid fields.
   const legacySize =
     typeof journal.size === "string"
       ? options.legacySizes[journal.size as keyof typeof options.legacySizes]
