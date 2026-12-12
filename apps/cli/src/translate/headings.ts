@@ -1,3 +1,5 @@
+import { SECTION_ID_MARKER } from "../import-wiki/headings.ts";
+
 /**
  * Deterministic, engine-independent post-processor that rewrites recurring
  * STRUCTURAL section headings (e.g. `## Sources`, `### Open Questions`) to a
@@ -69,12 +71,15 @@ const toggleFence = (current: string | null, marker: string): string | null => {
 
 /** Canonical rewrite of a heading line, or null if it isn't a mapped heading. */
 const rewriteHeadingLine = (line: string): string | null => {
-  const match = line.match(HEADING_RE);
+  const marker = line.match(SECTION_ID_MARKER)?.[0] ?? "";
+  const match = line.replace(SECTION_ID_MARKER, "").match(HEADING_RE);
   if (!match) {
     return null;
   }
   const canonical = HEADING_MAP[(match[2] ?? "").trim().toLowerCase()];
-  return canonical === undefined ? null : `${match[1] ?? ""} ${canonical}`;
+  return canonical === undefined
+    ? null
+    : `${match[1] ?? ""} ${canonical}${marker}`;
 };
 
 /**

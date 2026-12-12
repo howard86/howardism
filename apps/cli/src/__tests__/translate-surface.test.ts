@@ -5,6 +5,7 @@ import {
   surfaceHashFrom,
 } from "@howardism/article-contract/surface";
 import matter from "gray-matter";
+import { addEnglishJournalSectionIds } from "../import-wiki/headings.ts";
 import {
   resyncVerbatimFields,
   sourceTitle,
@@ -50,6 +51,39 @@ const mdx = (p: MdxParts = {}): string => {
 };
 
 describe("surfaceHash", () => {
+  it("preserves legacy hashes after adding H2 markers and retains markers in the surface", () => {
+    const original = mdx({
+      body: "## Décision ##\n\n### Décision\n\n## Décision\n\nSetext heading\n---\n\n> ## Quoted\n",
+    }).replaceAll("\n", "\r\n");
+    const marked = addEnglishJournalSectionIds(original);
+    expect(marked).toContain(" {/* journal-section-id:d%C3%A9cision */} ##");
+    expect(marked).toContain(" {/* journal-section-id:d%C3%A9cision-2 */}");
+    expect(surfaceHash(marked)).toBe(surfaceHash(original));
+    expect(surfaceHashFrom(matter(marked, {}))).toBe(surfaceHash(original));
+    expect(extractTranslatableSurface(marked).body).toContain(
+      "journal-section-id:"
+    );
+    expect(
+      surfaceHash(marked.replace("Setext heading", "Revised heading"))
+    ).not.toBe(surfaceHash(original));
+  });
+
+  it("keeps similarly spelled content outside generated H2 markers in the digest", () => {
+    const marker = " {/* journal-section-id:example */}";
+    for (const example of [
+      `\`\`\`\`mdx\n\`\`\`\n## Example${marker}\n\`\`\`\``,
+      `~~~mdx\n## Example${marker}\n~~~`,
+      `### Example${marker}\n---`,
+      `Here is an example${marker} in a paragraph.`,
+      `    ## indented code${marker}`,
+      `## A code span \`${marker}\``,
+    ]) {
+      expect(surfaceHash(mdx({ body: example }))).not.toBe(
+        surfaceHash(mdx({ body: example.replace(marker, "") }))
+      );
+    }
+  });
+
   it("is deterministic for identical input", () => {
     expect(surfaceHash(mdx())).toBe(surfaceHash(mdx()));
   });

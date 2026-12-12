@@ -1,5 +1,8 @@
 import { GLOSSARY_CATEGORIES } from "../glossary/store.ts";
 
+const SECTION_ID_RULE =
+  "- Keep every H2 section in the original order. Copy each trailing `{/* journal-section-id:… */}` marker byte-for-byte at the end of its translated H2. Translate the heading text and keep the marker attached to that heading.";
+
 export interface BuildTranslatePromptArgs {
   /**
    * Shell-quoted glossary CLI prefix, e.g.
@@ -51,6 +54,7 @@ export function buildTranslatePrompt(args: BuildTranslatePromptArgs): string {
     `- Include the line \`export { default as heroImage } from "../assets/<slug>.webp";\` BYTE-IDENTICAL to the source's heroImage line.`,
     "",
     "BYTE-IDENTICAL — DO NOT CHANGE",
+    SECTION_ID_RULE,
     '- The `export { default as heroImage } from "../assets/<slug>.webp";` line.',
     "- Frontmatter values for the keys: `date`, `tag`, `topic`, `readingTime` (copy them verbatim from the source).",
     "- All link URLs, including internal `/articles/<slug>` links and any external `https://...` URLs. The set of links must match the source EXACTLY: do not drop a link, and do not invent or add any link that is not already in the source (inventing internal `/articles/<slug>` cross-references is a common and rejected failure).",
@@ -172,6 +176,7 @@ export function buildStructuredTranslatePrompt(
     glossaryTerms.length > 0 ? glossaryTerms.join("\n") : "(empty)",
     "",
     "BYTE-IDENTICAL — DO NOT CHANGE",
+    SECTION_ID_RULE,
     '- The `export { default as heroImage } from "../assets/<slug>.webp";` line.',
     "- Frontmatter values for the keys: `date`, `tag`, `topic`, `readingTime` (copy them verbatim from the source).",
     "- All link URLs, including internal `/articles/<slug>` links and any external `https://...` URLs. The set of links must match the source EXACTLY: do not drop a link, and do not invent or add any link that is not already in the source (inventing internal `/articles/<slug>` cross-references is a common and rejected failure).",

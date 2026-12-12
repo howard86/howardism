@@ -10,6 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { surfaceHash } from "@howardism/article-contract/surface";
+import { addEnglishJournalSectionIds } from "../import-wiki/headings.ts";
 
 const SOURCE_MDX = `---
 date: 2026-05-01
@@ -66,12 +68,30 @@ beforeAll(async () => {
 
   await writeFile(join(sourceDir, "stale-article.mdx"), SOURCE_MDX);
   await writeFile(join(outputDir, "stale-article.mdx"), OUTPUT_MDX);
+  const sectionSource = addEnglishJournalSectionIds(
+    `${SOURCE_MDX}\n## Details\n`
+  );
+  await writeFile(join(sourceDir, "section-drift.mdx"), sectionSource);
+  await writeFile(
+    join(outputDir, "section-drift.mdx"),
+    `${OUTPUT_MDX}\n## 細節\n`
+  );
 
   // Bogus recorded hash so classifyArticle returns "stale" (actionable).
   const projection = {
     generatedOn: "2026-01-01",
     locale: "zh-TW",
     articles: {
+      "section-drift": {
+        sourceHash: surfaceHash(sectionSource),
+        sourceTitle: "Test Stale Article",
+        engine: "agy",
+        model: null,
+        costUsd: null,
+        credits: null,
+        durationMs: 1000,
+        translatedAt: new Date().toISOString(),
+      },
       "stale-article": {
         sourceHash:
           "0000000000000000000000000000000000000000000000000000000000000000",
@@ -102,6 +122,15 @@ const BASE_ENV = (): Record<string, string> => ({
 });
 
 describe("translate --check exit behaviour", () => {
+  it("fails on section ID drift even when the translation hash is fresh", async () => {
+    const { stderr, exitCode } = await runCli(
+      ["--check", "--only", "section-drift"],
+      BASE_ENV()
+    );
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("Journal H2 IDs must match the English sections");
+  });
+
   it("fails (exit 1) on drift without --warn", async () => {
     const { stdout, exitCode } = await runCli(["--check"], BASE_ENV());
     expect(exitCode).toBe(1);

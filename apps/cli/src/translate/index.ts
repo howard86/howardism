@@ -60,7 +60,7 @@ import {
   openTrackingDb,
   recordRuns,
 } from "./tracking/store.ts";
-import { validateTranslation } from "./validate.ts";
+import { checkJournalSectionIds, validateTranslation } from "./validate.ts";
 
 export interface RunOptions {
   adopt: boolean;
@@ -872,10 +872,26 @@ async function runCheck(opts: RunOptions): Promise<void> {
       ]);
       const recordedHash = recordedHashOf(projection, slug);
       const status = classifyArticle({ sourceText, outputText, recordedHash });
-      return { recordedHash, slug, status };
+      const sectionErrors =
+        outputText === null
+          ? []
+          : checkJournalSectionIds(sourceText, outputText);
+      return { recordedHash, sectionErrors, slug, status };
     }
   );
-  for (const { slug, status, recordedHash } of classified) {
+  let sectionDrift = false;
+  for (const { slug, status, recordedHash, sectionErrors } of classified) {
+    if (sectionErrors.length > 0) {
+      sectionDrift = true;
+      const message = `${opts.locale} translation ${slug}: ${sectionErrors.join("; ")}`;
+      if (opts.warn) {
+        console.log(
+          `::warning::${message.replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`
+        );
+      } else {
+        console.error(message);
+      }
+    }
     // A never-translated article (no output, no record) is opt-in, not a
     // failure — only TRACKED translations are held to freshness.
     if (status === "missing" && recordedHash === null) {
@@ -907,6 +923,9 @@ async function runCheck(opts: RunOptions): Promise<void> {
     } else {
       process.exitCode = 1;
     }
+  }
+  if (sectionDrift && !opts.warn) {
+    process.exitCode = 1;
   }
 }
 

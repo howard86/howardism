@@ -56,7 +56,10 @@ const withMDX = nextMDX({
       ["remark-mdx-frontmatter", { name: "meta" }],
     ],
     rehypePlugins: [
-      ["rehype-slug", {}],
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        "src/lib/rehype-journal-section-ids.mjs"
+      ),
       join(
         dirname(fileURLToPath(import.meta.url)),
         "src/lib/rehype-collapse-sources.mjs"

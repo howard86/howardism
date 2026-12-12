@@ -31,6 +31,52 @@ const asString = (value: unknown): string => {
 const normalizeBody = (body: string): string =>
   body.replace(/\r\n/gu, "\n").trim();
 
+const JOURNAL_ID_SUFFIX =
+  / \{\/\* journal-section-id:[\w.%!~*'()-]* \*\/\}(?=[ \t]*(?:[ \t]+#+[ \t]*)?$)/u;
+const CONTAINER_PREFIX = /^(?: {0,3}(?:>[ \t]?|(?:[-+*]|\d{1,9}[.)])[ \t]+))+/u;
+const ATX_H2 = /^ {0,3}##[ \t]/u;
+const ATX_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/u;
+const SETEXT_H2 = /^ {0,3}-+[ \t]*$/u;
+const BLOCK_INDENT = /^(?: {4}|\t)/u;
+const FENCE = /^ {0,3}(?<marker>`{3,}|~{3,})(?<rest>.*)$/u;
+const FENCE_END = /^[ \t]*$/u;
+const LINE_BREAK = /\r?\n/u;
+
+function digestBody(content: string, normalized: string): string {
+  if (!content.includes("/* journal-section-id:")) {
+    return normalized;
+  }
+  const lines = content.split(LINE_BREAK);
+  let fence: string | undefined;
+  const stripped = lines.map((line, index) => {
+    const unprefixed = line.replace(CONTAINER_PREFIX, "");
+    const fenceLine = unprefixed.match(FENCE)?.groups;
+    if (fence) {
+      if (
+        fenceLine?.marker[0] === fence[0] &&
+        fenceLine.marker.length >= fence.length &&
+        FENCE_END.test(fenceLine.rest)
+      ) {
+        fence = undefined;
+      }
+      return line;
+    }
+    if (fenceLine) {
+      fence = fenceLine.marker;
+      return line;
+    }
+    if (
+      ATX_H2.test(unprefixed) ||
+      (!(BLOCK_INDENT.test(unprefixed) || ATX_HEADING.test(unprefixed)) &&
+        SETEXT_H2.test((lines[index + 1] ?? "").replace(CONTAINER_PREFIX, "")))
+    ) {
+      return line.replace(JOURNAL_ID_SUFFIX, "");
+    }
+    return line;
+  });
+  return normalizeBody(stripped.join("\n"));
+}
+
 /**
  * A frontmatter parse the caller already has. Structurally what gray-matter
  * returns, so a `matter()` result passes straight in.
@@ -97,7 +143,7 @@ export function surfaceHashFrom(parsed: ParsedFrontmatter): string {
     s.imageAlt,
     s.tags,
     s.sources,
-    s.body,
+    digestBody(parsed.content, s.body),
   ]);
   return createHash("sha256").update(canonical).digest("hex");
 }
