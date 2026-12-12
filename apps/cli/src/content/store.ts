@@ -7,7 +7,9 @@ export interface ReadObjectStore {
 export interface ObjectStore {
   bucket?: string;
   get: (key: string, maxBytes: number) => Promise<Uint8Array>;
-  head: (key: string) => Promise<{ bytes: number; sha256: string } | null>;
+  head: (
+    key: string
+  ) => Promise<{ bytes: number; sha256: string; modifiedAt?: string } | null>;
   metrics?: { retries: number };
   putIfAbsent: (
     key: string,

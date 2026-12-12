@@ -10,7 +10,8 @@ import { packageRelease } from "./release";
 /** Explicit operator command: writes immutable candidate releases, never pins/deploys/deletes. */
 export async function realR2Acceptance(
   root: string,
-  baseDigest?: string
+  baseDigest: string | undefined,
+  ledgerPath: string
 ): Promise<void> {
   const store = r2Store();
   const releaseSha256 = await publishContent({
@@ -18,11 +19,13 @@ export async function realR2Acceptance(
     store,
     baseDigest,
     initial: !baseDigest,
+    ledgerPath,
   });
   const second = await publishContent({
     root,
     store,
     baseDigest: releaseSha256,
+    ledgerPath,
   });
   if (releaseSha256 !== second) {
     throw new Error("Real-R2 no-op publication changed release identity");

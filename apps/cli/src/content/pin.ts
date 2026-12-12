@@ -1,7 +1,16 @@
-import { mkdtemp, rename, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { ContentLockSchema } from "@howardism/article-contract/manifests/content-release";
+import {
+  manifestPublishedAt,
+  readLedgerForUpdate,
+  recordPublication,
+  setCurrentRelease,
+  withLedgerLock,
+  writeAtomic,
+  writePublicationLedger,
+} from "./ledger";
 import { BLOG_ROOT } from "./paths";
 import { prepareContent } from "./prepare";
 import type { ObjectStore } from "./store";
@@ -11,7 +20,8 @@ import { withDirectoryLock } from "./workspace";
 export async function pinRelease(
   digest: string,
   store: ObjectStore,
-  blogRoot = BLOG_ROOT
+  blogRoot = BLOG_ROOT,
+  ledgerPath?: string
 ): Promise<void> {
   const lock = ContentLockSchema.parse({
     schemaVersion: 1,
@@ -23,22 +33,37 @@ export async function pinRelease(
       resolve(scratch, "content.lock.json"),
       `${JSON.stringify(lock)}\n`
     );
-    await prepareContent({ blogRoot: scratch, profile: "full", store });
-    await withDirectoryLock(
-      resolve(blogRoot, ".content-prepare-lock"),
-      async () => {
-        const temporaryLock = resolve(
-          blogRoot,
-          `.content-lock-${crypto.randomUUID()}.tmp`
-        );
-        try {
-          await Bun.write(temporaryLock, `${JSON.stringify(lock, null, 2)}\n`);
-          await rename(temporaryLock, resolve(blogRoot, "content.lock.json"));
-        } finally {
-          await rm(temporaryLock, { force: true });
+    const pin = async (path?: string) => {
+      const ledger = path ? await readLedgerForUpdate(path) : undefined;
+      await prepareContent({ blogRoot: scratch, profile: "full", store });
+      await withDirectoryLock(
+        resolve(blogRoot, ".content-prepare-lock"),
+        async () => {
+          await writeAtomic(
+            resolve(blogRoot, "content.lock.json"),
+            `${JSON.stringify(lock, null, 2)}\n`,
+            0o644,
+            async () => {
+              if (ledger && path) {
+                recordPublication(
+                  ledger,
+                  digest,
+                  await manifestPublishedAt(store, digest),
+                  false
+                );
+                setCurrentRelease(ledger, digest);
+                await writePublicationLedger(path, ledger);
+              }
+            }
+          );
         }
-      }
-    );
+      );
+    };
+    if (ledgerPath) {
+      await withLedgerLock(ledgerPath, pin);
+    } else {
+      await pin();
+    }
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

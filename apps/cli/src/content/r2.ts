@@ -94,6 +94,7 @@ function createR2Store(env: NodeJS.ProcessEnv): MaintenanceStore {
       return {
         bytes: response.ContentLength ?? -1,
         sha256: response.Metadata?.sha256 ?? "",
+        modifiedAt: response.LastModified?.toISOString(),
       };
     } catch (error) {
       if (
