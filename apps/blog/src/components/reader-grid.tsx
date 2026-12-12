@@ -59,7 +59,6 @@ function trackPosition(grid: HTMLDivElement | null) {
     return;
   }
   const target = translation;
-  translation = undefined;
   let frame = 0;
   if (
     target &&
@@ -76,7 +75,12 @@ function trackPosition(grid: HTMLDivElement | null) {
         : Math.floor((target.index / target.count) * passages.length);
     const element = passages.item(index);
     if (element) {
-      frame = requestAnimationFrame(() => align(grid, element, target.offset));
+      frame = requestAnimationFrame(() => {
+        if (translation === target) {
+          translation = undefined;
+          align(grid, element, target.offset);
+        }
+      });
     }
   }
   const reader = grid;

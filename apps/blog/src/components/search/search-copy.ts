@@ -1,5 +1,9 @@
 export const searchCopy = {
   en: {
+    article: {
+      placeholder: "Search, or find in this article",
+      search: "Search or find in this article",
+    },
     description: "Search articles, essays, concepts, domains, and questions",
     empty: "No results found.",
     emptyFilter: "No articles in this filter.",
@@ -17,6 +21,10 @@ export const searchCopy = {
     search: "Search site",
   },
   "zh-Hant": {
+    article: {
+      placeholder: "搜尋本站或在本文中尋找",
+      search: "搜尋本站或在本文中尋找",
+    },
     description: "搜尋文章、論文、概念、領域與待解問題",
     empty: "沒有符合的搜尋結果。",
     emptyFilter: "此篩選條件下沒有文章。",

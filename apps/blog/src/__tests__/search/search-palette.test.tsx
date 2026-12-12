@@ -183,6 +183,13 @@ describe("SearchPalette", () => {
     ).toBeDefined();
   });
 
+  it("localizes the search field on Traditional Chinese article routes", () => {
+    render(<PaletteHarness lang="zh-Hant" withArticle />);
+    const name = "搜尋本站或在本文中尋找";
+    const input = screen.getByRole("combobox", { name });
+    expect(input.getAttribute("placeholder")).toBe(name);
+  });
+
   it("finds in the article, transfers the live highlight to the bar, steps, and clears on Escape", async () => {
     render(<PaletteHarness withArticle />);
     const chip = await screen.findByRole("button", { name: THIS_ARTICLE });

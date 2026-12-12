@@ -164,10 +164,9 @@ function Bibliography({
                       id={sourceAnchor(source.id)}
                       key={source.id}
                       tabIndex={-1}
-                      value={number}
                     >
                       <a href={source.url}>
-                        <cite>{source.title[lang]}</cite>
+                        [{number}] <cite>{source.title[lang]}</cite>
                       </a>
                       <p className="er-source-meta">
                         {source.authors.join(", ")} · {source.year}

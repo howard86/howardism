@@ -56,10 +56,6 @@ interface SearchPaletteProps {
 const SHOWN_LIMIT = 12;
 const RANK_LIMIT = 50;
 const FIND_MATCH_VALUE = "go-to-first-match";
-const FIND_INPUT_COPY = {
-  placeholder: "Search, or find in this article",
-  search: "Search or find in this article",
-};
 
 function emptyLabel(
   copy: (typeof searchCopy)[EditorialLocale],
@@ -271,7 +267,7 @@ export function SearchPalette({
   const copy = searchCopy[locale];
   const router = useRouter();
   const nav = useArticleNav();
-  const inputCopy = nav ? FIND_INPUT_COPY : copy;
+  const inputCopy = nav ? copy.article : copy;
   const [command] = useState(createCommandController);
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope | null>(null);

@@ -10,7 +10,7 @@ import type {
 } from "./model";
 import { conceptHref, copy, sourceAnchor } from "./model";
 
-function positionPreview(card: HTMLSpanElement, trigger: HTMLButtonElement) {
+function positionPreview(card: HTMLSpanElement, trigger: HTMLElement) {
   const origin = card.parentElement?.getBoundingClientRect();
   if (!origin) {
     return;
@@ -48,6 +48,7 @@ function Preview({
   href,
   label,
   linkLabel,
+  linkTrigger,
 }: {
   children: ReactNode;
   description: string;
@@ -55,11 +56,15 @@ function Preview({
   href: string;
   label: string;
   linkLabel: string;
+  linkTrigger?: boolean;
 }) {
   const [mode, setMode] = useState<"closed" | "hover" | "pinned">("closed");
   const id = useId();
   const root = useRef<HTMLSpanElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLElement>(null);
+  const connectTrigger = useCallback((element: HTMLElement | null) => {
+    trigger.current = element;
+  }, []);
   const previewCard = useRef<HTMLSpanElement>(null);
   const open = mode !== "closed";
   const position = useCallback(() => {
@@ -145,26 +150,49 @@ function Preview({
   const toggle = useCallback(() => {
     setMode((current) => (current === "pinned" ? "closed" : "pinned"));
   }, []);
+  const activateLink = useCallback<MouseEventHandler<HTMLAnchorElement>>(
+    (event) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      ) {
+        return;
+      }
+      event.preventDefault();
+      toggle();
+    },
+    [toggle]
+  );
   const dismiss = useCallback(() => {
     setMode("closed");
   }, []);
 
+  const triggerProps = {
+    "aria-controls": open ? id : undefined,
+    "aria-describedby": open ? `${id}-description` : undefined,
+    "aria-expanded": open,
+    "aria-label": label,
+    className: highlighted
+      ? "er-preview-trigger er-gloss"
+      : "er-preview-trigger",
+    ref: connectTrigger,
+  };
+
   return (
     <span className="er-preview" ref={connectRoot}>
-      <button
-        aria-controls={open ? id : undefined}
-        aria-describedby={open ? `${id}-description` : undefined}
-        aria-expanded={open}
-        aria-label={label}
-        className={
-          highlighted ? "er-preview-trigger er-gloss" : "er-preview-trigger"
-        }
-        onClick={toggle}
-        ref={trigger}
-        type="button"
-      >
-        {children}
-      </button>
+      {linkTrigger ? (
+        <a {...triggerProps} href={href} onClick={activateLink}>
+          {children}
+        </a>
+      ) : (
+        <button {...triggerProps} onClick={toggle} type="button">
+          {children}
+        </button>
+      )}
       {open && (
         <span className="er-preview-card" id={id} ref={connectCard}>
           <strong>{label}</strong>
@@ -315,6 +343,7 @@ export function Citations({
             key={id}
             label={`${labels.sourceLabel} ${number} · ${source.title[lang]}`}
             linkLabel={labels.source}
+            linkTrigger
           >
             [{number}]
           </Preview>
