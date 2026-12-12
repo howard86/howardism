@@ -1,3 +1,9 @@
+# [v2.52.0](https://github.com/howard86/howardism/compare/v2.51.1...v2.52.0) (2026-12-12)
+
+## ✨ New Features
+
+- [`b7014122`](https://github.com/howard86/howardism/commit/b7014122) feat(design-system): preview bilingual reading preferences
+
 # [v2.51.1](https://github.com/howard86/howardism/compare/v2.51.0...v2.51.1) (2026-12-12)
 
 ## 🐛 Bug Fixes
