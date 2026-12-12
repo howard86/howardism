@@ -1,3 +1,9 @@
+# [v2.51.1](https://github.com/howard86/howardism/compare/v2.51.0...v2.51.1) (2026-12-12)
+
+## 🐛 Bug Fixes
+
+- [`4ae94846`](https://github.com/howard86/howardism/commit/4ae94846) fix(blog): preserve journal preferences over legacy article defaults
+
 # [v2.51.0](https://github.com/howard86/howardism/compare/v2.50.0...v2.51.0) (2026-12-12)
 
 ## ✨ New Features
