@@ -5,13 +5,17 @@
  * at the ends, where they wrap the sentence, so snake_case identifiers survive.
  * Heading markers are removed outside inline code spans.
  */
-export const plainDescription = (text: string) =>
-  text
-    .replaceAll("*", "")
-    .replace(
-      /(?<code>(?<!`)(?<ticks>`+)(?!`)[\s\S]*?(?<!`)\k<ticks>(?!`))|(?<before>^|\s)#+\s+/gu,
-      "$<code>$<before>"
-    )
-    .replaceAll("`", "")
+const markdownToken =
+  /(?<!`)(?<ticks>`+)(?!`)(?<code>[\s\S]*?)(?<!`)\k<ticks>(?!`)|(?<before>^|\s)#+\s+|(?<![\p{L}\p{N}*\\])(?<stars>\*{1,3})(?=[\p{L}\p{N}`])(?<emphasis>(?:[^*`]|(?<inlineTicks>`+)(?!`)[\s\S]*?(?<!`)\k<inlineTicks>(?!`))+?)(?<!\s)\k<stars>(?![\p{L}\p{N}*])/gu;
+
+export function plainDescription(text: string) {
+  return text
     .trim()
-    .replace(/^_|_$/gu, "");
+    .replace(/^_|_$/gu, "")
+    .replace(markdownToken, (token: string, ...args: unknown[]) => {
+      const groups = args.at(-1) as Record<string, string | undefined>;
+      const content = groups.code ?? groups.emphasis;
+      return content?.replaceAll("`", "") ?? groups.before ?? token;
+    })
+    .trim();
+}
