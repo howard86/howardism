@@ -54,9 +54,10 @@ test("renders the navigation, search slot and a skip link to main", () => {
     screen.getByRole("link", { name: "Howardism home" }).getAttribute("href")
   ).toBe("/");
   for (const [name, href] of [
-    ["Essays & Notes", "/essays"],
+    ["Essays", "/essays"],
     ["Concept Maps", "/concepts"],
-    ["Open Questions", "/open-questions"],
+    ["Reading Paths", "/paths"],
+    ["Open Questions", "/questions"],
     ["Reading List", "/reading-list"],
   ]) {
     expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(href);
@@ -100,14 +101,31 @@ test("updates preferences, exposes gloss state and restores the settings on remo
   expect(shell?.getAttribute("data-reading-size")).toBe("large");
   expect(shell?.getAttribute("data-leading")).toBe("relaxed");
   expect(shell?.getAttribute("data-measure")).toBe("72");
-  expect(shell?.getAttribute("lang")).toBe("zh-Hant");
+  expect(shell?.getAttribute("lang")).toBe("zh-TW");
   expect(screen.queryByText("Gloss")).not.toBeNull();
-  expect(screen.queryByRole("link", { name: "文章與筆記" })).not.toBeNull();
+  expect(screen.queryByRole("link", { name: "長篇文章" })).not.toBeNull();
   expect(
     screen
       .getByRole("button", { name: "繁體中文" })
       .getAttribute("aria-pressed")
   ).toBe("true");
+});
+
+test("migrates legacy Traditional Chinese without losing other preferences", () => {
+  localStorage.setItem(
+    storageKey,
+    JSON.stringify({ lang: "zh-Hant", theme: "sepia", gloss: true })
+  );
+  const { container } = showArticle();
+  const shell = container.querySelector(".journal");
+  expect(shell?.getAttribute("lang")).toBe("zh-TW");
+  expect(shell?.getAttribute("data-theme")).toBe("sepia");
+  expect(screen.getByText("Gloss")).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem(storageKey) ?? "")).toMatchObject({
+    lang: "zh-TW",
+    theme: "sepia",
+    gloss: true,
+  });
 });
 
 test("recovers safely from invalid persisted preferences", () => {
@@ -226,7 +244,7 @@ test("commits the translation and anchor inside the native view transition while
     }
     await act(async () => {
       const result = update();
-      expect(shell?.getAttribute("lang")).toBe("zh-Hant");
+      expect(shell?.getAttribute("lang")).toBe("zh-TW");
       expect(scrollBy).toHaveBeenCalledWith({ behavior: "instant", top: 140 });
       expect(document.activeElement).toBe(toggle);
       await result;

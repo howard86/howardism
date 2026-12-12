@@ -15,12 +15,13 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { journalLinks } from "../hubs/copy";
 
 const themes = ["paper", "sepia", "dark"] as const;
 const sizes = ["small", "standard", "large"] as const;
 const leadings = ["compact", "standard", "relaxed"] as const;
 const measures = ["62", "67", "72"] as const;
-const languages = ["en", "zh-Hant"] as const;
+const languages = ["en", "zh-TW"] as const;
 const storageKey = "howardism:journal-preferences";
 
 interface Journal {
@@ -54,7 +55,6 @@ const labels = {
     skip: "Skip to content",
     home: "Howardism home",
     nav: "Journal navigation",
-    links: ["Essays & Notes", "Concept Maps", "Open Questions", "Reading List"],
     language: "Reading language",
     preferences: "Preferences",
     theme: "Theme",
@@ -66,11 +66,10 @@ const labels = {
     measure: "Line width",
     gloss: "Show glosses",
   },
-  "zh-Hant": {
+  "zh-TW": {
     skip: "跳至內容",
     home: "Howardism 首頁",
     nav: "期刊導覽",
-    links: ["文章與筆記", "概念地圖", "開放問題", "閱讀清單"],
     language: "閱讀語言",
     preferences: "閱讀偏好",
     theme: "主題",
@@ -84,7 +83,6 @@ const labels = {
   },
 };
 
-const routes = ["/essays", "/concepts", "/open-questions", "/reading-list"];
 const JournalContext = createContext<Journal>({
   lang: defaults.lang,
   gloss: defaults.gloss,
@@ -102,19 +100,32 @@ function readChoice<Value extends string>(
   return choices.find((choice) => choice === value) ?? fallback;
 }
 
+function savePreferences(preferences: Preferences) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(preferences));
+  } catch {
+    return preferences;
+  }
+  return preferences;
+}
+
 function readPreferences(): Preferences {
   try {
     const saved: Partial<Record<keyof Preferences, unknown>> | null =
       JSON.parse(localStorage.getItem(storageKey) ?? "null");
 
-    return {
-      lang: readChoice(saved?.lang, languages, defaults.lang),
+    const legacy = saved?.lang === "zh-Hant";
+    const preferences: Preferences = {
+      lang: legacy
+        ? "zh-TW"
+        : readChoice(saved?.lang, languages, defaults.lang),
       gloss: typeof saved?.gloss === "boolean" ? saved.gloss : defaults.gloss,
       theme: readChoice(saved?.theme, themes, defaults.theme),
       size: readChoice(saved?.size, sizes, defaults.size),
       leading: readChoice(saved?.leading, leadings, defaults.leading),
       measure: readChoice(saved?.measure, measures, defaults.measure),
     };
+    return legacy ? savePreferences(preferences) : preferences;
   } catch {
     return defaults;
   }
@@ -197,7 +208,7 @@ function HeaderLabel({
       <span aria-hidden={lang !== "en"} lang="en">
         {english}
       </span>
-      <span aria-hidden={lang !== "zh-Hant"} lang="zh-Hant">
+      <span aria-hidden={lang !== "zh-TW"} lang="zh-TW">
         {chinese}
       </span>
     </span>
@@ -292,13 +303,7 @@ export function JournalShell({
   const updatePreferences = useCallback((update: Partial<Preferences>) => {
     const next = { ...currentPreferences.current, ...update };
     currentPreferences.current = next;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      setPreferences(next);
-      return;
-    }
-    setPreferences(next);
+    setPreferences(savePreferences(next));
   }, []);
 
   const changeLanguage = useCallback(
@@ -424,11 +429,11 @@ export function JournalShell({
                 </button>
                 <button
                   aria-label="繁體中文"
-                  aria-pressed={lang === "zh-Hant"}
-                  lang="zh-Hant"
+                  aria-pressed={lang === "zh-TW"}
+                  lang="zh-TW"
                   onClick={changeLanguage}
                   type="button"
-                  value="zh-Hant"
+                  value="zh-TW"
                 >
                   繁中
                 </button>
@@ -436,7 +441,7 @@ export function JournalShell({
               <details className="journal-settings" ref={settings}>
                 <summary ref={summary}>
                   <HeaderLabel
-                    chinese={labels["zh-Hant"].preferences}
+                    chinese={labels["zh-TW"].preferences}
                     english={labels.en.preferences}
                     lang={lang}
                   />
@@ -482,11 +487,11 @@ export function JournalShell({
               </details>
             </div>
             <nav aria-label={text.nav} className="journal-nav">
-              {routes.map((route, index) => (
-                <Link href={route} key={route}>
+              {journalLinks.map(({ href, label }) => (
+                <Link href={href} key={href}>
                   <HeaderLabel
-                    chinese={labels["zh-Hant"].links[index]}
-                    english={labels.en.links[index]}
+                    chinese={label["zh-TW"]}
+                    english={label.en}
                     lang={lang}
                   />
                 </Link>

@@ -8,6 +8,7 @@ import { RetiredLocalesSchema } from "@howardism/article-contract/schema";
 import { z } from "zod";
 import type { RedirectRule } from "../../../blog/src/config/redirects";
 import { redirects } from "../../../blog/src/config/redirects";
+import articleIndex from "../../../blog/src/data/articles-meta.json";
 import { BLOG_ROOT, RETIRED_ARTICLES_FILE } from "../content/paths";
 import { sha256 } from "../content/release";
 
@@ -26,7 +27,15 @@ const LEGACY_TOPICS = [
   "orgs",
 ];
 
+function journalSlugs(tag: string): string[] {
+  return articleIndex.articles
+    .filter(({ meta, slug }) => meta.tag === tag && ARTICLE_SLUG.test(slug))
+    .map(({ slug }) => slug);
+}
+
 const PARAM_VALUES: Record<string, readonly string[]> = {
+  "/essays/:slug": journalSlugs("Essay"),
+  "/concepts/:slug": journalSlugs("Concept"),
   "/articles/topic/:slug": LEGACY_TOPICS,
   "/articles/moc-:domain": WIKI_DOMAINS,
 };

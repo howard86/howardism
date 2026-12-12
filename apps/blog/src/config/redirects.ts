@@ -4,7 +4,41 @@ export interface RedirectRule {
   source: string;
 }
 
+const retiredEssays = [
+  "when-a-signal-earns-trust",
+  "what-a-dashboard-cannot-govern",
+];
+const retiredConcepts = [
+  "bounded-rationality",
+  "signal-validity",
+  "calibration",
+  "decision-threshold",
+  "counterfactual-evidence",
+  "legibility",
+  "local-knowledge",
+  "proxy-distortion",
+  "polycentric-governance",
+  "accountable-override",
+];
+
+function retiredDetails(hub: string, slugs: string[]): RedirectRule[] {
+  return slugs.map((slug) => ({
+    source: `${hub}/${slug}`,
+    destination: hub,
+    permanent: true,
+  }));
+}
+
 export const redirects: RedirectRule[] = [
+  { source: "/open-questions", destination: "/questions", permanent: true },
+  ...retiredDetails("/essays", retiredEssays),
+  ...retiredDetails("/concepts", retiredConcepts),
+  { source: "/essays/:slug", destination: "/articles/:slug", permanent: true },
+  {
+    source: "/concepts/:slug",
+    destination: "/articles/:slug",
+    permanent: true,
+  },
   // Lowercase locale links currently 404; preserve their paths at the canonical casing.
   {
     source: "/zh-tw/:path*",
