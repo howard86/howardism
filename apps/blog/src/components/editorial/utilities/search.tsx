@@ -39,18 +39,11 @@ const labels = {
   },
 };
 
-function isEditing(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target.closest("input, textarea, select, [role='textbox']") !== null)
-  );
-}
-
 export function Search() {
   const { lang } = useJournal();
   const text = labels[lang];
   const titleId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const firstResult = useRef<HTMLAnchorElement>(null);
@@ -96,10 +89,14 @@ export function Search() {
         ) {
           return;
         }
-        const slash = event.key === "/" && !event.ctrlKey && !event.metaKey;
+        const slash =
+          event.key === "/" &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          document.activeElement === trigger.current;
         const chord =
           event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey);
-        if (chord || (slash && !isEditing(event.target))) {
+        if (chord || slash) {
           event.preventDefault();
           open();
         }
@@ -181,6 +178,7 @@ export function Search() {
         aria-haspopup="dialog"
         aria-keyshortcuts="/ Control+K Meta+K"
         onClick={open}
+        ref={trigger}
         type="button"
       >
         {text.search}

@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -273,7 +274,11 @@ test.each([
       const drawer = screen.getByRole("dialog", { name: label });
 
       media.matches = true;
-      fireEvent(media, Object.assign(new Event("change"), { matches: true }));
+      act(() => {
+        media.dispatchEvent(
+          Object.assign(new Event("change"), { matches: true })
+        );
+      });
 
       expect(drawer.hasAttribute("open")).toBe(false);
       await waitFor(() =>
@@ -351,7 +356,49 @@ test("loads the graph on demand and filters directed relationships with node pre
   );
 });
 
-test("updates both contents views at the reading line and tracks article scroll progress", async () => {
+test.each([88, 144])(
+  "realigns an initial passage at %s px only if the header covers it",
+  (top) => {
+    window.history.replaceState(null, "", "#cost-threshold");
+    const scroll = spyOn(HTMLElement.prototype, "scrollIntoView");
+    scroll.mockImplementation(() => undefined);
+    const bounds = spyOn(
+      HTMLElement.prototype,
+      "getBoundingClientRect"
+    ).mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("journal-header")) {
+        return new DOMRect(0, 0, 320, 112);
+      }
+      if (this.id === "cost-threshold") {
+        return new DOMRect(0, top, 320, 200);
+      }
+      return new DOMRect();
+    });
+    try {
+      renderEssay();
+      if (top < 112) {
+        expect(scroll).toHaveBeenCalledWith({
+          behavior: "instant",
+          block: "start",
+        });
+        expect(scroll.mock.contexts[0]).toBe(
+          document.getElementById("cost-threshold")
+        );
+      } else {
+        expect(scroll).not.toHaveBeenCalled();
+      }
+      scroll.mockClear();
+      fireEvent.resize(window);
+      expect(scroll).not.toHaveBeenCalled();
+    } finally {
+      cleanup();
+      scroll.mockRestore();
+      bounds.mockRestore();
+    }
+  }
+);
+
+test("uses the fragment scroll margin for both contents views and tracks article scroll progress", async () => {
   const originalObserver = globalThis.IntersectionObserver;
   let reachedSecondSection = false;
   let reachedEnd = false;
@@ -367,7 +414,7 @@ test("updates both contents views at the reading line and tracks article scroll 
       return new DOMRect(0, 0, 500, 50);
     }
     if (this.id === "where-feedback-comes-from") {
-      return new DOMRect(0, reachedSecondSection ? 70 : 100, 500, 300);
+      return new DOMRect(0, reachedSecondSection ? 96 : 100, 500, 300);
     }
     if (reachedEnd && this.tagName === "ARTICLE") {
       return new DOMRect(0, -300, 500, window.innerHeight + 280);
@@ -387,6 +434,12 @@ test("updates both contents views at the reading line and tracks article scroll 
     const next = within(nav).getByRole("link", {
       name: "Account for the intervention",
     });
+    // Simulate 2rem at a 23px root font size below a 50px header.
+    for (const section of container.querySelectorAll<HTMLElement>(
+      ".er-article section[id]"
+    )) {
+      section.style.scrollMarginBlockStart = "96px";
+    }
     reachedSecondSection = true;
     fireEvent.scroll(window);
     await waitFor(() =>

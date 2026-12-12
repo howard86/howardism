@@ -28,7 +28,7 @@ afterEach(() => {
   setUrl(initialUrl);
 });
 
-test("search shortcuts open the dialog and Escape closes it", async () => {
+test("slash requires focus on Search and modified shortcuts work globally", async () => {
   const { container } = render(
     <>
       <input aria-label="Other input" />
@@ -37,10 +37,17 @@ test("search shortcuts open the dialog and Escape closes it", async () => {
   );
   const ui = within(container);
   const input = ui.getByRole("textbox", { name: "Other input" });
+  input.focus();
   fireEvent.keyDown(input, { key: "/" });
   expect(ui.queryByRole("dialog")).toBeNull();
 
+  input.blur();
   fireEvent.keyDown(window, { key: "/" });
+  expect(ui.queryByRole("dialog")).toBeNull();
+
+  const trigger = ui.getByRole("button", { name: "Search" });
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: "/" });
   const field = ui.getByRole("searchbox");
   expect(document.activeElement).toBe(field);
   fireEvent.change(field, { target: { value: essay.title.en } });
@@ -49,6 +56,7 @@ test("search shortcuts open the dialog and Escape closes it", async () => {
   expect(ui.queryByRole("dialog")).toBeNull();
 
   for (const chord of [{ ctrlKey: true }, { metaKey: true }]) {
+    input.focus();
     fireEvent.keyDown(input, { key: "k", ...chord });
     expect(ui.getByRole("dialog")).toBeTruthy();
     fireEvent.keyDown(ui.getByRole("searchbox"), { key: "Escape" });

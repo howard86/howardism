@@ -42,7 +42,7 @@ test("the journal layout exposes search and the discovery routes render their hu
   );
 
   expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
-  fireEvent.keyDown(window, { key: "/" });
+  fireEvent.keyDown(window, { ctrlKey: true, key: "k" });
   const search = within(screen.getByRole("dialog", { name: "Search" }));
   const field = search.getByRole("searchbox");
   expect(document.activeElement).toBe(field);

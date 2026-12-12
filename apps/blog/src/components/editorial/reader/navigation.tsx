@@ -53,8 +53,14 @@ export function useReadingPosition() {
 
     function syncSection() {
       let [current] = sections;
+      const scrollMargin = current
+        ? Number.parseFloat(
+            window.getComputedStyle(current).scrollMarginBlockStart
+          )
+        : 0;
+      const readingLine = (scrollMargin || offset + 32) + 1;
       for (const section of sections) {
-        if (section.getBoundingClientRect().top > offset + 32) {
+        if (section.getBoundingClientRect().top > readingLine) {
           break;
         }
         current = section;
@@ -96,14 +102,24 @@ export function useReadingPosition() {
       syncSection();
       syncProgress();
     }
-    function syncHash() {
+    function hashTarget() {
       const target = document.getElementById(window.location.hash.slice(1));
-      const section = target?.closest("section[id]");
-      if (section && content?.contains(section)) {
+      return target && content?.contains(target) ? target : null;
+    }
+    function syncHash() {
+      const section = hashTarget()?.closest("section[id]");
+      if (section) {
         setActive(section.id);
       }
     }
     updateViewport();
+    const initialTarget = hashTarget();
+    if (initialTarget) {
+      const { top } = initialTarget.getBoundingClientRect();
+      if (top >= 0 && top < offset) {
+        initialTarget.scrollIntoView({ behavior: "instant", block: "start" });
+      }
+    }
     syncHash();
     const resizeObserver =
       typeof ResizeObserver === "undefined"
