@@ -19,7 +19,14 @@ const emphasisOpen = (stars: string) =>
 
 const emphasisClose = (stars: string) => `(?<!\\s)\\k<${stars}>(?!\\*)`;
 
-const nestedEmphasis = `${emphasisOpen("innerStars")}(?:[^*\`]|${codeSpan("innerTicks")})+?${emphasisClose("innerStars")}`;
+/*
+ * A nested run may close directly before its enclosing run's closer, as in
+ * `**bold *italic***` or `*italic **bold***`.
+ */
+const nestedEmphasisClose = (stars: string, outerStars: string) =>
+  `(?<!\\s)\\k<${stars}>(?:(?!\\*)|(?=\\k<${outerStars}>(?!\\*)))`;
+
+const nestedEmphasis = `${emphasisOpen("innerStars")}(?:[^*\`]|${codeSpan("innerTicks")})+?${nestedEmphasisClose("innerStars", "stars")}`;
 
 const markdownToken = new RegExp(
   [

@@ -47,6 +47,14 @@ describe("plainDescription", () => {
     expect(plainDescription("**bold *italic* text**")).toBe("bold italic text");
   });
 
+  it("strips nested emphasis whose closing markers are adjacent", () => {
+    expect(plainDescription("**bold *italic***")).toBe("bold italic");
+    expect(plainDescription("*italic **bold***")).toBe("italic bold");
+    expect(plainDescription("See **bold *italic*** here")).toBe(
+      "See bold italic here"
+    );
+  });
+
   it("strips wrapping underscores exposed by removed markup", () => {
     expect(plainDescription("*_note_*")).toBe("note");
     expect(plainDescription("## _Title_")).toBe("Title");
