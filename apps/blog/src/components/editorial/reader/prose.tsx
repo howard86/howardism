@@ -1,0 +1,307 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { useCallback, useId, useRef, useState } from "react";
+import type {
+  ConceptNode,
+  EditorialIllustration,
+  EditorialLocale,
+  Note,
+  Source,
+} from "./model";
+import { conceptHref, copy, sourceAnchor } from "./model";
+
+function Preview({
+  children,
+  description,
+  highlighted,
+  href,
+  label,
+  linkLabel,
+}: {
+  children: ReactNode;
+  description: string;
+  highlighted?: boolean;
+  href: string;
+  label: string;
+  linkLabel: string;
+}) {
+  const [mode, setMode] = useState<"closed" | "hover" | "pinned">("closed");
+  const id = useId();
+  const root = useRef<HTMLSpanElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const open = mode !== "closed";
+
+  const connectRoot = useCallback((element: HTMLSpanElement | null) => {
+    root.current = element;
+    if (!element) {
+      return;
+    }
+    function enter(event: PointerEvent) {
+      if (event.pointerType === "mouse") {
+        setMode((current) => (current === "closed" ? "hover" : current));
+      }
+    }
+    function leave() {
+      if (!root.current?.contains(document.activeElement)) {
+        setMode((current) => (current === "hover" ? "closed" : current));
+      }
+    }
+    function blur(event: FocusEvent) {
+      if (
+        !(
+          event.relatedTarget instanceof Node &&
+          root.current?.contains(event.relatedTarget)
+        )
+      ) {
+        setMode("closed");
+      }
+    }
+    element.addEventListener("pointerenter", enter);
+    element.addEventListener("pointerleave", leave);
+    element.addEventListener("focusout", blur);
+    return () => {
+      root.current = null;
+      element.removeEventListener("pointerenter", enter);
+      element.removeEventListener("pointerleave", leave);
+      element.removeEventListener("focusout", blur);
+    };
+  }, []);
+
+  const connectCard = useCallback((card: HTMLSpanElement | null) => {
+    if (!card) {
+      return;
+    }
+    function position() {
+      if (!(trigger.current && card)) {
+        return;
+      }
+      const { left } = trigger.current.getBoundingClientRect();
+      const width = card.offsetWidth;
+      const aligned = Math.max(
+        8,
+        Math.min(left, document.documentElement.clientWidth - width - 8)
+      );
+      card.style.left = `${aligned - left}px`;
+    }
+    function dismissOutside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !root.current?.contains(event.target)
+      ) {
+        setMode("closed");
+      }
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        if (root.current?.contains(document.activeElement)) {
+          trigger.current?.focus();
+        }
+        setMode("closed");
+      }
+    }
+    position();
+    window.addEventListener("resize", position);
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      window.removeEventListener("resize", position);
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, []);
+
+  const toggle = useCallback(() => {
+    setMode((current) => (current === "pinned" ? "closed" : "pinned"));
+  }, []);
+  const dismiss = useCallback(() => {
+    setMode("closed");
+  }, []);
+
+  return (
+    <span className="er-preview" ref={connectRoot}>
+      <button
+        aria-controls={open ? id : undefined}
+        aria-describedby={open ? `${id}-description` : undefined}
+        aria-expanded={open}
+        aria-label={label}
+        className={
+          highlighted ? "er-preview-trigger er-gloss" : "er-preview-trigger"
+        }
+        onClick={toggle}
+        ref={trigger}
+        type="button"
+      >
+        {children}
+      </button>
+      {open && (
+        <span className="er-preview-card" id={id} ref={connectCard}>
+          <strong>{label}</strong>
+          <span id={`${id}-description`}>{description}</span>
+          <Link href={href} onClick={dismiss}>
+            {linkLabel} <span aria-hidden="true">↗</span>
+          </Link>
+        </span>
+      )}
+    </span>
+  );
+}
+
+interface InlineProps {
+  concepts: readonly ConceptNode[];
+  gloss: boolean;
+  lang: EditorialLocale;
+  text: string;
+}
+
+const escapePattern = /[.*+?^${}()|[\]\\]/gu;
+const englishTerm = /^[\p{L}\p{N}]/u;
+const latinOrNumber = /[\p{Script=Latin}\p{N}]/u;
+const explicitTermPattern = String.raw`\[\[([a-z0-9-]+)(?:\|([^\]]+))?\]\]`;
+
+function Inline({ concepts, gloss, lang, text }: InlineProps) {
+  const conceptsById = new Map(
+    concepts.map((concept) => [concept.id, concept])
+  );
+  const terms = new Map<string, ConceptNode>();
+  for (const concept of concepts) {
+    terms.set(concept.title[lang].toLowerCase(), concept);
+  }
+  const patterns = [...terms.keys()]
+    .sort((first, second) => second.length - first.length)
+    .map((term) => {
+      const literal = term.replace(escapePattern, "\\$&");
+      return englishTerm.test(term) && latinOrNumber.test(term[0] ?? "")
+        ? String.raw`(?<![\p{Script=Latin}\p{N}])${literal}(?![\p{Script=Latin}\p{N}])`
+        : literal;
+    });
+  const pattern = new RegExp(
+    [explicitTermPattern, ...patterns].join("|"),
+    "giu"
+  );
+  const output: ReactNode[] = [];
+  let index = 0;
+  for (const match of text.matchAll(pattern)) {
+    const [token, id, authoredLabel] = match;
+    const concept = id ? conceptsById.get(id) : terms.get(token.toLowerCase());
+    output.push(text.slice(index, match.index));
+    output.push(
+      concept ? (
+        <Preview
+          description={concept.definition[lang]}
+          highlighted={gloss}
+          href={conceptHref(concept.id)}
+          key={match.index}
+          label={concept.title[lang]}
+          linkLabel={copy[lang].concept}
+        >
+          {authoredLabel ?? (id ? concept.title[lang] : token)}
+        </Preview>
+      ) : (
+        (authoredLabel ?? token)
+      )
+    );
+    index = match.index + token.length;
+  }
+  output.push(text.slice(index));
+  return output;
+}
+
+export function Prose({ id, ...props }: InlineProps & { id?: string }) {
+  return (
+    <p id={id} tabIndex={id ? -1 : undefined}>
+      <Inline {...props} />
+    </p>
+  );
+}
+
+export function Illustration({
+  illustration,
+  lang,
+}: {
+  illustration: EditorialIllustration;
+  lang: EditorialLocale;
+}) {
+  if (illustration.kind === "formula") {
+    return (
+      <figure className="er-formula">
+        <code>{illustration.expression}</code>
+        <figcaption>{illustration.caption[lang]}</figcaption>
+      </figure>
+    );
+  }
+  const { caption, headers, rows } = illustration;
+  return (
+    <div className="er-table-scroll">
+      <table>
+        <caption>{caption[lang]}</caption>
+        <thead>
+          <tr>
+            {headers.map((header) => (
+              <th key={header.en} scope="col">
+                {header[lang]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([first, ...cells]) => (
+            <tr key={first.en}>
+              <th scope="row">{first[lang]}</th>
+              {cells.map((cell, index) => (
+                <td key={headers[index + 1]?.en}>{cell[lang]}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Citations({
+  ids,
+  indexedSources,
+  lang,
+}: {
+  ids: readonly string[];
+  indexedSources: ReadonlyMap<string, { number: number; source: Source }>;
+  lang: EditorialLocale;
+}) {
+  const labels = copy[lang];
+  return (
+    <div className="er-citations">
+      {[...new Set(ids)].map((id) => {
+        const item = indexedSources.get(id);
+        if (!item) {
+          return null;
+        }
+        const { number, source } = item;
+        return (
+          <Preview
+            description={`${source.authors.join(", ")} · ${source.year}. ${source.relevance[lang]}`}
+            href={`#${sourceAnchor(id)}`}
+            key={id}
+            label={`${labels.sourceLabel} ${number} · ${source.title[lang]}`}
+            linkLabel={labels.source}
+          >
+            [{number}]
+          </Preview>
+        );
+      })}
+    </div>
+  );
+}
+
+export function MarginNote({ note }: { note: Note }) {
+  return (
+    <div className="er-note" data-kind={note.kind}>
+      <strong className="er-note-label">{note.title}</strong>
+      <p>{note.body}</p>
+      {note.href ? (
+        <Link href={note.href}>
+          {note.linkLabel} <span aria-hidden="true">↗</span>
+        </Link>
+      ) : null}
+    </div>
+  );
+}
