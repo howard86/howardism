@@ -254,7 +254,7 @@ describe("SiteBar", () => {
     const navigation = within(
       menu.getByRole("navigation", { name: "Mobile primary" })
     );
-    for (const route of ["Home", "Articles", "Questions", "Shelf"]) {
+    for (const route of ["Home", "Articles", "Essays", "Questions", "Shelf"]) {
       expect(navigation.getByRole("link", { name: route })).toBeTruthy();
     }
     expect(menu.queryByText("English")).toBeNull();

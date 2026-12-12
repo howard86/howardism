@@ -8,6 +8,7 @@ import {
 import { TAG_SECTIONS } from "@/app/(blog)/articles/tag-sections";
 import { isPagesExport } from "@/config/deploy-target";
 import { env } from "@/config/env";
+import { concepts, essays } from "@/lib/editorial/dataset";
 
 export const dynamic = "force-static";
 
@@ -59,6 +60,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     indexEntry("/articles"),
     indexEntry("/zh-TW/articles"),
     indexEntry("/questions"),
+    ...["/essays", "/concepts", "/paths", "/open-questions"].map((path) => ({
+      url: withSlash(`${baseUrl}${path}`),
+    })),
+    ...concepts.map(({ id }) => ({
+      url: withSlash(`${baseUrl}/concepts/${id}`),
+    })),
+    ...essays.map(({ id, revision }) => ({
+      url: withSlash(`${baseUrl}/essays/${id}`),
+      lastModified: new Date(revision.date),
+    })),
     ...TAG_SECTIONS.map((section) =>
       indexEntry(`/articles/tag/${section.slug}`)
     ),

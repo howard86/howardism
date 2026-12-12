@@ -8,8 +8,24 @@ import {
 import { TAG_SECTIONS } from "@/app/(blog)/articles/tag-sections";
 import sitemap from "@/app/sitemap";
 import { env } from "@/config/env";
+import { concepts, essays } from "@/lib/editorial/dataset";
 
 describe("sitemap", () => {
+  it("lists the public journal and omits the personal reading list", async () => {
+    const urls = new Set((await sitemap()).map(({ url }) => url));
+    for (const path of [
+      "/essays",
+      "/concepts",
+      "/paths",
+      "/open-questions",
+      ...essays.map(({ id }) => `/essays/${id}`),
+      ...concepts.map(({ id }) => `/concepts/${id}`),
+    ]) {
+      expect(urls.has(`${env.NEXT_PUBLIC_DOMAIN_NAME}${path}`)).toBe(true);
+    }
+    expect(urls.has(`${env.NEXT_PUBLIC_DOMAIN_NAME}/reading-list`)).toBe(false);
+  });
+
   it("includes an entry for every /articles/tag section page", async () => {
     const entries = await sitemap();
     const urls = entries.map((entry) => entry.url);
