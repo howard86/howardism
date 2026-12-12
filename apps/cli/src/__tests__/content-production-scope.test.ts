@@ -417,6 +417,43 @@ test("projected validation rejects journal references to unlisted essays", async
   );
 });
 
+test("snapshot validation rejects swapped localized IDs even when both targets exist", async () => {
+  const root = await temp();
+  await createTestContent(root);
+  const [path] = TEST_JOURNAL.paths;
+  const [{ slug }] = path.steps;
+  const articles = resolve(root, "content/articles");
+  const english = Bun.file(resolve(articles, `${slug}.mdx`));
+  await english.write(
+    `${await english.text()}\n## Next {/* journal-section-id:next */}\n`
+  );
+  await Bun.write(
+    resolve(root, "data/articles-meta.json"),
+    JSON.stringify(await buildArticlesMeta("2026-01-01", articles))
+  );
+  const translated = Bun.file(
+    resolve(root, `content/articles-zh-TW/${slug}.mdx`)
+  );
+  const aligned = `${await translated.text()}\n## 下一節 {/* journal-section-id:next */}\n`;
+  await translated.write(aligned);
+  await validateSnapshot(root, "full");
+
+  await translated.write(
+    aligned
+      .replace(
+        "測試段落 {/* journal-section-id:test-section",
+        "測試段落 {/* journal-section-id:next"
+      )
+      .replace(
+        "下一節 {/* journal-section-id:next",
+        "下一節 {/* journal-section-id:test-section"
+      )
+  );
+  await expect(validateSnapshot(root, "full")).rejects.toThrow(
+    "Journal H2 IDs must match the English sections in order"
+  );
+});
+
 test("projection refuses to leave production without a public article", async () => {
   const root = await temp();
   await createTestContent(root);

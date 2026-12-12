@@ -116,23 +116,14 @@ test("legacy backfill resolves known alignment and rejects stale or conflicting 
   ).toThrow("matches English H2 2");
   const source = "## One\n\nThe first topic.\n\n## Two\n\nThe second topic.\n";
   const translated = "## 一\n\n第一個主題。\n\n## 二\n\n第二個主題。\n";
-  expect(
-    backfillJournalSectionIds(source, translated, surfaceHash(source))
-      .translated
-  ).toBe(
-    "## 一 {/* journal-section-id:one */}\n\n第一個主題。\n\n## 二 {/* journal-section-id:two */}\n\n第二個主題。\n"
+  expect(() => backfillJournalSectionIds(source, translated)).toThrow(
+    "Cannot verify alignment"
   );
-  const previousSource =
-    "## Two\n\nThe second topic.\n\n## One\n\nThe first topic.\n";
   const previousTranslation =
     "## 二\n\n第二個主題。\n\n## 一\n\n第一個主題。\n";
-  expect(() =>
-    backfillJournalSectionIds(
-      source,
-      previousTranslation,
-      surfaceHash(previousSource)
-    )
-  ).toThrow("Cannot verify alignment");
+  expect(() => backfillJournalSectionIds(source, previousTranslation)).toThrow(
+    "Cannot verify alignment"
+  );
 });
 
 test("only source H2s receive markers and qualify as reading-path targets", () => {
@@ -163,11 +154,16 @@ test("nested H2 markers preserve existing surface and release history digests", 
     "     ~~~mdx",
     "     ## Code {/* journal-section-id:example */}",
     "     ~~~",
+    "",
+    "Outside the list.",
+    "",
+    "    ## Indented code",
   ].join("\n");
   const marked = addEnglishJournalSectionIds(source);
   expect(marked).toContain(
     "     ## Nested section {/* journal-section-id:nested-section */}"
   );
+  expect([...journalHeadingIds(marked)]).toEqual(["sources", "nested-section"]);
   expect(surfaceHash(marked)).toBe(surfaceHash(source));
   expect(digestArticle(marked)).toEqual(digestArticle(source));
   expect(surfaceHash(marked.replace("id:example", "id:changed"))).not.toBe(

@@ -10,9 +10,6 @@ fi
 : "${CONTENT_ROOT:?set CONTENT_ROOT to the external authoring directory}"
 
 SKIP_IMAGES=1 bun run import:wiki
-bun src/translate/backfill-section-ids.ts \
-  "${TRANSLATE_SOURCE_PATH:-$CONTENT_ROOT/content/articles}" \
-  "${TRANSLATE_OUTPUT_PATH:-$CONTENT_ROOT/content/articles-zh-TW}" --apply
 bun run build:articles-meta
 bun run wiki:images
 bun run content:check

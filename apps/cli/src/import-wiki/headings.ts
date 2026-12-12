@@ -120,9 +120,10 @@ export function indexHeadings(markdown: string): Heading[] {
 }
 
 export function journalHeadingIds(markdown: string): Set<string> {
+  const starts = new Set(journalSections(markdown).map(({ start }) => start));
   return new Set(
     indexHeadings(markdown)
-      .filter(({ rank, start }) => rank === 2 && start !== undefined)
+      .filter(({ rank, start }) => rank === 2 && starts.has(start ?? -1))
       .map(({ id }) => id)
   );
 }

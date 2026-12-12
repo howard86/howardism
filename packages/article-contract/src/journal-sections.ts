@@ -7,11 +7,12 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
 
-export const articleMarkdownParser = unified()
+const commonMarkdownParser = unified()
   .use(remarkParse)
   .use(remarkFrontmatter, ["yaml"])
-  .use(remarkGfm)
-  .use(remarkMdx);
+  .use(remarkGfm);
+
+export const articleMarkdownParser = commonMarkdownParser().use(remarkMdx);
 
 export const SECTION_ID_PREFIX = "/* journal-section-id:";
 export const SECTION_ID_MARKER =
@@ -48,11 +49,10 @@ const LEADING_INDENT = /^[ \t]*/u;
 const TRAILING_INDENT = /[ \t]*$/u;
 
 /**
- * MDX disables indented code, so `    ## Heading` parses as an H2. CommonMark
- * (and every earlier digest of these articles) reads it as code, so such a
- * line never carries a section ID.
+ * MDX disables indented code. Check lines with potential code indentation
+ * against CommonMark, which accounts for indentation used by list items.
  */
-function isIndentedCodeLine(markdown: string, start: number): boolean {
+function hasPossibleCodeIndent(markdown: string, start: number): boolean {
   const lineStart = markdown.lastIndexOf("\n", start - 1) + 1;
   const indent =
     (markdown.slice(lineStart, start).match(TRAILING_INDENT)?.[0] ?? "") +
@@ -60,16 +60,33 @@ function isIndentedCodeLine(markdown: string, start: number): boolean {
   return indent.includes("\t") || indent.length >= 4;
 }
 
-/** Source range of a Journal H2, or undefined when the heading is not one. */
+function commonMarkdownHeadingStarts(markdown: string): Set<number> {
+  const starts = new Set<number>();
+  visit(commonMarkdownParser.parse(markdown), "heading", (heading) => {
+    const start = heading.position?.start.offset;
+    if (heading.depth === 2 && start !== undefined) {
+      starts.add(start);
+    }
+  });
+  return starts;
+}
+
 function journalH2Range(
   markdown: string,
+  commonHeadingStarts: () => Set<number>,
   start: number | undefined,
   end: number | undefined
-): { end: number; start: number } | undefined {
+): { start: number; end: number } | undefined {
   if (start === undefined || end === undefined) {
     throw new Error("Missing source position for Journal H2");
   }
-  return isIndentedCodeLine(markdown, start) ? undefined : { start, end };
+  if (
+    hasPossibleCodeIndent(markdown, start) &&
+    !commonHeadingStarts().has(start)
+  ) {
+    return;
+  }
+  return { start, end };
 }
 
 export function journalSections(markdown: string, strict = true): Section[] {
@@ -77,6 +94,11 @@ export function journalSections(markdown: string, strict = true): Section[] {
   const markerOffsets = new Set<number>();
   const ids = new Set<string>();
   const tree = articleMarkdownParser.parse(markdown);
+  let commonHeadingStarts: Set<number> | undefined;
+  const commonStarts = () => {
+    commonHeadingStarts ??= commonMarkdownHeadingStarts(markdown);
+    return commonHeadingStarts;
+  };
   visit(tree, "heading", (heading) => {
     if (heading.depth !== 2) {
       return;
@@ -84,6 +106,7 @@ export function journalSections(markdown: string, strict = true): Section[] {
     const last = heading.children.at(-1);
     const range = journalH2Range(
       markdown,
+      commonStarts,
       heading.position?.start.offset,
       last?.position?.end.offset ?? heading.position?.end.offset
     );

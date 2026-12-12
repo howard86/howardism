@@ -169,7 +169,7 @@ describe("translate --check exit behaviour", () => {
     }
   });
 
-  it("refresh backfill uses recorded source provenance and keeps unrelated stale pairs", async () => {
+  it("refuses to backfill ambiguous sections even when the recorded source is current", async () => {
     const path = join(outputDir, "section-drift.mdx");
     const stalePath = join(outputDir, "stale-article.mdx");
     const before = await Bun.file(path).text();
@@ -182,16 +182,41 @@ describe("translate --check exit behaviour", () => {
         BASE_ENV(),
         BACKFILL_ENTRY
       );
-      expect(result.exitCode).toBe(0);
-      expect(await Bun.file(path).text()).toBe(
-        legacy.replace(
-          "## 更多資訊",
-          "## 更多資訊 {/* journal-section-id:details */}"
-        )
-      );
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("Cannot verify alignment");
+      expect(await Bun.file(path).text()).toBe(legacy);
       expect(await Bun.file(stalePath).text()).toBe(stale);
     } finally {
       await writeFile(path, before);
+    }
+  });
+
+  it("repairs section drift and removes an output-only domain in the same run", async () => {
+    const path = join(outputDir, "section-drift.mdx");
+    const before = await Bun.file(path).text();
+    const projection = await Bun.file(projectionPath).text();
+    try {
+      await writeFile(
+        path,
+        before.replace("tag: Tech", "tag: Tech\ndomain: entities")
+      );
+      const result = await runCli(["--update", "--only", "section-drift"], {
+        ...BASE_ENV(),
+        TRANSLATE_TRACKING_DB_PATH: join(sourceDir, "tracking.db"),
+      });
+      expect(result.exitCode).toBe(0);
+      expect(await Bun.file(path).text()).toBe(
+        before.replace("## 細節", "## 細節 {/* journal-section-id:details */}")
+      );
+      expect(
+        (await runCli(["--check", "--only", "section-drift"], BASE_ENV()))
+          .exitCode
+      ).toBe(0);
+    } finally {
+      await Promise.all([
+        writeFile(path, before),
+        writeFile(projectionPath, projection),
+      ]);
     }
   });
 

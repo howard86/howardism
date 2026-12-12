@@ -4,6 +4,7 @@ import type { Journal } from "@howardism/article-contract/manifests";
 import { parseJournal } from "@howardism/article-contract/manifests";
 import { runWithConcurrency } from "../concurrency";
 import { journalHeadingIds } from "../import-wiki/headings";
+import { checkJournalSectionIds } from "../translate/validate";
 import type { ContentPaths } from "./paths";
 
 export const JOURNAL_MANIFEST = "journal.json";
@@ -67,11 +68,17 @@ export async function checkJournalReferences(
         {
           en: journalHeadingIds(en),
           zh: zh === null ? null : journalHeadingIds(zh),
+          alignmentErrors: zh === null ? [] : checkJournalSectionIds(en, zh),
         },
       ] as const;
     })
   );
   const failures: string[] = [];
+  for (const [slug, { alignmentErrors }] of headings) {
+    for (const error of alignmentErrors) {
+      failures.push(`journal.json article "${slug}": ${error}`);
+    }
+  }
   const checkSlug = (
     reference: string,
     slug: string,

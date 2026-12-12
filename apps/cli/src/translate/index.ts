@@ -489,7 +489,6 @@ async function processArticle(slug: string, ctx: RunContext): Promise<void> {
         sourceText,
         outputText,
         outputAbsPath,
-        recordedHash,
       }))
     ) {
       return;
@@ -559,12 +558,9 @@ interface ResyncArgs {
   sourceText: string;
 }
 
-async function resyncJournalArticle(
-  args: ResyncArgs & { recordedHash: string | null }
-): Promise<boolean> {
-  const { ctx, slug, sourceText, outputText, outputAbsPath, recordedHash } =
-    args;
-  const next = planJournalResync(sourceText, outputText, recordedHash);
+async function resyncJournalArticle(args: ResyncArgs): Promise<boolean> {
+  const { ctx, slug, sourceText, outputText, outputAbsPath } = args;
+  const next = planJournalResync(sourceText, outputText);
   if (next.error !== undefined) {
     if (!ctx.opts.update) {
       throw new Error(`${next.error}. Run with --update to retranslate.`);
@@ -578,7 +574,7 @@ async function resyncJournalArticle(
   }
 
   if (verbatimDiffers(sourceText, next.text)) {
-    await resyncArticle({ ...args, outputText: next.text });
+    await resyncArticle(args, next.text);
   } else {
     await Bun.write(outputAbsPath, next.text);
     ctx.summary.resynced.push(slug);
@@ -589,15 +585,10 @@ async function resyncJournalArticle(
 
 function planJournalResync(
   sourceText: string,
-  outputText: string,
-  recordedHash: string | null
+  outputText: string
 ): { error: string; text?: never } | { error?: never; text: string } {
   try {
-    const { translated } = backfillJournalSectionIds(
-      sourceText,
-      outputText,
-      recordedHash
-    );
+    const { translated } = backfillJournalSectionIds(sourceText, outputText);
     const errors = checkJournalSectionIds(sourceText, translated ?? outputText);
     if (translated === null || errors.length > 0) {
       return { error: errors.join("; ") || "Cannot resync section IDs" };
@@ -609,9 +600,12 @@ function planJournalResync(
 }
 
 /** Re-copy drifted verbatim frontmatter into the existing translation; no engine. */
-async function resyncArticle(args: ResyncArgs): Promise<void> {
+async function resyncArticle(
+  args: ResyncArgs,
+  withSectionIds = args.outputText
+): Promise<void> {
   const { slug, sourceText, outputText, outputAbsPath, ctx } = args;
-  const next = resyncVerbatimFields(outputText, sourceText);
+  const next = resyncVerbatimFields(withSectionIds, sourceText);
   if (next !== outputText) {
     await Bun.write(outputAbsPath, next);
   }
