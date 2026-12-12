@@ -106,7 +106,9 @@ function SavedReading() {
         const title = entry.localizedTitle?.[lang] ?? entry.title;
         return (
           <li className="journal-utility-row" key={entry.slug}>
-            <Link href={entry.href}>{title}</Link>
+            <Link href={entry.href} prefetch={false}>
+              {title}
+            </Link>
             <button
               aria-label={`${text.remove} ${title}`}
               className="journal-utility-button"

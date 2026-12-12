@@ -95,15 +95,14 @@ test("the essay toggle and reading list share Shelf saves with articles", async 
       <ReadingListPage />
     </>
   );
-  expect(
-    (await screen.findByRole("link", { name: essay.title.en })).getAttribute(
-      "href"
-    )
-  ).toBe(essayHref);
+  const essayLink = await screen.findByRole("link", { name: essay.title.en });
+  expect(essayLink.getAttribute("href")).toBe(essayHref);
+  expect(essayLink.getAttribute("data-prefetch")).toBe("false");
   const articleLink = screen.getByRole("link", {
     name: "Article with the same slug",
   });
   expect(articleLink.getAttribute("href")).toBe(articleHref);
+  expect(articleLink.getAttribute("data-prefetch")).toBe("false");
   const [source] = sources;
   expect(
     document.getElementById(source.id)?.querySelector("a")?.getAttribute("href")

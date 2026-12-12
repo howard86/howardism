@@ -75,7 +75,11 @@ mock.module("next/link", () => ({
       locale,
       ...rest
     } = props;
-    return React.createElement("a", { href, ...rest }, children);
+    return React.createElement(
+      "a",
+      { href, "data-prefetch": prefetch, ...rest },
+      children
+    );
   },
 }));
 

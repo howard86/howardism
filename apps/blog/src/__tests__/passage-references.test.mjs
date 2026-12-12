@@ -32,7 +32,13 @@ test("only explicit citations of listed sources produce stable passage links", (
   expect(
     passageReferences({
       type: "root",
-      children: [sourceList, element("p", [citation])],
+      children: [
+        sourceList,
+        element("p", [
+          { type: "text", value: "Revised prose before the citation. " },
+          element("a", [{ type: "text", value: "Edited label" }], { href }),
+        ]),
+      ],
     })
   ).toEqual(references);
 });

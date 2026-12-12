@@ -124,7 +124,7 @@ describe("ArticleLayout hero", () => {
 
 describe("ArticleLayout metadata", () => {
   it("preserves the entire long introduction in a native disclosure", () => {
-    const description = `A \`signal\` ${"with context ".repeat(26)}ends here.`;
+    const description = `An *example*: \`A*\` searches \`*.json\`. ${"With context. ".repeat(26)}Ends here.`;
     const { container } = render(
       <ArticleLayout meta={{ ...BASE_META, description }} slug="example">
         <h2 id="original">Body</h2>
@@ -132,8 +132,8 @@ describe("ArticleLayout metadata", () => {
       { wrapper: Providers }
     );
     const summary = container.querySelector("details summary");
-    expect(summary?.textContent).toContain("A signal with context");
-    expect(summary?.textContent).toContain("ends here.");
+    expect(summary?.textContent).toContain("An example: A* searches *.json.");
+    expect(summary?.textContent).toContain("Ends here.");
     expect(
       container.querySelector(".reader-main [data-article-body] #original")
     ).toBeTruthy();

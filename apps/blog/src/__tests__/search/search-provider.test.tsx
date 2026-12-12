@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
+import { Drawer } from "@/components/editorial/reader/navigation";
 
 import { SearchProvider } from "@/components/search/search-provider";
 import { SearchTrigger } from "@/components/search/search-trigger";
@@ -114,6 +115,41 @@ describe("SearchProvider lazy children", () => {
 
       unmount();
       expect(fireEvent.keyDown(document, { key: "K", ...modifier })).toBe(true);
+    }
+  );
+
+  it.each([{ ctrlKey: true }, { metaKey: true }])(
+    "keeps search closed while the essay drawer is modal with %p",
+    (modifier) => {
+      const media = spyOn(window, "matchMedia").mockReturnValue(
+        Object.assign(new EventTarget(), { matches: false }) as MediaQueryList
+      );
+      try {
+        render(
+          <SearchProvider>
+            <SearchTrigger />
+            <Drawer
+              desktopFocus=".desktop-contents"
+              label="Contents"
+              lang="en"
+              sizingLabel="目錄"
+            >
+              {() => <p>Essay contents</p>}
+            </Drawer>
+          </SearchProvider>
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Contents" }));
+        const close = screen.getByRole("button", { name: "Close" });
+        fireEvent.keyDown(close, { key: "k", ...modifier });
+        expect(screen.queryByTestId("dynamic-component")).toBeNull();
+
+        fireEvent.click(close);
+        fireEvent.keyDown(document, { key: "k", ...modifier });
+        expect(screen.getByTestId("dynamic-component")).toBeTruthy();
+      } finally {
+        cleanup();
+        media.mockRestore();
+      }
     }
   );
 

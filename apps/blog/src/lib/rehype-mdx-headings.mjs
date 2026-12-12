@@ -54,8 +54,10 @@ export function passageReferences(tree) {
         return;
       }
       if (!paragraph.properties.id) {
+        // Each source selects its first cited passage. Keep the fragment
+        // stable when that passage or its link label is copyedited.
         const digest = createHash("sha256")
-          .update(hastToString(paragraph))
+          .update(href)
           .digest("hex")
           .slice(0, 12);
         let id = `passage-${digest}`;

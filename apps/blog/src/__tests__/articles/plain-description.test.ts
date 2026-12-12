@@ -14,4 +14,10 @@ describe("plainDescription", () => {
       plainDescription("## Shell: `# comment` then ``printf ` # literal``")
     ).toBe("Shell: # comment then printf  # literal");
   });
+
+  it("preserves literal asterisks in prose and code", () => {
+    expect(
+      plainDescription("*Run `A*`* with A*, *.json, *.txt or `a * b`. ")
+    ).toBe("Run A* with A*, *.json, *.txt or a * b.");
+  });
 });

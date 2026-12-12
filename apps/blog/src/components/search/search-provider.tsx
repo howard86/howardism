@@ -67,6 +67,9 @@ export function SearchProvider({
   }, []);
 
   const openSearch = useCallback(() => {
+    if (document.querySelector("dialog.er-drawer[open]")) {
+      return;
+    }
     setPaletteMounted(true);
     setOpen(true);
   }, []);
