@@ -258,7 +258,9 @@ describe("SiteBar", () => {
 
   it("opens the mobile menu with routes and no language choices", async () => {
     renderSiteBar("/");
-    expect(screen.queryByRole("link", { name: "Journal" })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Journal" }).getAttribute("href")
+    ).toBe("/essays");
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     const dialog = await screen.findByRole("dialog", { name: "Howardism" });
     expect(dialog.getAttribute("data-side")).toBe("top");
@@ -273,7 +275,9 @@ describe("SiteBar", () => {
     for (const route of ["Home", "Articles", "Questions", "Shelf"]) {
       expect(navigation.getByRole("link", { name: route })).toBeTruthy();
     }
-    expect(navigation.queryByRole("link", { name: "Journal" })).toBeNull();
+    expect(
+      navigation.getByRole("link", { name: "Journal" }).getAttribute("href")
+    ).toBe("/essays");
     expect(menu.queryByText("English")).toBeNull();
     expect(
       menu.queryByRole("link", { name: CHINESE_LANGUAGE_LINK_NAME })
