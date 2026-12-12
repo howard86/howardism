@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { chromium } from "playwright-core";
+import { buildWorker } from "./build-worker";
 
 const out = join(import.meta.dir, "../out");
 const articleHref = /href="(?<article>\/articles\/[^"?#/]+)\/?"/gu;
@@ -94,11 +95,17 @@ async function save(page: Page, url: URL) {
 }
 
 const { path, href } = await linkedArticles();
+let retiredWorker: Blob | undefined;
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
   async fetch(request) {
     const pathname = decodeURIComponent(new URL(request.url).pathname);
+    if (pathname === "/sw.js" && retiredWorker) {
+      return new Response(retiredWorker, {
+        headers: { "Content-Type": "text/javascript" },
+      });
+    }
     if (pathname.includes("..")) {
       return new Response(null, { status: 400 });
     }
@@ -128,6 +135,11 @@ try {
       marker,
       await Bun.file(join(out, ".well-known/howardism-content.json")).json()
     );
+    await page.goto(new URL(href, server.url).href);
+    await page.goto(new URL("/shelf/", server.url).href);
+    await page
+      .getByText("No articles saved offline yet.", { exact: true })
+      .waitFor();
     await save(page, new URL(href, server.url));
     await save(page, new URL(path, server.url));
     page.on("request", (request) => {
@@ -173,6 +185,21 @@ try {
     await mergeMonth(reader);
     await importSite(reader);
     await destination.close();
+
+    retiredWorker = await buildWorker("{}");
+    await context.setOffline(false);
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (!registration?.active) {
+        throw new Error("Offline reader was not active before retirement");
+      }
+      await registration.update();
+    });
+    await page.waitForFunction(
+      async () => !(await navigator.serviceWorker.getRegistration())
+    );
+    const retired = await page.goto(new URL(href, server.url).href);
+    assert.ok(retired?.ok() && !retired.fromServiceWorker());
     await context.close();
     console.log({ path, href, title, requests: [...requests] });
   } finally {

@@ -1,13 +1,12 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { useCallback, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { offlineKeys } from "@/lib/offline-keys";
 import type {
   OfflineWorkerMessage,
   OfflineWorkerUpdate,
 } from "@/lib/offline-worker";
-import { articleSlug, OFFLINE_EVENT } from "@/lib/offline-worker";
+import { OFFLINE_EVENT } from "@/lib/offline-worker";
 
 const enabled = Object.keys(offlineKeys).length > 0;
 const getSnapshot = () => null;
@@ -34,44 +33,33 @@ function subscribeToWorker(): () => void {
       } satisfies OfflineWorkerMessage);
     }
   };
+  let subscribed = true;
 
   workers.addEventListener("message", messageReceived);
+  workers.addEventListener("controllerchange", refresh);
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("online", refresh);
-  workers.register("/sw.js").catch((error: unknown) => {
-    console.warn("Could not register the offline reader", error);
-  });
+  workers
+    .register("/sw.js")
+    .then(() => {
+      if (subscribed) {
+        refresh();
+      }
+    })
+    .catch((error: unknown) => {
+      console.warn("Could not register the offline reader", error);
+    });
 
   return () => {
+    subscribed = false;
     workers.removeEventListener("message", messageReceived);
+    workers.removeEventListener("controllerchange", refresh);
     document.removeEventListener("visibilitychange", refresh);
     window.removeEventListener("online", refresh);
   };
 }
 
 export function OfflineRegistration() {
-  const pathname = usePathname();
-  const slug = pathname && articleSlug(pathname);
-  const subscribeToRead = useCallback(() => {
-    if (!(slug && enabled && "serviceWorker" in navigator)) {
-      return () => undefined;
-    }
-
-    let current = true;
-    navigator.serviceWorker.ready.then((registration) => {
-      if (current) {
-        registration.active?.postMessage({
-          type: "save",
-          slug,
-        } satisfies OfflineWorkerMessage);
-      }
-    });
-    return () => {
-      current = false;
-    };
-  }, [slug]);
-
   useSyncExternalStore(subscribeToWorker, getSnapshot, getSnapshot);
-  useSyncExternalStore(subscribeToRead, getSnapshot, getSnapshot);
   return null;
 }

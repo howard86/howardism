@@ -1,3 +1,4 @@
+import { articleVisibility } from "@howardism/article-contract";
 import { Card } from "@howardism/ui/components/card";
 import { cn } from "@howardism/ui/lib/utils";
 import type { StaticImageData } from "next/image";
@@ -9,6 +10,7 @@ import { DiscPageHeader } from "@/components/howardism/disc-page-header";
 import { DomainLabel } from "@/components/howardism/domain-label";
 import { SubjectChipList } from "@/components/howardism/subject-chip-list";
 import { InternalLink } from "@/components/internal-link";
+import { SaveOfflineButton } from "@/components/offline-actions";
 import type { PassageSource } from "@/components/passage-sources";
 import { ReaderGrid } from "@/components/reader-grid";
 import { SaveButton } from "@/components/save-button";
@@ -292,6 +294,9 @@ export function ArticleLayout({
         data-reader-utility=""
       >
         <SaveButton showLabel slug={slug} />
+        {!meta.archived && articleVisibility(meta) === "public" && (
+          <SaveOfflineButton slug={slug} />
+        )}
         <CitationTools
           date={meta.date}
           key={citationUrl}
