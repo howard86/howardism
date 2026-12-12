@@ -14,6 +14,7 @@ import { TocDrawer } from "@/components/toc-drawer";
 afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
+  history.replaceState(null, "", location.href.split("#")[0]);
 });
 
 const NAV: ArticleNav = {
