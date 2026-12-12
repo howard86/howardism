@@ -5,9 +5,11 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
+import { ContinueReading } from "@/app/(blog)/shelf/continue-reading";
 import { ShelfTabs } from "@/app/(blog)/shelf/shelf-tabs";
-import { resetReadingStoreCache } from "@/lib/reading-store";
+import { essayReadingKey, resetReadingStoreCache } from "@/lib/reading-store";
 import { resetShelfManifestCache } from "@/lib/shelf-manifest";
 import type { ShelfManifestEntry } from "@/lib/shelf-rows";
 
@@ -29,6 +31,9 @@ const TWO_SELECTED = /2 selected/u;
 const THREE_SELECTED = /3 selected/u;
 const SAVED_TAB = /^saved/iu;
 const HISTORY_TAB = /^history/iu;
+const ESSAY_LINK = /Essay Alpha/u;
+const essayKey = essayReadingKey("a");
+const essayTitle = "Essay Alpha";
 
 const manifest: ShelfManifestEntry[] = ["a", "b", "c", "d", "e"].map(
   (slug, index) => ({
@@ -42,6 +47,16 @@ const manifest: ShelfManifestEntry[] = ["a", "b", "c", "d", "e"].map(
     tags: [],
   })
 );
+manifest.push({
+  archived: false,
+  href: "/essays/a",
+  kindPrefix: "S",
+  label: "Essay",
+  readingTime: 4,
+  slug: essayKey,
+  tags: [],
+  title: essayTitle,
+});
 
 // ShelfTabs no longer takes a manifest prop — it fetches
 // /shelf/manifest.json (see lib/shelf-manifest.ts) once there's history or a
@@ -97,6 +112,45 @@ afterEach(() => {
 });
 
 describe("Shelf compare selection", () => {
+  it("shows essays in resume, history and saved while keeping article compare available", async () => {
+    seedHistory(["a", essayKey]);
+    seedSaved([essayKey]);
+    render(
+      <>
+        <ContinueReading />
+        <ShelfTabs />
+      </>
+    );
+
+    const resume = await screen.findByRole("region", {
+      name: "Continue reading",
+    });
+    const essayCard = within(resume).getByRole("link", {
+      name: ESSAY_LINK,
+    });
+    expect(essayCard.getAttribute("href")).toBe("/essays/a");
+    const history = screen.getByRole("tabpanel", { name: HISTORY_TAB });
+    expect(
+      within(history)
+        .getByRole("link", { name: essayTitle })
+        .getAttribute("href")
+    ).toBe("/essays/a");
+
+    await enterCompareMode();
+    expect(checkbox("Alpha")).toBeTruthy();
+    expect(
+      within(history).queryByRole("checkbox", {
+        name: `Select ${essayTitle} to compare`,
+      })
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: SAVED_TAB }));
+    const saved = screen.getByRole("tabpanel", { name: SAVED_TAB });
+    expect(
+      within(saved).getByRole("link", { name: essayTitle }).getAttribute("href")
+    ).toBe("/essays/a");
+    expect(within(saved).queryByRole("checkbox")).toBeNull();
+  });
+
   it("only shows checkboxes while compare mode is on, clearing on exit", async () => {
     seedHistory(["a"]);
     render(<ShelfTabs />);

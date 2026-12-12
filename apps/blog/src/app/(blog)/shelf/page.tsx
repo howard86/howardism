@@ -16,7 +16,7 @@ export const dynamic = "error";
 export const metadata: Metadata = {
   title: "Shelf",
   description:
-    "Your reading history: the articles you've read, newest first, kept locally in your browser.",
+    "Your reading history and saved articles and essays, kept locally in your browser.",
   alternates: { canonical: SHELF_URL, types: feedAlternates },
   openGraph: { ...baseOpenGraph, url: SHELF_URL },
   twitter: baseTwitter,
@@ -31,8 +31,8 @@ export default function ShelfPage() {
       headerChildren={
         <>
           <p className="font-body text-muted-foreground mt-6 max-w-[680px] text-[clamp(16px,2.2vw,18px)] leading-[1.55]">
-            Articles you&apos;ve meaningfully read, newest first. This list
-            lives only in your browser — nothing is sent anywhere.
+            Articles and essays you&apos;ve read or saved, newest first. Your
+            reading data stays in this browser.
           </p>
           <ShelfStats />
           <ClearReadingData />

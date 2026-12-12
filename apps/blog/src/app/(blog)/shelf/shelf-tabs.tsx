@@ -27,6 +27,7 @@ import {
   getHistory,
   getSaved,
   getServerReadingSnapshot,
+  isEssayReadingKey,
   removeFromHistory,
   subscribeReadingStore,
 } from "@/lib/reading-store";
@@ -413,11 +414,14 @@ export function ShelfTabs() {
       <div className="border-border mt-9 border-t">
         <EmptyState>
           Your shelf fills itself as you read — get past the opening of any
-          article and it lands here. Start anywhere in the index, and come back
-          when you want to pick something up again.
+          article or essay and it lands here. Come back when you want to pick
+          something up again.
         </EmptyState>
         <InternalLink className={INVITE_LINK_CLASS} href="/articles">
           Browse all articles →
+        </InternalLink>
+        <InternalLink className={`${INVITE_LINK_CLASS} ml-5`} href="/essays">
+          Browse essays →
         </InternalLink>
       </div>
     );
@@ -452,9 +456,13 @@ function ShelfLists({ data }: { data: ShelfData }) {
   const [selected, setSelected] = useState<string[]>([]);
 
   const selectableSlugs = useMemo(() => {
-    const slugs = new Set(data.saved.map(({ meta }) => meta.slug));
+    const slugs = new Set(
+      data.saved
+        .map(({ meta }) => meta.slug)
+        .filter((slug) => !isEssayReadingKey(slug))
+    );
     for (const row of data.history) {
-      if (row.kind !== "deleted") {
+      if (row.kind !== "deleted" && !isEssayReadingKey(row.slug)) {
         slugs.add(row.slug);
       }
     }
@@ -584,14 +592,16 @@ function ShelfLists({ data }: { data: ShelfData }) {
               </TabsTab>
             </TabsList>
             <span className="flex-1" />
-            <Toggle
-              className="border-border text-muted-foreground hover:border-brand hover:text-brand data-pressed:border-brand data-pressed:bg-brand rounded-lg border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase transition-colors data-pressed:text-white"
-              data-appearance="editorial"
-              onPressedChange={handleCompareModeChange}
-              pressed={compareMode}
-            >
-              {compareMode ? "Cancel" : "Select"}
-            </Toggle>
+            {compareMode || selectableSlugs.size > 0 ? (
+              <Toggle
+                className="border-border text-muted-foreground hover:border-brand hover:text-brand data-pressed:border-brand data-pressed:bg-brand rounded-lg border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase transition-colors data-pressed:text-white"
+                data-appearance="editorial"
+                onPressedChange={handleCompareModeChange}
+                pressed={compareMode}
+              >
+                {compareMode ? "Cancel" : "Select"}
+              </Toggle>
+            ) : null}
             <SegmentedControl
               aria-label="Sort"
               className="border-border bg-card flex overflow-hidden rounded-lg border"
@@ -649,8 +659,8 @@ function ShelfLists({ data }: { data: ShelfData }) {
           ) : (
             (filteredEmpty ?? (
               <EmptyState>
-                Nothing on your shelf yet. Read past the opening of any article
-                and it lands here automatically — saved only in this browser.
+                Nothing on your shelf yet. Read past the opening of an article
+                or essay and it lands here automatically.
               </EmptyState>
             ))
           )}
@@ -685,8 +695,8 @@ function ShelfLists({ data }: { data: ShelfData }) {
           ) : (
             (filteredEmpty ?? (
               <EmptyState>
-                Nothing saved yet. Use the bookmark control on any article or
-                listing to keep it here for later.
+                Nothing saved yet. Save an article or essay to keep it here for
+                later.
               </EmptyState>
             ))
           )}

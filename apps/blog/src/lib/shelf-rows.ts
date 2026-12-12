@@ -1,5 +1,6 @@
 import type { WikiDomain } from "@howardism/article-contract";
 
+import type { LocalizedText } from "./editorial/schemas";
 import type { ReadingEntry } from "./reading-store";
 
 /** Article metadata the Shelf needs to render a history row, from the manifest. */
@@ -14,6 +15,7 @@ export interface ShelfManifestEntry {
   kindPrefix: string;
   /** Domain display name, or the article kind when it has no domain. */
   label: string;
+  localizedTitle?: LocalizedText;
   /** Estimated reading time in minutes. */
   readingTime: number;
   slug: string;
