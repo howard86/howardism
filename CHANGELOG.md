@@ -1,3 +1,9 @@
+# [v2.51.0](https://github.com/howard86/howardism/compare/v2.50.0...v2.51.0) (2026-12-12)
+
+## ✨ New Features
+
+- [`cea75987`](https://github.com/howard86/howardism/commit/cea75987) feat(backup): schedule encrypted authoring backups with restic
+
 # [v2.50.0](https://github.com/howard86/howardism/compare/v2.49.0...v2.50.0) (2026-12-12)
 
 ## ✨ New Features
