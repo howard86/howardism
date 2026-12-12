@@ -3,19 +3,11 @@ import type { WikiTag } from "@howardism/article-contract";
 import type { Journal } from "@howardism/article-contract/manifests";
 import { parseJournal } from "@howardism/article-contract/manifests";
 import YAML from "yaml";
-import { indexHeadings } from "./headings.ts";
+import { journalHeadingIds } from "./headings.ts";
 
 interface JournalArticle {
   markdown: () => string;
   tag: WikiTag;
-}
-
-function indexJournalSections(markdown: string): Set<string> {
-  return new Set(
-    indexHeadings(markdown)
-      .filter(({ rank }) => rank === 2)
-      .map(({ id }) => id)
-  );
 }
 
 function requireArticle(
@@ -49,8 +41,7 @@ function compileJournal(
     for (const [index, { slug, sectionId }] of path.steps.entries()) {
       const location = `path "${path.id}" steps[${index}]`;
       const article = requireArticle(articles, slug, location);
-      const ids =
-        sections.get(slug) ?? indexJournalSections(article.markdown());
+      const ids = sections.get(slug) ?? journalHeadingIds(article.markdown());
       sections.set(slug, ids);
       if (!ids.has(sectionId)) {
         throw new Error(

@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { stripJournalSectionIds } from "@howardism/article-contract/journal-sections";
 import type {
   CorpusState,
   NoteHistory,
@@ -52,7 +53,9 @@ export const shortHash = (text: string): string =>
  * importer-generated leading `## Sources` block, link targets and whitespace.
  */
 export function normalizeBody(raw: string): string {
-  let body = raw.replace(HERO_EXPORT_LINE, "").trimStart();
+  let body = stripJournalSectionIds(raw)
+    .replace(HERO_EXPORT_LINE, "")
+    .trimStart();
   if (body.startsWith("## Sources")) {
     body = body.replace(SOURCES_FIRST, "");
   }

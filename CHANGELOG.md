@@ -1,3 +1,9 @@
+# [v2.47.1](https://github.com/howard86/howardism/compare/v2.47.0...v2.47.1) (2026-12-12)
+
+## 🐛 Bug Fixes
+
+- [`93d5c468`](https://github.com/howard86/howardism/commit/93d5c468) fix(blog): keep sample journal pages out of navigation and search indexes
+
 # [v2.47.0](https://github.com/howard86/howardism/compare/v2.46.0...v2.47.0) (2026-12-12)
 
 ## ✨ New Features

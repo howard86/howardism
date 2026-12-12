@@ -30,7 +30,7 @@ export const MAX_ZERO_PROGRESS_CYCLES = 3;
 /**
  * Buckets a `translate --update` run actually acts on, and therefore what the
  * drip loops until empty: `stale`/`missing`/`untranslated` get (re)translated,
- * `verbatim-drift` gets a cheap resync. `fresh` is done; `orphan` is left for
+ * `verbatim-drift` and `section-drift` can be resynced. `orphan` is left for
  * manual cleanup (--update only warns on it, so counting it would never
  * converge).
  */
@@ -38,6 +38,7 @@ export const DRIP_ACTIONABLE_BUCKETS = [
   "missing",
   "stale",
   "verbatim-drift",
+  "section-drift",
   "untranslated",
 ] as const;
 
