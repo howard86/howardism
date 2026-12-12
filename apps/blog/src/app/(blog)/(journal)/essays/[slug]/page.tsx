@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { EssayReading } from "@/components/editorial/hubs/reading";
+import { EssayReader } from "@/components/editorial/reader";
+import { projectEssayReader } from "@/components/editorial/reader/data";
+import { CitationTools } from "@/components/editorial/utilities/citation-tools";
+import { EssayActions } from "@/components/editorial/utilities/essay-actions";
 import { essays } from "@/lib/editorial/essays";
 
 interface PageProps {
@@ -34,5 +37,18 @@ export default async function EssayPage({ params }: PageProps) {
   if (!entry) {
     notFound();
   }
-  return <EssayReading essay={entry} />;
+  const { date, version } = entry.revision;
+  return (
+    <EssayReader
+      actions={<EssayActions slug={slug} />}
+      data={projectEssayReader(entry)}
+      tools={
+        <CitationTools
+          revision={{ date, version }}
+          slug={slug}
+          title={entry.title}
+        />
+      }
+    />
+  );
 }
