@@ -1,6 +1,7 @@
 import "server-only";
 
 import { HERO_VARIANT_WIDTHS } from "@howardism/article-contract/hero";
+import { parseJournal } from "@howardism/article-contract/manifests";
 import type { MDXComponents } from "mdx/types";
 import type { StaticImageData } from "next/image";
 import { notFound } from "next/navigation";
@@ -10,10 +11,12 @@ import { SITE_NAME } from "@/app/constants";
 import JsonLd from "@/components/json-ld";
 import type { PassageSource } from "@/components/passage-sources";
 import { env } from "@/config/env";
+import journalData from "@/data/journal.json";
 import { BlogShell } from "../(layout)/blog-shell";
 import { SOCIAL_LINKS } from "../social-links";
 import { ArticleLayout } from "./[slug]/article-layout";
 import { DOMAIN_META } from "./domain-meta";
+import { SectionNotes } from "./section-notes";
 import type { ArticleHeading, ArticleMeta, Locale } from "./service";
 import {
   articleExists,
@@ -23,6 +26,8 @@ import {
   isTranslationStale,
 } from "./service";
 import { buildArticleBreadcrumbs, buildBlogPosting } from "./structured-data";
+
+const { paths } = parseJournal(journalData);
 
 export interface ArticleModule {
   default: FC<{ components?: MDXComponents }>;
@@ -178,6 +183,13 @@ export async function renderArticle({ slug, locale }: RenderArticleArgs) {
         translationHref={translationHref}
       >
         <mod.default />
+        <SectionNotes
+          headings={mod.headings}
+          loadArticle={importArticleModule}
+          locale={locale}
+          paths={paths}
+          slug={slug}
+        />
       </ArticleLayout>
     </BlogShell>
   );
