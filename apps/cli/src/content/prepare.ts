@@ -17,6 +17,7 @@ import {
   SampleLockSchema,
 } from "@howardism/article-contract/manifests/sample-release";
 import { runWithConcurrency } from "../concurrency";
+import { EMPTY_JOURNAL, JOURNAL_MANIFEST } from "./journal";
 import { BLOG_ROOT, contentPaths, RETIRED_ARTICLES_FILE } from "./paths";
 import type { RetiredArticle } from "./production-scope";
 import { projectProductionScope } from "./production-scope";
@@ -510,14 +511,21 @@ async function fillMissingOptionalManifests(
   temp: string,
   hashes: Map<string, string>
 ): Promise<void> {
+  const defaults = new Map<string, unknown>([
+    ["release-history.json", EMPTY_RELEASE_HISTORY],
+    [JOURNAL_MANIFEST, EMPTY_JOURNAL],
+  ]);
   for (const name of OPTIONAL_CONTENT_MANIFESTS) {
     const path = `data/${name}`;
     const target = resolve(temp, path);
     if (await Bun.file(target).exists()) {
       continue;
     }
+    if (!defaults.has(name)) {
+      throw new Error(`Missing default for optional content manifest: ${name}`);
+    }
     const bytes = new TextEncoder().encode(
-      `${JSON.stringify(EMPTY_RELEASE_HISTORY, null, 2)}\n`
+      `${JSON.stringify(defaults.get(name), null, 2)}\n`
     );
     await Bun.write(target, bytes);
     hashes.set(path, sha256(bytes));
@@ -539,7 +547,7 @@ async function replaceActiveDirectories(
   await rm(content, { recursive: true, force: true });
   await rename(resolve(temp, "content"), content);
   await ensureDirectory(data);
-  // Keep unrelated hand-maintained data files. The preparation lock covers all seven replacements.
+  // Keep unrelated hand-maintained data files. The preparation lock covers every replacement.
   for (const name of CONTENT_MANIFESTS) {
     await rename(resolve(temp, "data", name), resolve(data, name));
   }

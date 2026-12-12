@@ -1,7 +1,9 @@
 import { basename } from "node:path";
 
+import { stripJournalSectionIds } from "@howardism/article-contract/journal-sections";
 import { ArticleContractSchema } from "@howardism/article-contract/schema";
 import matter from "gray-matter";
+import { journalSections, SECTION_ID_PREFIX } from "../import-wiki/headings.ts";
 
 const HERO_IMAGE_LINE_RE =
   /^export \{ default as heroImage \} from "[^"]+";$/mu;
@@ -95,6 +97,42 @@ export function extractDisplayMath(text: string): string[] {
 export function extractInlineMath(text: string): string[] {
   const withoutDisplay = text.replace(DISPLAY_MATH_RE, "");
   return [...withoutDisplay.matchAll(INLINE_MATH_RE)].map((m) => m[0]);
+}
+
+export function checkJournalSectionIds(
+  source: string,
+  output: string
+): string[] {
+  if (
+    !(source.includes(SECTION_ID_PREFIX) || output.includes(SECTION_ID_PREFIX))
+  ) {
+    return [];
+  }
+  try {
+    const sourceSections = journalSections(source);
+    const outputSections = journalSections(output);
+    const ids = sourceSections.map(({ id }) => id);
+    if (
+      ids.every((id) => id === undefined) &&
+      outputSections.every(({ id }) => id === undefined)
+    ) {
+      return [];
+    }
+    if (ids.some((id) => id === undefined)) {
+      return ["English Journal H2 sections must all have IDs"];
+    }
+    if (
+      ids.length !== outputSections.length ||
+      outputSections.some(({ id }, index) => id !== ids[index])
+    ) {
+      return [
+        `Journal H2 IDs must match the English sections in order: ${JSON.stringify(ids)}`,
+      ];
+    }
+    return [];
+  } catch (error) {
+    return [`Invalid Journal section IDs: ${(error as Error).message}`];
+  }
 }
 
 interface SourceListEntry {
@@ -597,6 +635,7 @@ export async function validateTranslation(
   }
   const sourceText = source.text;
   errors.push(...checkHeroImageLine(sourceText, outputText));
+  errors.push(...checkJournalSectionIds(sourceText, outputText));
 
   // 6. Preserved frontmatter keys (date, tag, topic, readingTime) match.
   // Guard the source parse: a malformed source must surface as a validation
@@ -666,7 +705,13 @@ export async function validateTranslation(
 
   // 14. Translation-quality heuristics: residual English + length ratio.
   if (sourceBody !== null && outputBody !== null) {
-    errors.push(...checkTranslationQuality(sourceBody, outputBody, partial));
+    errors.push(
+      ...checkTranslationQuality(
+        stripJournalSectionIds(sourceBody),
+        stripJournalSectionIds(outputBody),
+        partial
+      )
+    );
   }
 
   return { ok: errors.length === 0, errors };

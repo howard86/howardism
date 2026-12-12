@@ -73,8 +73,8 @@ function memoryStore(bucket: string) {
   };
   return { store, objects, writes };
 }
-async function seeded() {
-  const packaged = await packageSampleRelease(source);
+async function seeded(root = source) {
+  const packaged = await packageSampleRelease(root);
   const objects = new Map<string, Uint8Array>();
   for (const [digest, bytes] of packaged.objects) {
     objects.set(sampleObjectKey(digest), bytes);
@@ -114,6 +114,9 @@ test("sample manifest is separate, bounded, and covers its declared coverage fil
   expect(
     first.release.files.some((file) => file.path === "coverage.json")
   ).toBe(true);
+  expect(
+    first.release.files.some(({ path }) => path === "data/journal.json")
+  ).toBe(true);
   const oversized = {
     ...first.release,
     files: first.release.files.map((file, index) =>
@@ -140,6 +143,32 @@ test("sample manifest is separate, bounded, and covers its declared coverage fil
       publicBaseUrl: "https://x.localhost.",
     }).success
   ).toBe(false);
+});
+
+test("legacy sample release gets a verified empty journal and reuses the prepared tree", async () => {
+  const legacy = await temp();
+  await cp(source, legacy, { recursive: true });
+  await rm(resolve(legacy, "data/journal.json"));
+  const { digest, objects } = await seeded(legacy);
+  const blogRoot = await temp();
+  await writeLock(blogRoot, digest);
+  const reads: string[] = [];
+  const options = {
+    profile: "sample",
+    blogRoot,
+    sampleStore: publicMock(objects, reads),
+    report: () => undefined,
+  } as const;
+  await prepareContent(options);
+  expect(
+    await Bun.file(resolve(blogRoot, "src/data/journal.json")).json()
+  ).toEqual({
+    featuredEssays: [],
+    paths: [],
+  });
+  reads.length = 0;
+  await prepareContent(options);
+  expect(reads).toEqual([]);
 });
 
 test("missing sample pin fails closed unless a fixture root is explicitly injected", async () => {

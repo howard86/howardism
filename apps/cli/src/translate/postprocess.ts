@@ -1,4 +1,5 @@
 import matter from "gray-matter";
+import { SECTION_ID_MARKER } from "../import-wiki/headings.ts";
 
 /**
  * Deterministic, engine-independent post-processor for translated MDX.
@@ -57,12 +58,25 @@ const FIXABLE_CHAR_RE = /[{}<`\\]/u;
  * Apply MDX-escaping fixes to a single prose segment (no backtick content).
  * `(?<!\\)` lookbehinds ensure already-escaped sequences are not doubled.
  */
-const fixSegment = (seg: string): string =>
-  seg
+const escapeProse = (text: string): string =>
+  text
     .replace(/\\{2,}(?=[{}|])/gu, "\\")
     .replace(/(?<!\\)\{/gu, "\\{")
     .replace(/(?<!\\)\}/gu, "\\}")
     .replace(/<(?=[0-9$])/gu, "&lt;");
+
+const fixSegment = (segment: string): string => {
+  const match = segment.match(SECTION_ID_MARKER);
+  if (!match || match.index === undefined) {
+    return escapeProse(segment);
+  }
+  const end = match.index + match[0].length;
+  return (
+    escapeProse(segment.slice(0, match.index)) +
+    match[0] +
+    escapeProse(segment.slice(end))
+  );
+};
 
 const fixProseLine = (line: string): string => {
   if (!FIXABLE_CHAR_RE.test(line)) {

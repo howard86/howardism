@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import matter from "gray-matter";
+import { stripJournalSectionIds } from "./journal-sections";
 
 /**
  * The "translatable surface" of a source article: exactly the parts an engine
@@ -91,13 +92,14 @@ export function surfaceHash(rawMdx: string): string {
  * {@link translatableSurfaceFrom}. */
 export function surfaceHashFrom(parsed: ParsedFrontmatter): string {
   const s = translatableSurfaceFrom(parsed);
+  const body = stripJournalSectionIds(parsed.content);
   const canonical = JSON.stringify([
     s.title,
     s.description,
     s.imageAlt,
     s.tags,
     s.sources,
-    s.body,
+    body === parsed.content ? s.body : normalizeBody(body),
   ]);
   return createHash("sha256").update(canonical).digest("hex");
 }

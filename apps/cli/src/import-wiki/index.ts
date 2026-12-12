@@ -31,6 +31,7 @@ import {
 } from "./entity-types.ts";
 import type { ResolveHeading } from "./headings.ts";
 import { headingResolver, indexHeadings } from "./headings.ts";
+import { loadJournalManifest } from "./journal-manifest.ts";
 import { buildManifests, writeManifests } from "./pages/manifests.ts";
 import type { ParsedWikiFile, RawDoc } from "./parse.ts";
 import {
@@ -184,6 +185,25 @@ async function main(): Promise<void> {
     (parsed) => prepareArticle(parsed, ctx, opts, summary)
   );
   const resolveHeading = await indexArticleHeadings(prepared, ctx, opts);
+  const journal = opts.onlySlug
+    ? null
+    : await loadJournalManifest(
+        join(dirname(opts.catalogPath), "journal.yml"),
+        new Map(
+          prepared.map((article) => [
+            article.parsed.source.slug,
+            {
+              tag: article.tag,
+              markdown: () =>
+                `export {};\n\n${linkArticleBody(article, ctx, resolveHeading).body.trimEnd()}\n`,
+            },
+          ])
+        )
+      );
+  const journalOutputPath = join(dirname(opts.graphOutputPath), "journal.json");
+  if (journal && !opts.dryRun) {
+    await resolveAuthoringPath(journalOutputPath);
+  }
   await runWithConcurrency(prepared, IMAGE_CONCURRENCY, (article) =>
     processArticle(article, ctx, opts, summary, resolveHeading)
   );
@@ -206,6 +226,17 @@ async function main(): Promise<void> {
       dryRun: opts.dryRun,
     });
     summary.graphPath = graphPath;
+
+    if (journal) {
+      if (opts.dryRun) {
+        console.log(`[journal] DRY_RUN — would write ${journalOutputPath}`);
+      } else {
+        await Bun.write(
+          journalOutputPath,
+          `${JSON.stringify(journal, null, 2)}\n`
+        );
+      }
+    }
 
     summary.prunedArticles = await pruneOrphanedArticles({
       articlesDir: opts.blogArticlesPath,
@@ -385,6 +416,7 @@ async function prepareArticle(
     sources,
     sourcesSection: buildSourcesSection(sources),
     title,
+    ...resolveEditorialMetadata(parsed, ctx, summary),
   };
 }
 
@@ -437,28 +469,28 @@ async function indexArticleHeadings(
   return headingResolver(index);
 }
 
-async function processArticle(
+function linkArticleBody(
   article: PreparedArticle,
   ctx: ImportContext,
-  opts: RunOptions,
-  summary: ImportSummary,
   resolveHeading: ResolveHeading
-): Promise<void> {
-  const { escapedBody, parsed, rawIndex, sources, sourcesSection, title } =
-    article;
-  const { source, frontmatter } = parsed;
-  const { slug } = source;
+) {
+  const { escapedBody, parsed, rawIndex, sourcesSection } = article;
   const { body: linkedBody, unresolved } = rewriteWikilinks(
     escapedBody,
     ctx.slugTitleMap,
     rawIndex,
-    { resolve: resolveHeading, sourceSlug: slug }
+    { resolve: resolveHeading, sourceSlug: parsed.source.slug }
   );
-  const body = articleBody(sourcesSection, linkedBody);
-  if (unresolved.length > 0) {
-    summary.unresolvedWikilinks.set(slug, new Set(unresolved));
-  }
+  return { body: articleBody(sourcesSection, linkedBody), unresolved };
+}
 
+function resolveEditorialMetadata(
+  parsed: ParsedWikiFile,
+  ctx: ImportContext,
+  summary: ImportSummary
+) {
+  const { source, frontmatter } = parsed;
+  const { slug } = source;
   // A MOC and a vault-generated page (e.g. the open-questions backlog) are
   // wiki navigation, not editorial prose — they belong in the `Index` kind,
   // kept out of Concept/Essay.
@@ -501,7 +533,23 @@ async function processArticle(
     isEntity,
     defaultTag,
   });
+  return { description: cleanedDescription, tag };
+}
 
+async function processArticle(
+  article: PreparedArticle,
+  ctx: ImportContext,
+  opts: RunOptions,
+  summary: ImportSummary,
+  resolveHeading: ResolveHeading
+): Promise<void> {
+  const { description, parsed, sources, tag, title } = article;
+  const { source, frontmatter } = parsed;
+  const { slug } = source;
+  const { body, unresolved } = linkArticleBody(article, ctx, resolveHeading);
+  if (unresolved.length > 0) {
+    summary.unresolvedWikilinks.set(slug, new Set(unresolved));
+  }
   const tags = normaliseTags(frontmatter.tags);
 
   // A derived note's own `domain:` is ignored so the catalog row decides it;
@@ -554,7 +602,7 @@ async function processArticle(
   const meta: ArticleMeta = {
     date: resolveDate(parsed),
     title,
-    description: cleanedDescription,
+    description,
     readingTime: computeReadingTime(body),
     tag,
     domain,

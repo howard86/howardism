@@ -4,6 +4,7 @@ export const CONTENT_MANIFESTS = [
   "article-graph.json",
   "articles-meta.json",
   "articles-meta.zh-TW.json",
+  "journal.json",
   "open-questions.json",
   "release-history.json",
   "search-index.json",
@@ -15,6 +16,7 @@ export const CONTENT_MANIFESTS = [
  * stay valid, and `content:prepare` materializes a default in their place.
  */
 export const OPTIONAL_CONTENT_MANIFESTS: ReadonlySet<string> = new Set([
+  "journal.json",
   "release-history.json",
 ]);
 const SHA256 = /^[a-f0-9]{64}$/u;

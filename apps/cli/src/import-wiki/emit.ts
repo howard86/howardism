@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import type { ArticleContract } from "@howardism/article-contract";
 import YAML from "yaml";
+import { addEnglishJournalSectionIds } from "./headings.ts";
 
 export type ArticleMeta = ArticleContract;
 
@@ -40,15 +41,17 @@ export function buildArticleSource(
       : {}),
   }).trimEnd();
 
-  return [
-    "---",
-    frontmatter,
-    "---",
-    `export { default as heroImage } from "../assets/${imageFile}";`,
-    "",
-    body.trimEnd(),
-    "",
-  ].join("\n");
+  return addEnglishJournalSectionIds(
+    [
+      "---",
+      frontmatter,
+      "---",
+      `export { default as heroImage } from "../assets/${imageFile}";`,
+      "",
+      body.trimEnd(),
+      "",
+    ].join("\n")
+  );
 }
 
 export async function emitArticle(args: EmitArticleArgs): Promise<string> {

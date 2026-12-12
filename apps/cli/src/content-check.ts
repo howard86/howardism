@@ -39,6 +39,7 @@ import type { WikiSourcesManifest } from "@howardism/article-contract/manifests/
 import { surfaceHashFrom } from "@howardism/article-contract/surface";
 import matter from "gray-matter";
 import { runWithConcurrency } from "./concurrency";
+import { checkJournalReferences, readJournal } from "./content/journal";
 import { contentPaths } from "./content/paths";
 
 const ARTICLES_DIR = contentPaths().articles;
@@ -78,6 +79,7 @@ export interface ArticleRecord {
   slug: string;
   /** Hash of the article's translatable surface — see `articles-meta.json`. */
   sourceHash: string;
+  tag?: unknown;
   title: string;
   visibility?: unknown;
 }
@@ -103,6 +105,7 @@ export function parseArticle(raw: string, slug: string): ArticleRecord {
       retiredLocales: data.retiredLocales,
     }),
     ...(data.visibility !== undefined && { visibility: data.visibility }),
+    ...(data.tag !== undefined && { tag: data.tag }),
     heroImage: extractHeroImage(raw),
     // Hand the parse over rather than let surfaceHash redo it. Same
     // gray-matter defaults on both sides, so the digest is unchanged.
@@ -483,6 +486,7 @@ export async function validateContent(
     openQuestions,
     wikiSources,
     articlesMeta,
+    journal,
   ] = await Promise.all([
     loadArticles(paths.articles),
     loadAssetFilenames(paths.assets),
@@ -490,6 +494,7 @@ export async function validateContent(
     loadJson<OpenQuestionsManifest>("open-questions.json", paths.data),
     loadJson<WikiSourcesManifest>("wiki-sources.json", paths.data),
     loadJson<unknown>("articles-meta.json", paths.data),
+    readJournal(paths),
   ]);
   const articleSlugs = new Set(articles.map((a) => a.slug));
 
@@ -509,6 +514,15 @@ export async function validateContent(
     {
       name: "wiki-source-slug-refs",
       messages: checkWikiSourceSlugRefs(wikiSources, articleSlugs),
+    },
+    {
+      name: "journal-references",
+      messages: await checkJournalReferences(
+        journal,
+        paths,
+        new Map(articles.map((article) => [article.slug, article])),
+        projected
+      ),
     },
     { name: "frontmatter-required", messages: checkFrontmatter(articles) },
     {

@@ -10,6 +10,7 @@
 import { mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { stripJournalSectionIds } from "@howardism/article-contract/journal-sections";
 import matter from "gray-matter";
 import { z } from "zod";
 import { runWithConcurrency } from "../concurrency.ts";
@@ -194,7 +195,7 @@ export function extractExcerpt(
   mdx: string,
   maxWords = EXCERPT_WORDS
 ): ArticleExcerpt {
-  const body = matter(mdx, {}).content;
+  const body = stripJournalSectionIds(matter(mdx, {}).content);
   const headings: string[] = [];
   const kept: string[] = [];
   let words = 0;
