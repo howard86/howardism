@@ -25,7 +25,8 @@ const STORAGE_OPTIONS = {
 function readPreferences(options: typeof STORAGE_OPTIONS): Tweaks {
   function read(key: string): Record<string, unknown> {
     try {
-      return JSON.parse(localStorage.getItem(key) ?? "null") ?? {};
+      const stored = JSON.parse(localStorage.getItem(key) ?? "null");
+      return stored && typeof stored === "object" ? stored : {};
     } catch {
       return {};
     }
@@ -47,6 +48,16 @@ function readPreferences(options: typeof STORAGE_OPTIONS): Tweaks {
   const saved = read(options.key);
   const journal = read(options.journalKey);
   const { defaults } = options;
+  // The legacy article record wrote defaults even for settings the reader
+  // never changed. Shared records carry fields from the journal.
+  const shared =
+    "journalLang" in saved ||
+    "gloss" in saved ||
+    "leading" in saved ||
+    "measure" in saved;
+  const mode = shared || saved.mode !== defaults.mode ? saved.mode : undefined;
+  const textSize =
+    shared || saved.textSize !== defaults.textSize ? saved.textSize : undefined;
   const legacySize =
     typeof journal.size === "string"
       ? options.legacySizes[journal.size as keyof typeof options.legacySizes]
@@ -73,14 +84,9 @@ function readPreferences(options: typeof STORAGE_OPTIONS): Tweaks {
       options.measures,
       defaults.measure
     ),
-    mode: choice(saved.mode, journal.theme, options.modes, defaults.mode),
+    mode: choice(mode, journal.theme, options.modes, defaults.mode),
     tapToScroll: saved.tapToScroll === true,
-    textSize: choice(
-      saved.textSize,
-      legacySize,
-      options.sizes,
-      defaults.textSize
-    ),
+    textSize: choice(textSize, legacySize, options.sizes, defaults.textSize),
   };
 }
 

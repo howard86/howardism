@@ -121,6 +121,36 @@ describe("init-tweaks-script", () => {
     expect(dataset.measure).toBe("72");
     expect(dataset.focusMode).toBe("true");
   });
+
+  it("uses journal choices instead of incidental legacy article defaults", () => {
+    localStorage.setItem(
+      JOURNAL_STORAGE_KEY,
+      JSON.stringify({ theme: "sepia", size: "large" })
+    );
+    const legacy = {
+      focusMode: false,
+      mode: "light",
+      tapToScroll: true,
+      textSize: "m",
+    };
+    localStorage.setItem(TWEAKS_STORAGE_KEY, JSON.stringify(legacy));
+    // biome-ignore lint/security/noGlobalEval: intentional test of inline script
+    eval(INIT_TWEAKS_SCRIPT);
+    const { dataset } = document.documentElement;
+    expect(dataset.theme).toBe("sepia");
+    expect(dataset.textSize).toBe("l");
+    expect(readStorage()).toMatchObject({
+      mode: "sepia",
+      tapToScroll: true,
+      textSize: "l",
+    });
+
+    localStorage.setItem(
+      TWEAKS_STORAGE_KEY,
+      JSON.stringify({ ...DEFAULT_TWEAKS, ...legacy })
+    );
+    expect(readStorage()).toMatchObject(legacy);
+  });
 });
 
 // ── TweaksProvider ──────────────────────────────────────────────────────────
