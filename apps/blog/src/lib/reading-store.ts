@@ -17,6 +17,8 @@ const SAVED_KEY = "howardism:reading-saved";
 const MIN_RECORD_PCT = 0.25;
 /** Most-recent reads to keep; older reads are evicted LRU-style. */
 const MAX_HISTORY = 50;
+const ARTICLE_SLUG = /^[a-z0-9][a-z0-9-]*$/u;
+const IMPORT_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 export interface ReadingEntry {
   /**
@@ -33,23 +35,42 @@ export interface ReadingEntry {
   slug: string;
 }
 
-/** The stored shape: `firstReadAt` is absent in pre-accession histories. */
-type StoredReadingEntry = Omit<ReadingEntry, "firstReadAt"> &
-  Partial<Pick<ReadingEntry, "firstReadAt">>;
-
 /** localStorage key holding the resume state for a single article. */
 export const perSlugKey = (slug: string): string => PER_SLUG_PREFIX + slug;
 
-function isReadingEntry(value: unknown): value is StoredReadingEntry {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const entry = value as Record<string, unknown>;
+function isReadTime(value: unknown): value is number {
   return (
-    typeof entry.slug === "string" &&
-    typeof entry.pct === "number" &&
-    typeof entry.lastReadAt === "number"
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    value <= 8.64e15
   );
+}
+
+function parseReadingEntry(value: unknown): ReadingEntry | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return;
+  }
+  const {
+    slug,
+    pct,
+    lastReadAt,
+    firstReadAt = lastReadAt,
+  } = value as Record<string, unknown>;
+  if (
+    typeof slug !== "string" ||
+    !ARTICLE_SLUG.test(slug) ||
+    typeof pct !== "number" ||
+    !Number.isFinite(pct) ||
+    pct < 0 ||
+    pct > 1 ||
+    !isReadTime(lastReadAt) ||
+    !isReadTime(firstReadAt) ||
+    firstReadAt > lastReadAt
+  ) {
+    return;
+  }
+  return { slug, pct, lastReadAt, firstReadAt };
 }
 
 export interface SavedEntry {
@@ -149,14 +170,55 @@ export function getHistory(): readonly ReadingEntry[] {
       historyCache = EMPTY_HISTORY;
       return historyCache;
     }
-    historyCache = parsed.filter(isReadingEntry).map((entry) => ({
-      ...entry,
-      firstReadAt: entry.firstReadAt ?? entry.lastReadAt,
-    }));
+    historyCache = parsed.flatMap((value: unknown) => {
+      const entry = parseReadingEntry(value);
+      return entry ? [entry] : [];
+    });
   } catch {
     historyCache = EMPTY_HISTORY;
   }
   return historyCache;
+}
+
+export function mergeReadingHistory(history: unknown): void {
+  if (!Array.isArray(history)) {
+    return;
+  }
+  const local = new Map(getHistory().map((entry) => [entry.slug, entry]));
+  const additions = new Map<string, ReadingEntry>();
+  const futureLimit = Date.now() + IMPORT_CLOCK_SKEW_MS;
+  let localChanged = false;
+  for (const value of history) {
+    const imported = parseReadingEntry(value);
+    if (!imported || imported.lastReadAt > futureLimit) {
+      continue;
+    }
+    const entries = local.has(imported.slug) ? local : additions;
+    const current = entries.get(imported.slug);
+    const latest =
+      !current || imported.lastReadAt > current.lastReadAt ? imported : current;
+    const firstReadAt = Math.min(
+      imported.firstReadAt,
+      current?.firstReadAt ?? imported.firstReadAt
+    );
+    if (latest !== current || firstReadAt !== current.firstReadAt) {
+      entries.set(imported.slug, { ...latest, firstReadAt });
+      localChanged ||= entries === local;
+    }
+  }
+  const compareReads = (left: ReadingEntry, right: ReadingEntry) =>
+    right.lastReadAt - left.lastReadAt;
+  const added = [...additions.values()]
+    .sort(compareReads)
+    .slice(0, Math.max(0, MAX_HISTORY - local.size));
+  if (!(localChanged || added.length)) {
+    return;
+  }
+
+  const merged = [...local.values(), ...added].sort(compareReads);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(merged));
+  historyCache = merged;
+  notifyReadingStore();
 }
 
 /**
@@ -183,7 +245,12 @@ export function recordProgress(slug: string, pct: number): void {
       withoutSlug.push(entry);
     }
   }
-  withoutSlug.unshift({ slug, pct, lastReadAt: now, firstReadAt });
+  withoutSlug.unshift({
+    slug,
+    pct,
+    lastReadAt: Math.max(now, firstReadAt),
+    firstReadAt,
+  });
   const evicted = withoutSlug.splice(MAX_HISTORY);
   historyCache = withoutSlug;
   try {

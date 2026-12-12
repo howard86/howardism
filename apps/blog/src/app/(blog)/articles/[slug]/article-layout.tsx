@@ -1,3 +1,4 @@
+import { articleVisibility } from "@howardism/article-contract";
 import { Card } from "@howardism/ui/components/card";
 import { cn } from "@howardism/ui/lib/utils";
 import type { StaticImageData } from "next/image";
@@ -9,6 +10,7 @@ import { DiscPageHeader } from "@/components/howardism/disc-page-header";
 import { DomainLabel } from "@/components/howardism/domain-label";
 import { SubjectChipList } from "@/components/howardism/subject-chip-list";
 import { InternalLink } from "@/components/internal-link";
+import { SaveOfflineButton } from "@/components/offline-actions";
 import type { PassageSource } from "@/components/passage-sources";
 import { ReaderGrid } from "@/components/reader-grid";
 import { SaveButton } from "@/components/save-button";
@@ -184,6 +186,62 @@ function HeroImage({
   );
 }
 
+/** Translation badges and language switch shown at the end of the eyebrow. */
+function EyebrowEnd({
+  isStale,
+  locale,
+  translationHref,
+}: {
+  isStale: boolean;
+  locale: Locale;
+  translationHref?: string;
+}) {
+  return (
+    <>
+      {locale === "zh-TW" && (
+        <span className="border-border text-foreground-subtle rounded-sm border px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.18em] uppercase">
+          <span className="whitespace-nowrap">
+            機器翻譯 · machine-translated
+          </span>
+        </span>
+      )}
+      {translationHref && locale === "en" && (
+        <InternalLink
+          className="text-foreground-subtle hover:text-brand font-mono text-[10.5px] tracking-[0.08em] transition-colors"
+          href={translationHref}
+          hrefLang="zh-TW"
+          lang="zh-TW"
+        >
+          繁體中文 →
+        </InternalLink>
+      )}
+      {translationHref && locale === "zh-TW" && (
+        <InternalLink
+          className="text-foreground-subtle hover:text-brand font-mono text-[10.5px] tracking-[0.08em] transition-colors"
+          href={translationHref}
+          hrefLang="en"
+          lang="en"
+        >
+          English →
+        </InternalLink>
+      )}
+      {locale === "zh-TW" && isStale && (
+        <span className="rounded-sm border border-amber-400/50 px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.18em] text-amber-600 uppercase dark:text-amber-400">
+          <span className="whitespace-nowrap">
+            過時翻譯 · stale translation
+          </span>
+        </span>
+      )}
+      <span className="whitespace-nowrap">HOWARDISM</span>
+    </>
+  );
+}
+
+/** Only live, public articles are offered for offline saving. */
+function canSaveOffline(meta: ArticleMeta): boolean {
+  return !meta.archived && articleVisibility(meta) === "public";
+}
+
 export function ArticleLayout({
   children,
   headings = [],
@@ -231,43 +289,11 @@ export function ArticleLayout({
     <DiscPageHeader
       accent={accent}
       eyebrowEnd={
-        <>
-          {locale === "zh-TW" && (
-            <span className="border-border text-foreground-subtle rounded-sm border px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.18em] uppercase">
-              <span className="whitespace-nowrap">
-                機器翻譯 · machine-translated
-              </span>
-            </span>
-          )}
-          {translationHref && locale === "en" && (
-            <InternalLink
-              className="text-foreground-subtle hover:text-brand font-mono text-[10.5px] tracking-[0.08em] transition-colors"
-              href={translationHref}
-              hrefLang="zh-TW"
-              lang="zh-TW"
-            >
-              繁體中文 →
-            </InternalLink>
-          )}
-          {translationHref && locale === "zh-TW" && (
-            <InternalLink
-              className="text-foreground-subtle hover:text-brand font-mono text-[10.5px] tracking-[0.08em] transition-colors"
-              href={translationHref}
-              hrefLang="en"
-              lang="en"
-            >
-              English →
-            </InternalLink>
-          )}
-          {locale === "zh-TW" && isStale && (
-            <span className="rounded-sm border border-amber-400/50 px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.18em] text-amber-600 uppercase dark:text-amber-400">
-              <span className="whitespace-nowrap">
-                過時翻譯 · stale translation
-              </span>
-            </span>
-          )}
-          <span className="whitespace-nowrap">HOWARDISM</span>
-        </>
+        <EyebrowEnd
+          isStale={isStale}
+          locale={locale}
+          translationHref={translationHref}
+        />
       }
       eyebrowStart={
         <>
@@ -292,6 +318,7 @@ export function ArticleLayout({
         data-reader-utility=""
       >
         <SaveButton showLabel slug={slug} />
+        {canSaveOffline(meta) && <SaveOfflineButton slug={slug} />}
         <CitationTools
           date={meta.date}
           key={citationUrl}
