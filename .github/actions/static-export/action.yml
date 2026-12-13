@@ -53,6 +53,10 @@ runs:
       if: inputs.target == 'pages' && hashFiles('apps/cli/src/pages-export/dedupe.ts') != ''
       shell: bash
       run: bun run --cwd apps/cli pages:dedupe
+    - name: Enforce Pages budget
+      if: inputs.target == 'pages' && inputs.verify == 'true'
+      shell: bash
+      run: bun run --cwd apps/cli pages:size budget ../blog/out
     - name: Verify export
       if: inputs.verify == 'true'
       shell: bash
