@@ -245,8 +245,6 @@ async function prepare(repository: string) {
     }
     if (latest) {
       await buildEdition(repository, []);
-    } else if (process.env.GITHUB_OUTPUT) {
-      await appendFile(process.env.GITHUB_OUTPUT, "skip_edition=true\n");
     }
     return;
   }
