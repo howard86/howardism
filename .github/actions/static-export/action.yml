@@ -41,6 +41,7 @@ runs:
       shell: bash
       env:
         DEPLOY_TARGET: ${{ inputs.target }}
+        PAGES_TRIM_ARTICLE_SEGMENTS: "1"
       run: bun run build
     - name: Redirect stubs
       if: inputs.target == 'pages'
@@ -48,6 +49,10 @@ runs:
       env:
         DEPLOY_TARGET: ${{ inputs.target }}
       run: bun run --cwd apps/cli pages:redirects
+    - name: Trim Pages export
+      if: inputs.target == 'pages' && hashFiles('apps/cli/src/pages-export/dedupe.ts') != ''
+      shell: bash
+      run: bun run --cwd apps/cli pages:dedupe
     - name: Verify export
       if: inputs.verify == 'true'
       shell: bash

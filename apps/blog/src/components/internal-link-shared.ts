@@ -11,6 +11,7 @@
  */
 
 export const ARTICLES_PREFIX = "/articles/";
+export const ARTICLE_PREFETCH_DISABLED_BUILD_ID_PREFIX = "_p_n_o_p_";
 
 /** Callers truncate the description to this before it reaches the preview. */
 export const PREVIEW_DESCRIPTION_MAX = 140;
@@ -45,6 +46,14 @@ const ARTICLE_PAGE_RE = /^\/articles\/(?<slug>[^/?#]+)\/?(?:[?#].*)?$/u;
 export function articlePageSlug(href: string): string | null {
   const slug = ARTICLE_PAGE_RE.exec(href)?.groups?.slug;
   return slug === undefined || ARTICLE_LISTING_SEGMENTS.has(slug) ? null : slug;
+}
+
+export function isArticlePageHref(href: string): boolean {
+  const locale = "/zh-TW";
+  const articleHref = href.startsWith(`${locale}/`)
+    ? href.slice(locale.length)
+    : href;
+  return articlePageSlug(articleHref) !== null;
 }
 
 /**

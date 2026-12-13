@@ -1,5 +1,6 @@
 import "./src/config/env";
 
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +8,7 @@ import nextBundleAnalyzer from "@next/bundle-analyzer";
 import nextMDX from "@next/mdx";
 import type { NextConfig } from "next";
 
+import { ARTICLE_PREFETCH_DISABLED_BUILD_ID_PREFIX } from "./src/components/internal-link-shared";
 import { isPagesExport, isStaticExport } from "./src/config/deploy-target";
 import {
   imageDeviceSizes,
@@ -98,6 +100,9 @@ const withMDX = nextMDX({
 });
 
 const isProduction = process.env.NODE_ENV === "production";
+const trimArticleSegments =
+  isPagesExport && process.env.PAGES_TRIM_ARTICLE_SEGMENTS === "1";
+const BUILD_ID_AD_PATTERN = /ad/giu;
 
 // Articles-only blog. The CSP directives live in `security-headers.ts` so the
 // Pages build can reuse them in a <meta> tag. In dev the server is plain
@@ -109,6 +114,15 @@ const securityHeaders = getBlogSecurityHeaders(!isProduction);
 const nextConfig: NextConfig = {
   pageExtensions: ["ts", "tsx"],
   poweredByHeader: false,
+  env: {
+    PAGES_TRIM_ARTICLE_SEGMENTS: trimArticleSegments ? "1" : "0",
+  },
+  ...(trimArticleSegments && {
+    generateBuildId: () =>
+      `${ARTICLE_PREFETCH_DISABLED_BUILD_ID_PREFIX}${randomBytes(9)
+        .toString("base64url")
+        .replaceAll(BUILD_ID_AD_PATTERN, "a_")}`,
+  }),
   headers:
     isProduction && !isStaticExport
       ? () => [{ source: "/(.*)", headers: securityHeaders }]
