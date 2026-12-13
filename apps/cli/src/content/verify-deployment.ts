@@ -5,10 +5,16 @@ import {
 } from "@howardism/article-contract/manifests/content-release";
 import { file } from "bun";
 import { BLOG_ROOT } from "./paths";
+import { sha256 } from "./release";
 
 const { values } = parseArgs({
   args: process.argv.slice(2),
-  options: { url: { type: "string" }, commit: { type: "string" } },
+  options: {
+    url: { type: "string" },
+    commit: { type: "string" },
+    edition: { type: "string" },
+    archive: { type: "string" },
+  },
 });
 if (!(values.url && values.commit)) {
   throw new Error("Require --url and exact --commit before promotion");
@@ -34,6 +40,28 @@ if (
 ) {
   throw new Error(
     "Deployment does not match approved application/content pair"
+  );
+}
+if (values.edition !== undefined || values.archive !== undefined) {
+  await Promise.all(
+    [
+      ["/edition.json", values.edition],
+      ["/archive/", values.archive],
+    ].map(async ([path, expected]) => {
+      if (!(expected && path)) {
+        throw new Error("Expected both edition and archive digests");
+      }
+      const live = await fetch(new URL(path, url), {
+        cache: "no-store",
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (
+        !live.ok ||
+        sha256(new Uint8Array(await live.arrayBuffer())) !== expected
+      ) {
+        throw new Error(`Live ${path} does not match the verified export`);
+      }
+    })
   );
 }
 process.stdout.write(
