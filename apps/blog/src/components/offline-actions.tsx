@@ -159,7 +159,7 @@ export function SaveOfflineButton(target: SaveTarget) {
       setMessage(
         "slug" in target
           ? "Article saved offline."
-          : "This month is saved offline."
+          : "This release is saved offline."
       );
       notifyOfflineChange();
     } catch (error) {
@@ -169,7 +169,7 @@ export function SaveOfflineButton(target: SaveTarget) {
         setMessage(
           "slug" in target
             ? "Could not save this article offline."
-            : "Could not save this month offline."
+            : "Could not save this release offline."
         );
       }
     } finally {

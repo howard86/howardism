@@ -1,7 +1,24 @@
+import releaseHistory from "../data/release-history.json";
+
 export interface RedirectRule {
   destination: string;
   permanent: boolean;
   source: string;
+}
+
+const ARCHIVE_MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/u;
+
+export function monthlyArchiveRedirects(
+  releases: readonly { date: string }[]
+): RedirectRule[] {
+  const months = new Set(releases.map(({ date }) => date.slice(0, 7)));
+  return [...months]
+    .filter((month) => ARCHIVE_MONTH.test(month))
+    .map((month) => ({
+      source: `/archive/${month}`,
+      destination: "/archive",
+      permanent: true,
+    }));
 }
 
 const retiredEssays = [
@@ -30,6 +47,7 @@ function retiredDetails(hub: string, slugs: string[]): RedirectRule[] {
 }
 
 export const redirects: RedirectRule[] = [
+  ...monthlyArchiveRedirects(releaseHistory.releases),
   { source: "/open-questions", destination: "/questions", permanent: true },
   ...retiredDetails("/essays", retiredEssays),
   ...retiredDetails("/concepts", retiredConcepts),

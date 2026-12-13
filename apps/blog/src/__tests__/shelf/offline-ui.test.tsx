@@ -93,7 +93,6 @@ describe("offline reading UI", () => {
         <SaveOfflineButton slug="alpha" />
         <SaveOfflineButton slugs={["alpha", "beta"]} />
         <ArchiveDownload />
-        <ArchiveDownload month="2026-01" />
       </>
     );
     expect(screen.queryByRole("button")).toBeNull();
@@ -142,26 +141,23 @@ describe("offline reading UI", () => {
     expect(save).toHaveBeenCalledWith("alpha");
   });
 
-  it("saves month slugs directly and renders links for the signed downloads", async () => {
+  it("saves release slugs directly and renders only the full archive download", async () => {
     enableOffline();
     const save = spyOn(offlineStore, "saveOfflineMany").mockResolvedValue();
     render(
       <>
         <SaveOfflineButton slugs={["alpha", "beta"]} />
         <ArchiveDownload />
-        <ArchiveDownload month="2026-01" />
       </>
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Save offline" }));
 
     expect(
-      await screen.findByText("This month is saved offline.")
+      await screen.findByText("This release is saved offline.")
     ).toBeTruthy();
     expect(save).toHaveBeenCalledWith(["alpha", "beta"]);
-    expect(
-      screen.getByRole("link", { name: "Download month" }).getAttribute("href")
-    ).toBe(offlineBundleUrl("2026-01"));
+    expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(
       screen
         .getByRole("link", { name: "Download full archive" })
