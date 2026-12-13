@@ -76,6 +76,12 @@ test("requires a configured own key and a strict signature envelope", async () =
   );
 });
 
+test("verifies numbered issues alongside legacy month bundles", async () => {
+  const issue = { ...manifest, scope: "issue:42" };
+  assert.deepEqual(await verifyManifest(envelope(issue), keys), issue);
+  assert.deepEqual(await verifyManifest(envelope(manifest), keys), manifest);
+});
+
 test("rejects signed unsafe paths and malformed manifests", async () => {
   for (const path of [
     "articles/one/index.html",
@@ -100,6 +106,9 @@ test("rejects signed unsafe paths and malformed manifests", async () => {
   for (const invalid of [
     { ...manifest, extra: true },
     { ...manifest, scope: "month:2026-13" },
+    { ...manifest, scope: "issue:0" },
+    { ...manifest, scope: "issue:01" },
+    { ...manifest, scope: "issue:9007199254740992" },
     { ...manifest, files: [...manifest.files, ...manifest.files] },
     { ...manifest, files: [{ ...manifest.files[0], bytes: -1 }] },
     { ...manifest, files: [{ ...manifest.files[0], locale: null }] },

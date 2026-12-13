@@ -64,20 +64,29 @@ function ReleaseArticles({
   );
 }
 
-function ReleaseSummary({ release }: { release: ArchiveRelease }) {
+function ReleaseSummary({
+  release,
+  latest = false,
+}: {
+  release: ArchiveRelease;
+  latest?: boolean;
+}) {
   return (
-    <span className="text-foreground-subtle font-mono text-xs">
+    <span className="text-foreground-subtle flex flex-wrap items-center gap-2 font-mono text-xs">
       <time dateTime={release.date}>{formatDateShort(release.date)}</time> ·{" "}
       {release.added.length} new · {release.revised.length} revised
+      <ArchiveDownload local={latest} no={release.no} />
     </span>
   );
 }
 
 function FullRelease({
   entities,
+  latest,
   release,
 }: {
   entities: ArticleEntities;
+  latest: boolean;
   release: ArchiveRelease;
 }) {
   const { added, date, no, revised } = release;
@@ -91,7 +100,7 @@ function FullRelease({
         <h2 className="font-display text-foreground text-2xl font-medium">
           Issue {no}
         </h2>
-        <ReleaseSummary release={release} />
+        <ReleaseSummary latest={latest} release={release} />
       </div>
       {slugs.length > 0 && (
         <div className="mt-3">
@@ -127,7 +136,9 @@ export function ArchiveIndex({
             {DESCRIPTION}
           </p>
           <div className="mt-4">
-            <ArchiveDownload />
+            {recent[0] ? (
+              <ArchiveDownload full local no={recent[0].no} />
+            ) : null}
           </div>
         </>
       }
@@ -141,7 +152,12 @@ export function ArchiveIndex({
         </p>
       )}
       {recent.map((release) => (
-        <FullRelease entities={entities} key={release.no} release={release} />
+        <FullRelease
+          entities={entities}
+          key={release.no}
+          latest={release === recent[0]}
+          release={release}
+        />
       ))}
       {older.length > 0 && (
         <section className="mt-9">

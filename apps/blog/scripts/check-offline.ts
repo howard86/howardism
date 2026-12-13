@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseReleaseHistory } from "@howardism/article-contract/manifests/release-history";
 import type { Page } from "playwright-core";
 import { chromium } from "playwright-core";
 import { buildWorker } from "./build-worker";
@@ -9,26 +10,29 @@ const out = join(import.meta.dir, "../out");
 const articleHref = /href="(?<article>\/articles\/[^"?#/]+)\/?"/gu;
 const trailingSlash = /\/$/u;
 const extension = /\.[^/]+$/u;
-const monthlyBundle = /^\d{4}-\d{2}\.howardism$/u;
+const issueBundle = /^issue-[1-9]\d*\.howardism$/u;
 const importStatus = /^\d+ offline articles? updated\.$/u;
 
-async function mergeMonth(page: Page) {
+async function mergeIssue(page: Page) {
   const directory = join(out, "offline");
-  const [month] = readdirSync(directory)
-    .filter((name) => monthlyBundle.test(name))
-    .map((name) => join(directory, name))
-    .sort((left, right) => statSync(left).size - statSync(right).size);
-  if (!month) {
-    assert.equal(
-      readdirSync(join(out, "archive")).some((name) => name.startsWith("20")),
-      false
-    );
+  const issues = readdirSync(directory).filter((name) =>
+    issueBundle.test(name)
+  );
+  const history = parseReleaseHistory(
+    await Bun.file(
+      join(import.meta.dir, "../src/data/release-history.json")
+    ).json()
+  );
+  const latest = history.releases.at(-1);
+  assert.deepEqual(issues, latest ? [`issue-${latest.no}.howardism`] : []);
+  const [issue] = issues;
+  if (!issue) {
     return;
   }
   const input = page.locator('input[type="file"][accept=".howardism"]');
-  await input.setInputFiles(month);
+  await input.setInputFiles(join(directory, issue));
   await page.getByText(importStatus).first().waitFor({ timeout: 120_000 });
-  await input.setInputFiles(month);
+  await input.setInputFiles(join(directory, issue));
   await page
     .getByText("0 offline articles updated.", { exact: true })
     .waitFor({ timeout: 120_000 });
@@ -42,7 +46,7 @@ async function importSite(page: Page) {
   const region = page.getByRole("region", { name: "Offline reading" });
   await region
     .locator('input[type="file"]')
-    .setInputFiles(join(out, "offline/site.howardism"));
+    .setInputFiles(join(out, "offline/howardism-full.howardism"));
   await page.waitForFunction(
     (expected) =>
       document.querySelectorAll('section[aria-label="Offline reading"] li')
@@ -182,7 +186,7 @@ try {
     assert.ok(imported?.fromServiceWorker() && imported.ok());
     assert.equal(await reader.title(), title);
     await reader.goto(new URL("/shelf/", server.url).href);
-    await mergeMonth(reader);
+    await mergeIssue(reader);
     await importSite(reader);
     await destination.close();
 
@@ -200,7 +204,9 @@ try {
     await page.waitForFunction(
       async () => !(await navigator.serviceWorker.getRegistration())
     );
-    const retired = await page.goto(new URL(href, server.url).href);
+    await page.close();
+    const freshPage = await context.newPage();
+    const retired = await freshPage.goto(new URL(href, server.url).href);
     assert.ok(retired?.ok() && !retired.fromServiceWorker());
     await context.close();
     console.log({ path, href, title, requests: [...requests] });

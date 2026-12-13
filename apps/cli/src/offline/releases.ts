@@ -1,0 +1,384 @@
+import { appendFile, copyFile, mkdir, rename } from "node:fs/promises";
+import { join } from "node:path";
+import { ContentLockSchema } from "@howardism/article-contract/manifests/content-release";
+import type { EditionManifest } from "@howardism/article-contract/manifests/edition";
+import { EditionManifestSchema } from "@howardism/article-contract/manifests/edition";
+import { parseReleaseHistory } from "@howardism/article-contract/manifests/release-history";
+import { $ } from "bun";
+import { z } from "zod";
+import { runWithConcurrency } from "../concurrency";
+import { sha256 } from "../content/release";
+import { buildOffline } from "./build";
+import type { EditionPublication } from "./edition";
+import { buildEdition } from "./edition";
+import { writeMarkdownZip } from "./markdown";
+
+const directory = "reader-bundles";
+const snapshot = "howardism-full.howardism";
+const contentTag = /^content-(?<no>[1-9]\d*)(?:-[1-9]\d*-[1-9]\d*)?$/u;
+const releaseSchema = z.object({
+  tag_name: z.string(),
+  draft: z.boolean(),
+  target_commitish: z.string().optional(),
+  assets: z.array(
+    z.object({
+      name: z.string(),
+      size: z.number(),
+      digest: z.string().nullable().optional(),
+    })
+  ),
+});
+type Release = z.infer<typeof releaseSchema>;
+
+async function inventory(repository: string) {
+  const endpoint = `repos/${repository}/releases?per_page=100`;
+  const pages = await $`gh api --paginate --slurp ${endpoint}`.json();
+  return z
+    .array(z.array(releaseSchema))
+    .parse(pages)
+    .flat()
+    .filter((release) => contentTag.test(release.tag_name));
+}
+
+async function readEdition(repository: string, release: Release) {
+  const data =
+    await $`gh release download ${release.tag_name} -R ${repository} -p edition.json -O -`.text();
+  const edition = EditionManifestSchema.parse(JSON.parse(data));
+  const { no, publication } = edition.current;
+  if (
+    Number(contentTag.exec(release.tag_name)?.groups?.no) !== no ||
+    (publication?.tag ?? `content-${no}`) !== release.tag_name
+  ) {
+    throw new Error(`Wrong edition on ${release.tag_name}`);
+  }
+  checkAsset(release, "edition.json", Buffer.byteLength(data), sha256(data));
+  const entry = edition.releases.find((item) => item.no === no);
+  const base = `https://github.com/${repository}/releases/download/${release.tag_name}`;
+  for (const name of [
+    `issue-${no}.howardism`,
+    `howardism-${no}-markdown.zip`,
+  ]) {
+    const file = entry?.downloads.find((item) => item.name === name);
+    if (file?.url !== `${base}/${name}`) {
+      throw new Error(`Invalid download for ${name}`);
+    }
+    checkAsset(release, name, file.bytes, file.sha256);
+  }
+  const full = entry?.downloads.find(({ name }) => name === snapshot);
+  if (full && full.url !== `${base}/${snapshot}`) {
+    throw new Error(`Invalid download for ${snapshot}`);
+  }
+  return edition;
+}
+
+function matchesAsset(
+  release: Release,
+  name: string,
+  bytes: number,
+  digest: string
+) {
+  const asset = release.assets.find((file) => file.name === name);
+  return asset?.size === bytes && asset.digest === `sha256:${digest}`;
+}
+
+function checkAsset(
+  release: Release,
+  name: string,
+  bytes: number,
+  digest: string
+) {
+  if (!matchesAsset(release, name, bytes, digest)) {
+    throw new Error(`Invalid release asset ${name}`);
+  }
+}
+
+function signingKey(kid: string, publicKey: string): string {
+  return sha256(JSON.stringify([kid, publicKey]));
+}
+
+interface PublishedEdition {
+  edition: EditionManifest;
+  release: Release;
+}
+
+export function planEdition(
+  published: PublishedEdition[],
+  no: number,
+  digest: string,
+  trustedKeys: ReadonlySet<string>
+) {
+  const trusted = (edition: EditionManifest) =>
+    !!edition.current.publication &&
+    trustedKeys.has(edition.current.publication.signingKey);
+  const reused = published.find(({ edition, release }) => {
+    if (
+      edition.current.no !== no ||
+      edition.current.releaseSha256 !== digest ||
+      !trusted(edition)
+    ) {
+      return false;
+    }
+    const full = edition.releases
+      .find((entry) => entry.no === no)
+      ?.downloads.find(({ name }) => name === snapshot);
+    return !!full && matchesAsset(release, full.name, full.bytes, full.sha256);
+  })?.edition;
+  const prior = published.map(({ edition }) =>
+    trusted(edition)
+      ? edition
+      : {
+          ...edition,
+          releases: edition.releases.map((entry) => ({
+            ...entry,
+            downloads: entry.downloads.filter(({ name }) =>
+              name.endsWith(".zip")
+            ),
+          })),
+        }
+  );
+  return { prior, reused };
+}
+
+async function prepare(repository: string) {
+  const history = parseReleaseHistory(
+    await Bun.file("apps/blog/src/data/release-history.json").json()
+  );
+  const keys = z
+    .record(z.string(), z.string())
+    .parse(JSON.parse(process.env.OFFLINE_PUBLIC_KEYS || "{}"));
+  const enabled = Object.keys(keys).length > 0;
+  const latest = history.releases.at(-1);
+  if (!(latest && enabled)) {
+    if (enabled) {
+      await buildOffline({ indexOnly: true });
+    }
+    if (latest) {
+      await buildEdition(repository, []);
+    }
+    return;
+  }
+  const { releaseSha256 } = ContentLockSchema.parse(
+    await Bun.file("apps/blog/content.lock.json").json()
+  );
+  const releases = (await inventory(repository)).filter(({ draft }) => !draft);
+  const published = await runWithConcurrency(releases, 4, async (release) => ({
+    release,
+    edition: await readEdition(repository, release),
+  }));
+  const { prior, reused } = planEdition(
+    published,
+    latest.no,
+    releaseSha256,
+    new Set(Object.entries(keys).map(([kid, key]) => signingKey(kid, key)))
+  );
+  const previousPublication = reused?.current.publication;
+  const create = !previousPublication;
+  const names = await buildOffline({ indexOnly: !create });
+  await mkdir(directory);
+  let publication: EditionPublication;
+  if (reused && previousPublication) {
+    publication = previousPublication;
+    await buildEdition(repository, prior, { source: { reused } });
+    await copyFile(
+      "apps/blog/out/edition.json",
+      join(directory, "edition.json")
+    );
+  } else {
+    const kid = z.string().parse(process.env.OFFLINE_KID);
+    publication = {
+      tag: `content-${latest.no}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`,
+      signingKey: signingKey(kid, keys[kid]),
+    };
+    await Promise.all(
+      names.map((name) =>
+        rename(join("apps/blog/out/offline", name), join(directory, name))
+      )
+    );
+    await writeMarkdownZip(
+      join(directory, `howardism-${latest.no}-markdown.zip`)
+    );
+    await buildEdition(repository, prior, {
+      source: { assetsDir: directory, publication },
+    });
+  }
+  if (process.env.GITHUB_OUTPUT) {
+    await appendFile(
+      process.env.GITHUB_OUTPUT,
+      `tag=${publication.tag}\ncreate=${create}\n`
+    );
+  }
+}
+
+export function checkDownloads(edition: EditionManifest, releases: Release[]) {
+  const { no, publication } = edition.current;
+  const latest = releases.find(
+    (release) => release.tag_name === (publication?.tag ?? `content-${no}`)
+  );
+  const current = edition.releases.find((entry) => entry.no === no);
+  if (!latest || latest.draft || !current) {
+    throw new Error(`Missing published issue ${no}`);
+  }
+  for (const name of [
+    `issue-${no}.howardism`,
+    `howardism-${no}-markdown.zip`,
+    snapshot,
+  ]) {
+    const expected = current.downloads.find((file) => file.name === name);
+    if (!expected) {
+      throw new Error(`Invalid release asset ${name}`);
+    }
+    checkAsset(latest, name, expected.bytes, expected.sha256);
+  }
+  return releases.filter(
+    (release) =>
+      !release.draft &&
+      release !== latest &&
+      Number(contentTag.exec(release.tag_name)?.groups?.no) <= no &&
+      release.assets.some((asset) => asset.name === snapshot)
+  );
+}
+
+function releaseFiles(edition: EditionManifest) {
+  const { no } = edition.current;
+  const downloads = edition.releases.find(
+    (entry) => entry.no === no
+  )?.downloads;
+  if (!downloads) {
+    throw new Error(`Missing downloads for issue ${no}`);
+  }
+  return downloads;
+}
+
+export function pendingUploads(
+  release: Release,
+  files: { name: string; bytes: number; sha256: string }[],
+  commit: string
+): string[] {
+  if (release.target_commitish !== commit) {
+    throw new Error(`Unexpected target for ${release.tag_name}`);
+  }
+  return files.flatMap(({ name, bytes, sha256: digest }) => {
+    if (release.draft && !release.assets.some((asset) => asset.name === name)) {
+      return [name];
+    }
+    checkAsset(release, name, bytes, digest);
+    return [];
+  });
+}
+
+async function createRelease(
+  repository: string,
+  publication: EditionPublication,
+  commit: string,
+  no: number,
+  files: Parameters<typeof pendingUploads>[1],
+  existing?: Release
+) {
+  const { tag } = publication;
+  let release = existing;
+  if (!release) {
+    const refs =
+      await $`gh api ${`repos/${repository}/git/matching-refs/tags/${tag}`}`.json();
+    if (
+      z
+        .array(z.object({ ref: z.string() }))
+        .parse(refs)
+        .some(({ ref }) => ref === `refs/tags/${tag}`)
+    ) {
+      throw new Error(`Tag ${tag} already exists without a release`);
+    }
+    await $`gh release create ${tag} -R ${repository} --draft --target ${commit} --title ${`Issue ${no}`} --notes "Import the issue in Shelf or download the Markdown archive."`;
+    release = (await inventory(repository)).find(
+      ({ tag_name }) => tag_name === tag
+    );
+    if (!release) {
+      throw new Error(`Could not find draft release ${tag}`);
+    }
+  }
+  const pending = pendingUploads(release, files, commit);
+  if (pending.length) {
+    const paths = pending.map((name) => join(directory, name));
+    await $`gh release upload ${tag} ${paths} -R ${repository}`;
+  }
+  if (release.draft) {
+    await $`gh release edit ${tag} -R ${repository} --draft=false --latest=false`;
+  }
+}
+
+async function publish(repository: string, prune: boolean) {
+  const data = await Bun.file(join(directory, "edition.json")).text();
+  const edition = EditionManifestSchema.parse(JSON.parse(data));
+  const { publication, no } = edition.current;
+  const commit = process.env.GITHUB_SHA;
+  if (!(commit && publication && publication.tag === process.env.TAG)) {
+    throw new Error("Unexpected content release target");
+  }
+  const { tag } = publication;
+  let releases = await inventory(repository);
+  if (!prune && process.env.CREATE === "true") {
+    const sums = await Bun.file(join(directory, "SHA256SUMS")).text();
+    await createRelease(
+      repository,
+      publication,
+      commit,
+      no,
+      [
+        ...releaseFiles(edition),
+        {
+          name: "edition.json",
+          bytes: Buffer.byteLength(data),
+          sha256: sha256(data),
+        },
+        {
+          name: "SHA256SUMS",
+          bytes: Buffer.byteLength(sums),
+          sha256: sha256(sums),
+        },
+      ],
+      releases.find((release) => release.tag_name === tag)
+    );
+    releases = await inventory(repository);
+  }
+  const previous = checkDownloads(edition, releases);
+  const current = releases.find((release) => release.tag_name === tag);
+  if (!current) {
+    throw new Error(`Missing release ${tag}`);
+  }
+  const remote = await readEdition(repository, current);
+  if (
+    remote.current.releaseSha256 !== edition.current.releaseSha256 ||
+    remote.current.publication?.signingKey !== publication.signingKey
+  ) {
+    throw new Error(`Release digest mismatch for ${tag}`);
+  }
+  if (!(prune && previous.length)) {
+    return;
+  }
+  const url = new URL("edition.json", z.url().parse(process.env.SITE_URL));
+  const response = await fetch(url, {
+    headers: { "Cache-Control": "no-cache" },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) {
+    throw new Error(
+      `Could not verify deployed edition: HTTP ${response.status}`
+    );
+  }
+  const deployed = EditionManifestSchema.parse(await response.json());
+  if (deployed.current.publication?.tag !== tag) {
+    return;
+  }
+  await runWithConcurrency(previous, 1, async (release) => {
+    await $`gh release delete-asset ${release.tag_name} ${snapshot} -R ${repository} --yes`;
+  });
+}
+
+if (import.meta.main) {
+  const repository = z.string().min(1).parse(process.env.GITHUB_REPOSITORY);
+  const [, , command] = process.argv;
+  if (command === "publish" || command === "prune") {
+    await publish(repository, command === "prune");
+  } else {
+    await prepare(repository);
+  }
+}

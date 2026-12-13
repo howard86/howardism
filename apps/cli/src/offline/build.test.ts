@@ -95,8 +95,8 @@ async function fixture(
         releases: [
           entry(1, "2026-01-01", ["first", "local", "archived"], []),
           entry(2, "2026-02-02", ["second"], ["first"]),
-          entry(3, "2026-02-15", [], ["first", "second"]),
-          entry(4, "2026-03-01", [], ["archived", "local"]),
+          entry(3, "2026-02-15", [], ["older"]),
+          entry(4, "2026-03-01", ["second", "local"], ["first", "archived"]),
         ],
       })
     );
@@ -121,6 +121,9 @@ async function fixture(
       join(pagesDir, "zh-TW/articles/second/index.html"),
       "REDIRECT STUB"
     );
+    await rm(join(pagesDir, "articles/second/index.txt"));
+    await rm(join(pagesDir, "zh-TW/articles/first/index.txt"));
+    await rm(join(pagesDir, "articles/older/__next._full.txt"));
     for (const slug of [
       "shared",
       "first",
@@ -162,8 +165,14 @@ async function readBundle(path: string, keys: Record<string, string>) {
   return { bundle, manifest };
 }
 
-test("build command signs site and month bundles with only published routes and relevant images", async () => {
+test("build command signs full and latest issue bundles for public routes", async () => {
   await fixture(async (root, pagesDir) => {
+    const articles = join(root, "apps/blog/src/content/articles");
+    await mkdir(articles, { recursive: true });
+    await writeFile(
+      join(articles, "first.mdx"),
+      "---\nvisibility: public\n---\nFirst article"
+    );
     const { env, keys } = credentials();
     const result = Bun.spawnSync(
       [process.execPath, resolve(import.meta.dir, "build.ts")],
@@ -181,13 +190,13 @@ test("build command signs site and month bundles with only published routes and 
     expect(result.exitCode).toBe(0);
     const output = join(pagesDir, "offline");
     expect((await readdir(output)).sort()).toEqual([
-      "2026-01.howardism",
-      "2026-02.howardism",
+      "howardism-4-markdown.zip",
+      "howardism-full.howardism",
       "index.json",
-      "site.howardism",
+      "issue-4.howardism",
     ]);
     const { bundle, manifest } = await readBundle(
-      join(output, "site.howardism"),
+      join(output, "howardism-full.howardism"),
       keys
     );
     expect(await Bun.file(join(output, "index.json")).json()).toEqual(
@@ -203,7 +212,10 @@ test("build command signs site and month bundles with only published routes and 
       ]
     );
     expect(paths).toContain("/zh-TW/articles/first/index.html");
+    expect(paths).toContain("/zh-TW/articles/first/__next._full.txt");
+    expect(paths).toContain("/articles/second/__next._full.txt");
     expect(paths).toContain("/articles/older/index.html");
+    expect(paths).toContain("/articles/older/index.txt");
     expect(paths.join()).not.toMatch(EXCLUDED_PATH);
     expect(
       manifest.files.find(({ path }) => path.endsWith("/shared.webp"))
@@ -221,22 +233,105 @@ test("build command signs site and month bundles with only published routes and 
     });
     expect(Object.keys(bundle.objects).length).toBeLessThan(paths.length);
 
-    for (const month of ["2026-01", "2026-02"]) {
-      const signed = await readBundle(join(output, `${month}.howardism`), keys);
-      const monthPaths = signed.manifest.files.map(({ path }) => path);
-      expect(signed.manifest.scope).toBe(`month:${month}`);
-      expect(
-        new Set(
-          signed.manifest.files.flatMap(({ slug }) => (slug ? [slug] : []))
-        )
-      ).toEqual(new Set(month === "2026-01" ? ["first"] : ["first", "second"]));
-      expect(monthPaths).toContain("/_next/static/media/reader.woff2");
-      expect(monthPaths).not.toContain("/_next/static/media/older.webp");
-      expect(monthPaths).toContain("/assets/translated.svg");
-      expect(monthPaths.includes("/assets/second.png")).toBe(
-        month === "2026-02"
-      );
-    }
+    const issue = await readBundle(join(output, "issue-4.howardism"), keys);
+    const issuePaths = issue.manifest.files.map(({ path }) => path);
+    expect(issue.manifest.scope).toBe("issue:4");
+    expect(
+      new Set(issue.manifest.files.flatMap(({ slug }) => (slug ? [slug] : [])))
+    ).toEqual(new Set(["first", "second"]));
+    expect(issuePaths).toContain("/_next/static/media/reader.woff2");
+    expect(issuePaths).not.toContain("/_next/static/media/older.webp");
+    expect(issuePaths).toContain("/assets/translated.svg");
+    expect(issuePaths).toContain("/assets/second.png");
+  });
+});
+
+test("reuses bundle artifacts and signs an index for the current deployment", async () => {
+  await fixture(async (_root, pagesDir, historyPath) => {
+    const { env, keys } = credentials();
+    const outputDir = join(pagesDir, "offline");
+    const options = { env, historyPath, outputDir, pagesDir };
+    const markerPath = join(pagesDir, ".well-known/howardism-content.json");
+    const bundles = await buildOffline(options);
+    const previousIndex = await Bun.file(join(outputDir, "index.json")).json();
+    const previousBundles = await Promise.all(
+      bundles.map((name) => readFile(join(outputDir, name)))
+    );
+    const marker = await Bun.file(markerPath).json();
+    const deployCommit = "d".repeat(40);
+    await writeFile(
+      markerPath,
+      JSON.stringify({ ...marker, applicationCommit: deployCommit })
+    );
+    await rm(historyPath);
+
+    expect(await buildOffline({ ...options, indexOnly: true })).toEqual([]);
+    expect(
+      await Promise.all(bundles.map((name) => readFile(join(outputDir, name))))
+    ).toEqual(previousBundles);
+    const newIndex = await Bun.file(join(outputDir, "index.json")).json();
+    expect(newIndex.signature).not.toBe(previousIndex.signature);
+    expect(await verifyManifest(newIndex, keys)).toMatchObject({
+      appBuild: deployCommit,
+      release,
+      scope: "site",
+    });
+    const indexOnlyDir = join(pagesDir, "new-output", "offline");
+    expect(
+      await buildOffline({
+        ...options,
+        outputDir: indexOnlyDir,
+        indexOnly: true,
+      })
+    ).toEqual([]);
+    expect(await readdir(indexOnlyDir)).toEqual(["index.json"]);
+  });
+});
+
+test("an empty history removes stale local archives and still prepares a Pages index", async () => {
+  await fixture(async (root, pagesDir, historyPath) => {
+    const { env, keys } = credentials();
+    const options = {
+      cwd: root,
+      env: {
+        ...env,
+        GITHUB_REPOSITORY: "owner/blog",
+        GITHUB_OUTPUT: join(root, "outputs"),
+      },
+    };
+    const output = join(pagesDir, "offline");
+    await mkdir(output);
+    await writeFile(join(output, "howardism-4-markdown.zip"), "stale");
+    await writeFile(join(output, "other.zip"), "keep");
+    await writeFile(historyPath, JSON.stringify(EMPTY_RELEASE_HISTORY));
+
+    const local = Bun.spawnSync(
+      [process.execPath, resolve(import.meta.dir, "build.ts")],
+      options
+    );
+    expect(local.stderr.toString()).toBe("");
+    expect(local.exitCode).toBe(0);
+    expect((await readdir(output)).sort()).toEqual([
+      "howardism-full.howardism",
+      "index.json",
+      "other.zip",
+    ]);
+
+    await rm(output, { recursive: true });
+    const pages = Bun.spawnSync(
+      [process.execPath, resolve(import.meta.dir, "releases.ts")],
+      options
+    );
+    expect(pages.stderr.toString()).toBe("");
+    expect(pages.exitCode).toBe(0);
+    expect(await readdir(output)).toEqual(["index.json"]);
+    expect(await Bun.file(options.env.GITHUB_OUTPUT).exists()).toBe(false);
+    expect(
+      await verifyManifest(
+        await Bun.file(join(output, "index.json")).json(),
+        keys
+      )
+    ).toMatchObject({ scope: "site" });
   });
 });
 
@@ -298,7 +393,10 @@ test("requires explicit sample opt-in, validates its marker, and blocks producti
     );
 
     await writeFile(markerPath, JSON.stringify(marker));
-    expect(await buildOffline(sampleOptions)).toContain("site.howardism");
+    await writeFile(historyPath, JSON.stringify(EMPTY_RELEASE_HISTORY));
+    expect(await buildOffline(sampleOptions)).toEqual([
+      "howardism-full.howardism",
+    ]);
     const index = await Bun.file(join(pagesDir, "offline/index.json")).json();
     expect(await verifyManifest(index, keys)).toMatchObject({
       appBuild,

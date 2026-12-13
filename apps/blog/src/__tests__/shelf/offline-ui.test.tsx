@@ -19,7 +19,7 @@ import {
 import { ArchiveDownload } from "@/app/(blog)/archive/archives-links";
 import { ShelfOffline } from "@/app/(blog)/shelf/shelf-offline";
 import { SaveOfflineButton } from "@/components/offline-actions";
-import { offlineBundleUrl, offlineKeys } from "@/lib/offline-keys";
+import { offlineKeys } from "@/lib/offline-keys";
 import * as offlineStore from "@/lib/offline-store";
 import { OFFLINE_EVENT, OFFLINE_WORKER_PATH } from "@/lib/offline-worker";
 import { resetReadingStoreCache } from "@/lib/reading-store";
@@ -92,7 +92,7 @@ describe("offline reading UI", () => {
       <>
         <SaveOfflineButton slug="alpha" />
         <SaveOfflineButton slugs={["alpha", "beta"]} />
-        <ArchiveDownload />
+        <ArchiveDownload full local no={18} />
       </>
     );
     expect(screen.queryByRole("button")).toBeNull();
@@ -141,13 +141,14 @@ describe("offline reading UI", () => {
     expect(save).toHaveBeenCalledWith("alpha");
   });
 
-  it("saves release slugs directly and renders only the full archive download", async () => {
+  it("saves release slugs and links to the issue, Markdown and full downloads", async () => {
     enableOffline();
     const save = spyOn(offlineStore, "saveOfflineMany").mockResolvedValue();
     render(
       <>
         <SaveOfflineButton slugs={["alpha", "beta"]} />
-        <ArchiveDownload />
+        <ArchiveDownload full local no={18} />
+        <ArchiveDownload local no={18} />
       </>
     );
 
@@ -157,12 +158,89 @@ describe("offline reading UI", () => {
       await screen.findByText("This release is saved offline.")
     ).toBeTruthy();
     expect(save).toHaveBeenCalledWith(["alpha", "beta"]);
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(
+      screen
+        .getByRole("link", { name: "Download issue 18" })
+        .getAttribute("href")
+    ).toBe("/offline/issue-18.howardism");
+    expect(
+      screen
+        .getByRole("link", { name: "Markdown ZIP · Issue 18" })
+        .getAttribute("href")
+    ).toBe("/offline/howardism-18-markdown.zip");
     expect(
       screen
         .getByRole("link", { name: "Download full archive" })
         .getAttribute("href")
-    ).toBe(offlineBundleUrl("site"));
+    ).toBe("/offline/howardism-full.howardism");
+  });
+
+  it("uses deployed download URLs and hides unavailable signed bundles", async () => {
+    enableOffline();
+    const base = "https://github.com/owner/blog/releases/download";
+    const sha256 = "f".repeat(64);
+    const download = (tag: string, name: string) => ({
+      name,
+      url: `${base}/${tag}/${name}`,
+      bytes: 100,
+      sha256,
+    });
+    const latest = download("content-18-400-2", "howardism-full.howardism");
+    const older = download("content-17-390-1", "howardism-17-markdown.zip");
+    globalThis.fetch = mock(() =>
+      Promise.resolve(
+        Response.json({
+          schemaVersion: 1,
+          current: {
+            no: 18,
+            releaseSha256: sha256,
+            counts: { en: 1, "zh-TW": 0, images: 1 },
+          },
+          releases: [
+            {
+              no: 17,
+              date: "2026-10-01",
+              new: [],
+              revised: [],
+              downloads: [older],
+            },
+            {
+              no: 18,
+              date: "2026-11-01",
+              new: [],
+              revised: [],
+              downloads: [latest],
+            },
+          ],
+        })
+      )
+    ) as unknown as typeof fetch;
+    render(
+      <>
+        <ArchiveDownload base={base} no={17} />
+        <ArchiveDownload base={base} local no={18} />
+        <ArchiveDownload base={base} full local no={18} />
+      </>
+    );
+
+    expect(
+      (
+        await screen.findByRole("link", { name: "Download full archive" })
+      ).getAttribute("href")
+    ).toBe(latest.url);
+    expect(
+      screen
+        .getByRole("link", { name: "Markdown ZIP · Issue 17" })
+        .getAttribute("href")
+    ).toBe(older.url);
+    expect(
+      screen.queryByRole("link", { name: "Download issue 17" })
+    ).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Download issue 18" })
+    ).toBeNull();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
 
   it("disables save, import and export when SubtleCrypto is unavailable", () => {

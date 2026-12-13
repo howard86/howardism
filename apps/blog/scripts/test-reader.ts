@@ -13,7 +13,7 @@ async function run(script: string[], extra: Record<string, string> = {}) {
       ...process.env,
       DEPLOY_TARGET: "pages",
       NEXT_PUBLIC_OFFLINE_KEYS: keys,
-      NEXT_PUBLIC_OFFLINE_BUNDLES: "/offline",
+      NEXT_PUBLIC_OFFLINE_BUNDLES: "",
       ...extra,
     },
     stdout: "inherit",
