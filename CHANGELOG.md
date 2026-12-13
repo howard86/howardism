@@ -1,3 +1,10 @@
+# [v2.54.0](https://github.com/howard86/howardism/compare/v2.53.1...v2.54.0) (2026-12-13)
+
+## ✨ New Features
+
+- [`3a634968`](https://github.com/howard86/howardism/commit/3a634968) feat(blog): show the two newest issues on the homepage
+- [`5ba9ffbc`](https://github.com/howard86/howardism/commit/5ba9ffbc) feat(blog): replace monthly archives with a release archive
+
 # [v2.53.1](https://github.com/howard86/howardism/compare/v2.53.0...v2.53.1) (2026-12-12)
 
 ## 🐛 Bug Fixes
