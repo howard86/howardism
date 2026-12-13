@@ -44,7 +44,7 @@ export default function ShelfPage() {
             className="text-brand hover:text-foreground mt-4 inline-block font-mono text-[11px] tracking-[0.16em] uppercase transition-colors"
             href="/archive"
           >
-            Monthly archive →
+            Release archive →
           </InternalLink>
         </>
       }

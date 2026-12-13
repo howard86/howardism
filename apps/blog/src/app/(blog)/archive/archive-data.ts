@@ -4,9 +4,9 @@ import {
   isHiddenArticle,
   once,
 } from "../articles/service";
-import { buildMonthlyArchive } from "./monthly-archive";
+import { buildReleaseArchive } from "./release-archive";
 
-export const getMonthlyArchive = once(async () => {
+export const getReleaseArchive = once(async () => {
   const [{ entities, ids }, { releases }] = await Promise.all([
     getArticles(),
     getReleaseHistory(),
@@ -17,5 +17,5 @@ export const getMonthlyArchive = once(async () => {
       return article && !isHiddenArticle(article.meta, true);
     })
   );
-  return { entities, months: buildMonthlyArchive(releases, publicSlugs) };
+  return { entities, releases: buildReleaseArchive(releases, publicSlugs) };
 });

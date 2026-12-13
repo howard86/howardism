@@ -1,28 +1,123 @@
 import type { Metadata } from "next";
 
-import { InternalLink } from "@/components/internal-link";
+import { SaveOfflineButton } from "@/components/offline-actions";
 import { env } from "@/config/env";
+import { formatDateShort } from "@/utils/time";
 
 import { PlatePage } from "../_shell/plate-page";
+import { IndexRow } from "../articles/index-row";
+import { RECENT_RELEASE_COUNT } from "../articles/release-view";
+import type { ArticleEntity } from "../articles/service";
 import { baseOpenGraph, baseTwitter, feedAlternates } from "../shared-metadata";
-import { getMonthlyArchive } from "./archive-data";
 import { ArchiveDownload } from "./archives-links";
-import { formatArchiveMonth } from "./monthly-archive";
+import type { ArchiveRelease } from "./release-archive";
 
 const ARCHIVE_URL = `${env.NEXT_PUBLIC_DOMAIN_NAME}/archive`;
-const DESCRIPTION = "Browse the articles published or revised each month.";
+const DESCRIPTION = "Browse the articles published or revised in each release.";
 
 export const archiveIndexMetadata: Metadata = {
-  title: "Monthly archive",
+  title: "Release archive",
   description: DESCRIPTION,
   alternates: { canonical: ARCHIVE_URL, types: feedAlternates },
   openGraph: { ...baseOpenGraph, url: ARCHIVE_URL },
   twitter: baseTwitter,
 };
 
-export async function ArchiveIndex() {
-  const { months } = await getMonthlyArchive();
+type ArticleEntities = Record<string, ArticleEntity | undefined>;
 
+function ReleaseArticles({
+  entities,
+  revisedDate,
+  slugs,
+  title,
+}: {
+  entities: ArticleEntities;
+  revisedDate?: string;
+  slugs: string[];
+  title: string;
+}) {
+  const articles = slugs
+    .map((slug) => entities[slug])
+    .filter((article) => article !== undefined);
+  if (articles.length === 0) {
+    return null;
+  }
+  return (
+    <div className="mt-5">
+      <h3 className="font-display text-foreground mb-3 text-xl font-medium">
+        {title}
+      </h3>
+      <ul>
+        {articles.map((article, index) => (
+          <IndexRow
+            accent="var(--brand)"
+            article={article}
+            density="compact"
+            key={article.slug}
+            ordinal={index + 1}
+            revisedDate={revisedDate}
+            showChips={false}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ReleaseSummary({ release }: { release: ArchiveRelease }) {
+  return (
+    <span className="text-foreground-subtle font-mono text-xs">
+      <time dateTime={release.date}>{formatDateShort(release.date)}</time> ·{" "}
+      {release.added.length} new · {release.revised.length} revised
+    </span>
+  );
+}
+
+function FullRelease({
+  entities,
+  release,
+}: {
+  entities: ArticleEntities;
+  release: ArchiveRelease;
+}) {
+  const { added, date, no, revised } = release;
+  const slugs = [...added, ...revised];
+  return (
+    <section
+      className="border-border mt-9 border-t pt-5"
+      data-release-number={no}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <h2 className="font-display text-foreground text-2xl font-medium">
+          Issue {no}
+        </h2>
+        <ReleaseSummary release={release} />
+      </div>
+      {slugs.length > 0 && (
+        <div className="mt-3">
+          <SaveOfflineButton slugs={slugs} />
+        </div>
+      )}
+      <ReleaseArticles entities={entities} slugs={added} title="New articles" />
+      <ReleaseArticles
+        entities={entities}
+        revisedDate={date}
+        slugs={revised}
+        title="Revised articles"
+      />
+    </section>
+  );
+}
+
+export function ArchiveIndex({
+  entities,
+  releases,
+}: {
+  entities: ArticleEntities;
+  releases: ArchiveRelease[];
+}) {
+  const recent = releases.slice(0, RECENT_RELEASE_COUNT);
+  const older = releases.slice(RECENT_RELEASE_COUNT);
   return (
     <PlatePage
       eyebrowEnd="Plate IV · Archive"
@@ -37,32 +132,37 @@ export async function ArchiveIndex() {
         </>
       }
       plate="shelf"
-      title="Monthly archive"
+      title="Release archive"
       width="index"
     >
-      {months.length === 0 ? (
+      {releases.length === 0 && (
         <p className="text-muted-foreground mt-9">
-          No monthly releases are available yet.
+          No releases are available yet.
         </p>
-      ) : (
-        <ul className="border-border mt-9 border-b">
-          {months.map(({ month, added, revised }) => (
-            <li
-              className="border-border flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 border-t py-4"
-              key={month}
-            >
-              <InternalLink
-                className="font-display text-foreground hover:text-brand text-xl transition-colors"
-                href={`/archive/${month}`}
+      )}
+      {recent.map((release) => (
+        <FullRelease entities={entities} key={release.no} release={release} />
+      ))}
+      {older.length > 0 && (
+        <section className="mt-9">
+          <h2 className="font-display text-foreground mb-3 text-2xl font-medium">
+            Older releases
+          </h2>
+          <ul className="border-border border-b">
+            {older.map((release) => (
+              <li
+                className="border-border flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 border-t py-4"
+                data-release-number={release.no}
+                key={release.no}
               >
-                <time dateTime={month}>{formatArchiveMonth(month)}</time>
-              </InternalLink>
-              <span className="text-foreground-subtle font-mono text-xs">
-                {added.length} new · {revised.length} revised
-              </span>
-            </li>
-          ))}
-        </ul>
+                <span className="font-display text-foreground text-xl">
+                  Issue {release.no}
+                </span>
+                <ReleaseSummary release={release} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </PlatePage>
   );

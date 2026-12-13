@@ -3,7 +3,7 @@ import { DomainDot } from "@/components/howardism/domain-dot";
 import { formatDateShort } from "@/utils/time";
 import type {
   ArticleEntity,
-  LatestRelease,
+  ReleaseIssue,
   WikiSource,
 } from "./articles/service";
 import { formatAuthors } from "./desk";
@@ -26,7 +26,8 @@ type SourceInfo = Pick<
 interface ThisIssueProps {
   /** Visible articles, keyed by slug. */
   entities: Record<string, ArticleEntity | undefined>;
-  release: LatestRelease;
+  previous?: boolean;
+  release: ReleaseIssue;
   /** Wiki sources by title, for kind/author/url/refs. */
   sources: ReadonlyMap<string, SourceInfo>;
 }
@@ -104,7 +105,7 @@ function SourceBlock({
   entities,
 }: {
   entities: ThisIssueProps["entities"];
-  group: LatestRelease["groups"][number];
+  group: ReleaseIssue["groups"][number];
   info: SourceInfo | undefined;
 }) {
   const when = formatWhen(info?.published);
@@ -166,11 +167,16 @@ function SourceBlock({
 }
 
 /**
- * "This issue" — what the latest release changed, filed under the source each
+ * What a recent release changed, filed under the source each
  * note gained. The overflow sources sit behind a `<details>` so the section
  * stays a static, script-free render.
  */
-export function ThisIssue({ release, entities, sources }: ThisIssueProps) {
+export function ThisIssue({
+  release,
+  entities,
+  previous = false,
+  sources,
+}: ThisIssueProps) {
   const { entry, groups, upkeep, newSlugs, revisedSlugs } = release;
   const head = groups.slice(0, VISIBLE_SOURCES);
   const tail = groups.slice(VISIBLE_SOURCES);
@@ -184,15 +190,24 @@ export function ThisIssue({ release, entities, sources }: ThisIssueProps) {
   );
 
   return (
-    <section className="border-border px-gutter border-b py-10">
+    <section
+      className="border-border px-gutter border-b py-10"
+      data-release-number={entry.no}
+    >
       <div className="grid grid-cols-1 gap-x-11 gap-y-8 lg:grid-cols-[180px_1fr]">
         <div>
           <div className="text-brand font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase">
             Plate · {String(entry.no).padStart(2, "0")}
           </div>
           <h2 className="font-display text-foreground mt-2 text-[clamp(30px,4vw,40px)] leading-[1.04] font-normal tracking-[-0.022em]">
-            This <em className="text-brand italic">issue.</em>
+            {previous ? "Previous" : "This"}{" "}
+            <em className="text-brand italic">issue.</em>
           </h2>
+          {previous ? (
+            <time className={META_CLASS} dateTime={entry.date}>
+              {formatDateShort(entry.date)}
+            </time>
+          ) : null}
           <p className="font-body text-muted-foreground mt-1.5 max-w-[240px] text-[15px] leading-[1.5]">
             What each source changed. One source usually files a note and
             rewrites the ones it touches.
