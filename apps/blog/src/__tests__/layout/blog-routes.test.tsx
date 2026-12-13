@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { ComponentProps, ReactNode } from "react";
-import { isValidElement } from "react";
+import { Children, isValidElement } from "react";
 import { PlatePage } from "@/app/(blog)/_shell/plate-page";
 import { BlogShell } from "@/app/(blog)/(layout)/blog-shell";
 import ZhArticle, {
@@ -18,6 +18,7 @@ import DomainIndex, {
   generateStaticParams as domainParams,
 } from "@/app/(blog)/articles/domain/[domain]/page";
 import ArticlesIndex from "@/app/(blog)/articles/page";
+import { getReleaseHistory } from "@/app/(blog)/articles/service";
 import KindIndex, {
   generateStaticParams as kindParams,
 } from "@/app/(blog)/articles/tag/[tag]/page";
@@ -31,6 +32,7 @@ import NotFound from "@/app/(blog)/not-found";
 import Home from "@/app/(blog)/page";
 import Questions from "@/app/(blog)/questions/page";
 import Shelf from "@/app/(blog)/shelf/page";
+import { ThisIssue } from "@/app/(blog)/this-issue";
 import AppRouteError from "@/app/error";
 import AppNotFound from "@/app/not-found";
 
@@ -116,6 +118,23 @@ describe("blog route shells", () => {
         Archive({ params: Promise.resolve({ month }) })
       ).rejects.toThrow("NEXT_NOT_FOUND");
     }
+  });
+
+  it("shows the newest two issues on the homepage in release order", async () => {
+    const { releases } = await getReleaseHistory();
+    const home = await Home();
+    const issues = Children.toArray(home.props.children).flatMap((child) =>
+      isValidElement<ComponentProps<typeof ThisIssue>>(child) &&
+      child.type === ThisIssue
+        ? [child.props.release.entry.no]
+        : []
+    );
+    expect(issues).toEqual(
+      releases
+        .slice(-2)
+        .reverse()
+        .map(({ no }) => no)
+    );
   });
 
   it("provides the shared shell outside the compare body", () => {

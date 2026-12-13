@@ -36,7 +36,12 @@ import translationsData from "@/data/translations.json";
 import wikiSourcesData from "@/data/wiki-sources.json";
 import { taggedHref } from "@/utils/tagged-href";
 import type { IssueGroups } from "./release-view";
-import { groupBySource, lastRevision, weeklyBars } from "./release-view";
+import {
+  groupBySource,
+  lastRevision,
+  RECENT_RELEASE_COUNT,
+  weeklyBars,
+} from "./release-view";
 
 export type ArticleTag = WikiTag;
 export type ArticleDomain = WikiDomain;
@@ -469,11 +474,7 @@ const releaseHistory = parseReleaseHistory(releaseHistoryData);
 
 export const getReleaseHistory = once(() => Promise.resolve(releaseHistory));
 
-/** Releases newest first, `n` at most. */
-export const getRecentReleases = (n: number): Promise<ReleaseEntry[]> =>
-  Promise.resolve(releaseHistory.releases.slice(-n).reverse());
-
-export interface LatestRelease {
+export interface ReleaseIssue {
   entry: ReleaseEntry;
   groups: IssueGroups["groups"];
   /** Visible slugs filed in this release. */
@@ -486,30 +487,23 @@ export interface LatestRelease {
   upkeep: string[];
 }
 
-/**
- * The latest release with its slugs narrowed to visible articles, its source
- * groups and upkeep list. `undefined` when the history has no releases (the
- * public sample profile), which is the page's cue to render history-free.
- */
-export const getLatestRelease = once(
-  async (): Promise<LatestRelease | undefined> => {
-    const entry = releaseHistory.releases.at(-1);
-    if (!entry) {
-      return undefined;
-    }
-    const visible = await getVisibleArticles();
-    const isVisible = (slug: string) => visible.entities[slug] !== undefined;
+export const getRecentIssues = once(async (): Promise<ReleaseIssue[]> => {
+  const { releases } = releaseHistory;
+  const recent = releases.slice(-RECENT_RELEASE_COUNT).reverse();
+  const visible = await getVisibleArticles();
+  const isVisible = (slug: string) => visible.entities[slug] !== undefined;
+  return recent.map((entry, index) => {
     const { groups, upkeep } = groupBySource(entry, isVisible);
     return {
       entry,
       groups,
       newSlugs: entry.new.filter(isVisible),
-      prevDate: releaseHistory.releases.at(-2)?.date,
+      prevDate: releases.at(-index - 2)?.date,
       revisedSlugs: entry.revised.filter(isVisible),
       upkeep,
     };
-  }
-);
+  });
+});
 
 export interface NoteActivity {
   /** First published in the latest release. */

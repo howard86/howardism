@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import type { ArticleEntity, LatestRelease } from "./articles/service";
+import type { ArticleEntity, ReleaseIssue } from "./articles/service";
 import { ThisIssue } from "./this-issue";
 
 const entity = (slug: string): ArticleEntity =>
@@ -10,7 +10,7 @@ const entity = (slug: string): ArticleEntity =>
     meta: { title: `Title ${slug}`, domain: "agent-systems", tag: "Concept" },
   }) as unknown as ArticleEntity;
 
-const release = (sources: number): LatestRelease => ({
+const release = (sources: number): ReleaseIssue => ({
   entry: {
     date: "2026-11-01",
     new: ["n1"],

@@ -3,6 +3,8 @@ import type {
   ReleaseEntry,
 } from "@howardism/article-contract/manifests/release-history";
 
+export const RECENT_RELEASE_COUNT = 2;
+
 /**
  * Pure derivations over the release-history manifest. They take plain data (no
  * manifest import, no `server-only`) so they can be unit-tested directly; the

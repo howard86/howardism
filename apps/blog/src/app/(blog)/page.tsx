@@ -9,15 +9,16 @@ import { DOMAIN_META, DOMAIN_ORDER } from "./articles/domain-meta";
 import {
   domainIssueStats,
   latestActivityMs,
+  RECENT_RELEASE_COUNT,
   recentSources,
   sortByActivity,
 } from "./articles/release-view";
 import type {
   ArticleDomain,
   ArticleEntity,
-  LatestRelease,
   Normalise,
   NoteActivity,
+  ReleaseIssue,
   WikiSource,
 } from "./articles/service";
 import {
@@ -25,10 +26,9 @@ import {
   getDomainCounts,
   getDomainLeadSource,
   getDomainSparklines,
-  getLatestRelease,
   getNoteActivity,
   getNoteHistory,
-  getRecentReleases,
+  getRecentIssues,
   getVisibleArticles,
   getWikiSources,
 } from "./articles/service";
@@ -42,8 +42,6 @@ import { ThisIssue } from "./this-issue";
 const MIN_PLATE_COUNT = 6;
 /** With a release history, at most this many touched domains get a plate. */
 const MAX_ISSUE_PLATES = 6;
-/** Releases the desk draws its recently processed sources from. */
-const DESK_RELEASES = 3;
 const DESK_RECENT_LIMIT = 24;
 
 const pluralize = (n: number, word: string) =>
@@ -70,7 +68,7 @@ function planIssuePlates({
 }: {
   articlesByDomain: Record<ArticleDomain, ArticleEntity[]>;
   counts: Record<ArticleDomain, number>;
-  latest: LatestRelease;
+  latest: ReleaseIssue;
   sourceByTitle: ReadonlyMap<string, WikiSource>;
   visible: Normalise<ArticleEntity>;
 }): IssuePlan {
@@ -113,8 +111,7 @@ export default async function Home() {
     visible,
     leadSources,
     articlesByDomain,
-    latest,
-    recentReleases,
+    recentIssues,
   ] = await Promise.all([
     getDomainCounts(),
     getDomainSparklines(),
@@ -125,10 +122,10 @@ export default async function Home() {
       )
     ),
     getArticlesGroupedByDomain(),
-    getLatestRelease(),
-    getRecentReleases(DESK_RELEASES),
+    getRecentIssues(),
   ]);
 
+  const [latest] = recentIssues;
   const leadSourceByDomain = Object.fromEntries(leadSources);
 
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
@@ -169,13 +166,15 @@ export default async function Home() {
 
   const isVisible = (slug: string) => visible.entities[slug] !== undefined;
   const recent = latest
-    ? recentSources(recentReleases, isVisible, DESK_RECENT_LIMIT).map(
-        ({ title, no, touched }) => ({
-          no,
-          touched,
-          source: sourceByTitle.get(title) ?? { title, kind: "Source" },
-        })
-      )
+    ? recentSources(
+        recentIssues.map(({ entry }) => entry),
+        isVisible,
+        DESK_RECENT_LIMIT
+      ).map(({ title, no, touched }) => ({
+        no,
+        touched,
+        source: sourceByTitle.get(title) ?? { title, kind: "Source" },
+      }))
     : undefined;
 
   const intro = latest ? (
@@ -257,13 +256,15 @@ export default async function Home() {
           siteUrl: env.NEXT_PUBLIC_DOMAIN_NAME,
         })}
       />
-      {latest ? (
+      {recentIssues.map((release) => (
         <ThisIssue
           entities={visible.entities}
-          release={latest}
+          key={release.entry.no}
+          previous={release !== latest}
+          release={release}
           sources={sourceByTitle}
         />
-      ) : null}
+      ))}
       {featured.map((domain, index) => (
         <DomainPlate
           activity={activity}
@@ -286,7 +287,11 @@ export default async function Home() {
         />
       )}
 
-      <Desk recent={recent} recentSpan={DESK_RELEASES} sources={wikiSources} />
+      <Desk
+        recent={recent}
+        recentSpan={RECENT_RELEASE_COUNT}
+        sources={wikiSources}
+      />
     </PlatePage>
   );
 }
