@@ -1,3 +1,11 @@
+# [v2.55.1](https://github.com/howard86/howardism/compare/v2.55.0...v2.55.1) (2026-12-13)
+
+## 🐛 Bug Fixes
+
+- [`664bbe30`](https://github.com/howard86/howardism/commit/664bbe30) fix(ui): darken sepia subtle text to meet 4.5:1 contrast
+- [`468f9555`](https://github.com/howard86/howardism/commit/468f9555) fix(blog): show a focus ring on the find and questions search fields
+- [`3df4d950`](https://github.com/howard86/howardism/commit/3df4d950) fix(blog): give the exit focus mode button a 24px minimum target
+
 # [v2.55.0](https://github.com/howard86/howardism/compare/v2.54.1...v2.55.0) (2026-12-13)
 
 ## ✨ New Features
