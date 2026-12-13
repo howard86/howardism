@@ -13,7 +13,6 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
 import { ContentBuildMarkerSchema } from "@howardism/article-contract/manifests/content-release";
-import type { ReleaseHistoryManifest } from "@howardism/article-contract/manifests/release-history";
 import {
   parseReleaseHistory,
   RELEASE_HISTORY_MANIFEST,
@@ -34,7 +33,9 @@ const ASSET_REFERENCE =
   /\/(?:_next\/static\/media|assets)\/[^\s"'<>\\?#,&)]+/gu;
 const IMAGE = /\.(?:apng|avif|bmp|gif|ico|jpe?g|jxl|png|svg|tiff?|webp)$/iu;
 const RAW_MDX = /\.mdx$/iu;
-const MONTH_BUNDLE = /^\d{4}-(?:0[1-9]|1[0-2])\.howardism$/u;
+const GENERATED_BUNDLE =
+  /^(?:site|howardism-full|issue-[1-9]\d*|\d{4}-(?:0[1-9]|1[0-2]))\.howardism$/u;
+const FULL_BUNDLE = "howardism-full.howardism";
 const LOCALES = ["en", "zh-TW"] as const;
 const IO_CONCURRENCY = 8;
 
@@ -54,6 +55,7 @@ interface BuildOptions {
   allowSample?: boolean;
   env?: NodeJS.ProcessEnv;
   historyPath?: string;
+  indexOnly?: boolean;
   outputDir?: string;
   pagesDir?: string;
 }
@@ -143,8 +145,9 @@ async function articlePaths(
   const files = new Set(
     entries.filter((entry) => entry.isFile()).map(({ name }) => name)
   );
-  if (!(files.has("index.html") && files.has("index.txt"))) {
-    if (locale === "zh-TW" && !files.has("index.txt")) {
+  const hasFlight = files.has("index.txt") || files.has("__next._full.txt");
+  if (!(files.has("index.html") && hasFlight)) {
+    if (locale === "zh-TW" && !hasFlight) {
       return [];
     }
     throw new Error(`Missing exported article HTML or RSC payload at ${route}`);
@@ -239,26 +242,13 @@ function publishedSlugs(entries: z.infer<typeof shelfSchema>): Set<string> {
   return slugs;
 }
 
-function monthlySlugs(history: ReleaseHistoryManifest, published: Set<string>) {
-  const months = new Map<string, Set<string>>();
-  for (const release of history.releases) {
-    const month = release.date.slice(0, 7);
-    for (const slug of [...release.new, ...release.revised]) {
-      if (published.has(slug)) {
-        const slugs = months.get(month) ?? new Set<string>();
-        slugs.add(slug);
-        months.set(month, slugs);
-      }
-    }
-  }
-  return months;
-}
-
-function belongsToMonth({ slug, slugs }: OfflineFile, month: Set<string>) {
+function belongsToIssue({ slug, slugs }: OfflineFile, selected: Set<string>) {
   if (slug !== null) {
-    return month.has(slug);
+    return selected.has(slug);
   }
-  return !slugs || slugs.some((owner) => month.has(owner));
+  return (
+    selected.size > 0 && (!slugs || slugs.some((owner) => selected.has(owner)))
+  );
 }
 
 async function bundleObject(pagesDir: string, file: OfflineFile) {
@@ -307,6 +297,7 @@ async function writeBundle(
 export async function buildOffline({
   env = process.env,
   historyPath = resolve("apps/blog/src/data", RELEASE_HISTORY_MANIFEST),
+  indexOnly = false,
   pagesDir = resolve("apps/blog/out"),
   outputDir = join(pagesDir, "offline"),
   allowSample = env.OFFLINE_TEST_SAMPLE === "1",
@@ -330,10 +321,11 @@ export async function buildOffline({
     Bun.file(join(pagesDir, "shelf/manifest.json"))
       .json()
       .then((data) => shelfSchema.parse(data)),
-    Bun.file(historyPath).json().then(parseReleaseHistory),
+    indexOnly
+      ? undefined
+      : Bun.file(historyPath).json().then(parseReleaseHistory),
   ]);
   const published = publishedSlugs(shelf);
-  const months = monthlySlugs(history, published);
   const files = await collectFiles(pagesDir, published);
   const site: OfflineManifest = {
     appBuild: marker.applicationCommit,
@@ -354,46 +346,50 @@ export async function buildOffline({
     );
   }
 
+  await mkdir(dirname(outputDir), { recursive: true });
   const staging = await mkdtemp(join(dirname(outputDir), ".offline-"));
   try {
-    const siteBundle = "site.howardism";
-    await writeBundle(join(staging, siteBundle), pagesDir, signed, files);
-    const monthBundles = await runWithConcurrency(
-      [...months].sort(([left], [right]) => left.localeCompare(right)),
-      1,
-      async ([month, selected]) => {
-        const monthlyFiles = files.filter((file) =>
-          belongsToMonth(file, selected)
+    const bundles: string[] = [];
+    if (!indexOnly) {
+      await writeBundle(join(staging, FULL_BUNDLE), pagesDir, signed, files);
+      bundles.push(FULL_BUNDLE);
+      const latest = history?.releases.at(-1);
+      if (latest) {
+        const selected = new Set(
+          [...latest.new, ...latest.revised].filter((slug) =>
+            published.has(slug)
+          )
+        );
+        const issueFiles = files.filter((file) =>
+          belongsToIssue(file, selected)
         );
         const manifest = await signManifest(
-          { ...site, files: monthlyFiles, scope: `month:${month}` },
+          { ...site, files: issueFiles, scope: `issue:${latest.no}` },
           privateKey
         );
         await verifyManifest(manifest, keys);
-        const name = `${month}.howardism`;
-        await writeBundle(
-          join(staging, name),
-          pagesDir,
-          manifest,
-          monthlyFiles
-        );
-        return name;
+        const name = `issue-${latest.no}.howardism`;
+        await writeBundle(join(staging, name), pagesDir, manifest, issueFiles);
+        bundles.push(name);
       }
-    );
-    const bundles = [siteBundle, ...monthBundles];
+    }
     await writeFile(join(staging, "index.json"), `${JSON.stringify(signed)}\n`);
 
     await mkdir(outputDir, { recursive: true });
     await runWithConcurrency(bundles, 1, (name) =>
       rename(join(staging, name), join(outputDir, name))
     );
-    const stale = (await directoryEntries(outputDir)).filter(
-      (entry) =>
-        entry.isFile() &&
-        MONTH_BUNDLE.test(entry.name) &&
-        !bundles.includes(entry.name)
-    );
-    await runWithConcurrency(stale, 1, ({ name }) => rm(join(outputDir, name)));
+    if (!indexOnly) {
+      const stale = (await directoryEntries(outputDir)).filter(
+        (entry) =>
+          entry.isFile() &&
+          GENERATED_BUNDLE.test(entry.name) &&
+          !bundles.includes(entry.name)
+      );
+      await runWithConcurrency(stale, 1, ({ name }) =>
+        rm(join(outputDir, name))
+      );
+    }
     await rename(join(staging, "index.json"), join(outputDir, "index.json"));
     return bundles;
   } finally {

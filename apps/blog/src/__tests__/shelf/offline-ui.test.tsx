@@ -92,7 +92,7 @@ describe("offline reading UI", () => {
       <>
         <SaveOfflineButton slug="alpha" />
         <SaveOfflineButton slugs={["alpha", "beta"]} />
-        <ArchiveDownload />
+        <ArchiveDownload full no={18} />
       </>
     );
     expect(screen.queryByRole("button")).toBeNull();
@@ -141,13 +141,14 @@ describe("offline reading UI", () => {
     expect(save).toHaveBeenCalledWith("alpha");
   });
 
-  it("saves release slugs directly and renders only the full archive download", async () => {
+  it("saves release slugs and links to the issue, Markdown and full downloads", async () => {
     enableOffline();
     const save = spyOn(offlineStore, "saveOfflineMany").mockResolvedValue();
     render(
       <>
         <SaveOfflineButton slugs={["alpha", "beta"]} />
-        <ArchiveDownload />
+        <ArchiveDownload full no={18} />
+        <ArchiveDownload no={18} />
       </>
     );
 
@@ -157,12 +158,22 @@ describe("offline reading UI", () => {
       await screen.findByText("This release is saved offline.")
     ).toBeTruthy();
     expect(save).toHaveBeenCalledWith(["alpha", "beta"]);
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(
+      screen
+        .getByRole("link", { name: "Download issue 18" })
+        .getAttribute("href")
+    ).toBe(offlineBundleUrl(18, "issue-18.howardism"));
+    expect(
+      screen
+        .getByRole("link", { name: "Markdown ZIP · Issue 18" })
+        .getAttribute("href")
+    ).toBe(offlineBundleUrl(18, "howardism-18-markdown.zip"));
     expect(
       screen
         .getByRole("link", { name: "Download full archive" })
         .getAttribute("href")
-    ).toBe(offlineBundleUrl("site"));
+    ).toBe(offlineBundleUrl(18, "howardism-full.howardism"));
   });
 
   it("disables save, import and export when SubtleCrypto is unavailable", () => {

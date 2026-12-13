@@ -16,8 +16,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     outputs:
       bundle_tag: ${{ steps.bundles.outputs.tag }}
+      create: ${{ steps.bundles.outputs.create }}
     environment: github-pages
     runs-on: ubuntu-latest
     permissions:
@@ -30,7 +32,7 @@ jobs:
       CONTENT_PROFILE: full
       VERCEL_ENV: production
       NEXT_PUBLIC_OFFLINE_KEYS: ${{ vars.OFFLINE_PUBLIC_KEYS }}
-      NEXT_PUBLIC_OFFLINE_BUNDLES: https://github.com/${{ github.repository }}/releases/download/offline-${{ github.run_id }}-${{ github.run_attempt }}
+      NEXT_PUBLIC_OFFLINE_BUNDLES: https://github.com/${{ github.repository }}/releases/download
       R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
       R2_BUCKET: ${{ vars.R2_BUCKET }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -48,6 +50,14 @@ jobs:
           if [ -n "$GA_MEASUREMENT_ID" ]; then
             echo "NEXT_PUBLIC_GA_MEASUREMENT_ID=$GA_MEASUREMENT_ID" >> "$GITHUB_ENV"
           fi
+      - name: Identify published issue downloads
+        if: env.NEXT_PUBLIC_OFFLINE_KEYS != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          issues=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | .tag_name | select(test("^content-[1-9][0-9]*$"))' | paste -sd, -)
+          echo "OFFLINE_ISSUES=$issues" >> "$GITHUB_ENV"
       # Deploys build clean: no caches.
       - uses: ./.github/actions/static-export
         with:
@@ -56,23 +66,19 @@ jobs:
       - name: Build offline reader
         id: reader
         run: bun apps/blog/scripts/build-worker.ts
-      - name: Sign published reader files
+      - name: Prepare content edition
         id: bundles
-        if: steps.reader.outputs.enabled == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           OFFLINE_PRIVATE_KEY: ${{ secrets.OFFLINE_PRIVATE_KEY }}
           OFFLINE_PUBLIC_KEYS: ${{ vars.OFFLINE_PUBLIC_KEYS }}
           OFFLINE_KID: ${{ vars.OFFLINE_KID }}
-        run: |
-          bun apps/cli/src/offline/build.ts
-          mkdir reader-bundles
-          mv apps/blog/out/offline/*.howardism reader-bundles/
-          echo "tag=offline-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+        run: bun run content:edition
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: steps.reader.outputs.enabled == 'true'
         with:
           name: reader-bundles
-          path: reader-bundles/*.howardism
+          path: reader-bundles/
           if-no-files-found: error
           compression-level: 0
       # The action drops dotfiles by default, which loses the
@@ -144,6 +150,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: reader-bundles
@@ -152,8 +165,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.bundle_tag }}
-        run: |
-          gh release create "$TAG" reader-bundles/*.howardism \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Offline reading · ${GITHUB_SHA:0:8}" --latest=false \
-            --notes "Import a month or the full site from the Shelf."
+          CREATE: ${{ needs.build.outputs.create }}
+        run: bun run content:edition publish
+  prune:
+    needs: [ build, deploy ]
+    if: needs.build.outputs.bundle_tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: reader-bundles
+          path: reader-bundles
+      - name: Retire superseded full snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.bundle_tag }}
+        run: bun run content:edition prune

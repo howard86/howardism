@@ -17,7 +17,7 @@ export interface OfflineManifest {
   kid: string;
   release: string;
   schemaVersion: 1;
-  scope: "site" | `month:${string}`;
+  scope: "site" | `month:${string}` | `issue:${number}`;
 }
 
 export interface SignedManifest {
@@ -34,6 +34,7 @@ export interface ReaderBundle {
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/u;
 const MONTH_SCOPE = /^month:\d{4}-(?:0[1-9]|1[0-2])$/u;
+const ISSUE_SCOPE = /^issue:[1-9]\d*$/u;
 const UNSAFE_PATH_CHARACTER = /[\\/?#%\p{Cc}\p{White_Space}]/u;
 const RAW_MDX = /\.mdx$/iu;
 const ED25519_SPKI_PREFIX = Uint8Array.of(
@@ -96,6 +97,14 @@ const monthScopeSchema = z.custom<`month:${string}`>(
   "Invalid offline month scope"
 );
 
+const issueScopeSchema = z.custom<`issue:${number}`>(
+  (value) =>
+    typeof value === "string" &&
+    ISSUE_SCOPE.test(value) &&
+    Number.isSafeInteger(Number(value.slice("issue:".length))),
+  "Invalid offline issue scope"
+);
+
 const offlineManifestSchema = z
   .strictObject({
     appBuild: z.string().min(1),
@@ -104,7 +113,7 @@ const offlineManifestSchema = z
     kid: z.string().min(1),
     release: z.string().min(1),
     schemaVersion: z.literal(1),
-    scope: z.union([z.literal("site"), monthScopeSchema]),
+    scope: z.union([z.literal("site"), monthScopeSchema, issueScopeSchema]),
   })
   .refine(
     ({ files }) => new Set(files.map(({ path }) => path)).size === files.length,
