@@ -60,6 +60,7 @@ function clearSigningKeys(): void {
 }
 
 beforeEach(() => {
+  resetEditionManifestCache();
   offlineKeys["edition-test"] = "test-key";
 });
 
