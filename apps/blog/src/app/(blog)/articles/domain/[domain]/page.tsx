@@ -113,7 +113,7 @@ export default async function DomainPage({ params }: DomainPageProps) {
       </p>
 
       {Moc ? (
-        <div className="prose max-w-none">
+        <div className="prose max-w-none" data-edition-article={mocSlug}>
           <Moc components={mocListingComponents()} />
         </div>
       ) : (
