@@ -1,3 +1,7 @@
+import {
+  DOMAIN_PAGE_BY_MOC,
+  MOC_BY_DOMAIN_PAGE,
+} from "@howardism/article-contract";
 import type {
   OfflineFile,
   SignedManifest,
@@ -14,6 +18,8 @@ const metadataPath = "/offline/.reader/state";
 const objectPath = "/offline/.reader/objects/";
 const articlePath =
   /^\/(?:(?<locale>zh-TW)\/)?articles\/(?<slug>[a-z0-9][a-z0-9-]*)\/(?:index\.(?:html|txt)|__next\.[^/]+\.txt)$/u;
+const domainPath =
+  /^(?<base>\/articles\/domain\/[a-z0-9-]+)\/(?:index\.(?:html|txt)|__next\.[^/]+\.txt)$/u;
 const sharedPath = /^\/(?:_next\/static|assets)\/.+$/u;
 const unsafeSegment = /[\\/?#%\p{Cc}\p{White_Space}]|\.mdx$/iu;
 const hashPattern = /^[a-f0-9]{64}$/u;
@@ -91,8 +97,8 @@ function url(path: string) {
   return `${globalThis.location.origin}${path}`;
 }
 
-function isOfflinePath(path: string): boolean {
-  if (!(articlePath.test(path) || sharedPath.test(path))) {
+function isOfflinePath(path: string, owner = articleOwner(path)): boolean {
+  if (!(owner || sharedPath.test(path))) {
     return false;
   }
   return path
@@ -113,6 +119,20 @@ function isOfflinePath(path: string): boolean {
     });
 }
 
+function articleOwner(
+  path: string
+): { slug: string; locale: string } | undefined {
+  const match = articlePath.exec(path)?.groups;
+  if (match) {
+    return { slug: match.slug, locale: match.locale ?? "en" };
+  }
+  const domain = domainPath.exec(path)?.groups;
+  const slug = domain && MOC_BY_DOMAIN_PAGE.get(domain.base);
+  if (slug) {
+    return { slug, locale: "en" };
+  }
+}
+
 function groupFile(
   groups: Map<string, OfflineFile[]>,
   key: string,
@@ -127,15 +147,11 @@ function groupFile(
 }
 
 function addFile(result: Catalog, file: OfflineFile) {
-  const match = articlePath.exec(file.path)?.groups;
-  if (!isOfflinePath(file.path)) {
+  const match = articleOwner(file.path);
+  if (!isOfflinePath(file.path, match)) {
     throw new Error(`Invalid offline path: ${file.path}`);
   }
-  if (
-    match &&
-    file.slug === match.slug &&
-    file.locale === (match.locale ?? "en")
-  ) {
+  if (match && file.slug === match.slug && file.locale === match.locale) {
     groupFile(result.articles, file.slug, file);
     return;
   }
@@ -618,11 +634,21 @@ export function offlineResponse(
   });
 }
 
-export async function listOffline(): Promise<
-  { slug: string; archived: boolean }[]
-> {
-  const { state } = await readState(await caches.open(cacheName));
+export async function listOffline({
+  canonicalMaps = false,
+} = {}): Promise<{ slug: string; archived: boolean }[]> {
+  const { catalogs, state } = await readState(await caches.open(cacheName));
   return Object.entries(state.articles)
+    .filter(([slug, { source }]) => {
+      const domain = DOMAIN_PAGE_BY_MOC.get(slug);
+      return (
+        !(canonicalMaps && domain) ||
+        catalogs
+          .get(source)
+          ?.articles.get(slug)
+          ?.some(({ path }) => path === `${domain}/index.html`)
+      );
+    })
     .map(([slug, { archived }]) => ({ archived, slug }))
     .sort((left, right) => left.slug.localeCompare(right.slug));
 }

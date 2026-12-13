@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, mock, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -34,7 +34,7 @@ const edition = EditionManifestSchema.parse({
   current: {
     no: 2,
     releaseSha256: digest,
-    publication: { tag, signingKey },
+    publication: { bundleVersion: 2, tag, signingKey },
     counts: { en: 1, "zh-TW": 1, images: 1 },
   },
   releases: [
@@ -176,29 +176,106 @@ test("only a verified replacement allows the previous snapshot to be removed", (
   ).toThrow("Missing published issue");
 });
 
-test("reuses only a trusted full snapshot for the pinned digest", () => {
+function withChecksums(release: typeof current, sums: string) {
+  return {
+    ...release,
+    assets: [
+      ...release.assets,
+      { name: "edition.json", size: 100, digest: `sha256:${digest}` },
+      {
+        name: "SHA256SUMS",
+        size: Buffer.byteLength(sums),
+        digest: `sha256:${sha256(sums)}`,
+      },
+    ],
+  };
+}
+
+const validSums = [
+  ...downloads.map(({ name }) => `${digest}  ${name}`),
+  `${digest}  edition.json`,
+].join("\n");
+
+test("reuses only a trusted current-version snapshot for the pinned digest after verifying its checksums", async () => {
   const trusted = new Set([signingKey]);
-  const published = [{ release: current, edition }];
-  expect(planEdition(published, 2, digest, trusted).reused).toBe(edition);
-  expect(planEdition(published, 2, signingKey, trusted).reused).toBeUndefined();
-  expect(planEdition(published, 1, digest, trusted).reused).toBeUndefined();
+  const load = mock(() => Promise.resolve(validSums));
+  const published = [{ release: withChecksums(current, validSums), edition }];
   expect(
-    planEdition(
-      [
-        {
-          edition,
-          release: { ...current, assets: current.assets.slice(0, 2) },
-        },
-      ],
-      2,
-      digest,
-      trusted
+    (await planEdition(published, 2, signingKey, trusted, load)).reused
+  ).toBeUndefined();
+  expect(
+    (await planEdition(published, 1, digest, trusted, load)).reused
+  ).toBeUndefined();
+  expect(
+    (
+      await planEdition(
+        [
+          {
+            edition,
+            release: { ...current, assets: current.assets.slice(0, 2) },
+          },
+        ],
+        2,
+        digest,
+        trusted,
+        load
+      )
     ).reused
   ).toBeUndefined();
 
-  const rotated = planEdition(published, 2, digest, new Set());
+  const rotated = await planEdition(published, 2, digest, new Set(), load);
   expect(rotated.reused).toBeUndefined();
   expect(rotated.prior[0]?.releases[0]?.downloads).toEqual([downloads[1]]);
+  const legacy = {
+    ...edition,
+    current: { ...edition.current, publication: { signingKey, tag } },
+  };
+  expect(
+    (
+      await planEdition(
+        [{ release: published[0].release, edition: legacy }],
+        2,
+        digest,
+        trusted,
+        load
+      )
+    ).reused
+  ).toBeUndefined();
+  expect(load).not.toHaveBeenCalled();
+  expect((await planEdition(published, 2, digest, trusted, load)).reused).toBe(
+    edition
+  );
+  expect(load).toHaveBeenCalledTimes(1);
+});
+
+test("skips missing or invalid checksums and keeps historical downloads eligible", async () => {
+  const trusted = new Set([signingKey]);
+  const badSums = `${digest}  edition.json\n`;
+  const bad = withChecksums(current, badSums);
+  const load = mock(() => Promise.resolve(badSums));
+  const invalid = [
+    { edition, release: current },
+    { edition, release: bad },
+  ];
+  const result = await planEdition(invalid, 2, digest, trusted, load);
+  expect(result.reused).toBeUndefined();
+  expect(result.prior).toEqual([edition, edition]);
+  expect(load).toHaveBeenCalledTimes(1);
+
+  const good = withChecksums(current, validSums);
+  const fallback = await planEdition(
+    [...invalid, { edition, release: good }],
+    2,
+    digest,
+    trusted,
+    (release) => Promise.resolve(release === good ? validSums : badSums)
+  );
+  expect(fallback.reused).toBe(edition);
+  await expect(
+    planEdition([{ edition, release: good }], 2, digest, trusted, () =>
+      Promise.reject(new Error("Network down"))
+    )
+  ).rejects.toThrow("Network down");
 });
 
 test("retry verifies published assets and resumes only missing draft uploads", () => {

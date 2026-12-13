@@ -71,7 +71,9 @@ jobs:
         id: verify
         run: |
           bun run --cwd apps/cli pages:verify --edition
-          echo "edition_sha=$(sha256sum apps/blog/out/edition.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          if [[ -f apps/blog/out/edition.json ]]; then
+            echo "edition_sha=$(sha256sum apps/blog/out/edition.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          fi
           echo "archive_sha=$(sha256sum apps/blog/out/archive/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: steps.bundles.outputs.tag != ''
@@ -160,10 +162,14 @@ jobs:
           ARCHIVE_SHA: ${{ needs.build.outputs.archive_sha }}
           BUNDLE_TAG: ${{ needs.build.outputs.bundle_tag }}
         run: |
+          args=(--archive "$ARCHIVE_SHA")
+          if [[ -n "$EDITION_SHA" ]]; then
+            args+=(--edition "$EDITION_SHA")
+          fi
           for delay in 0 5 10 20 40 80; do
             sleep "$delay"
             if bun run content:verify-deployment --url "$PAGE_URL" --commit "$GITHUB_SHA" \
-              --edition "$EDITION_SHA" --archive "$ARCHIVE_SHA" &&
+              "${args[@]}" &&
               { [[ -z "$BUNDLE_TAG" ]] || curl --fail --silent --show-error --location --head \
                 --max-time 30 --output /dev/null \
                 "https://github.com/$GITHUB_REPOSITORY/releases/download/$BUNDLE_TAG/howardism-full.howardism"; }; then

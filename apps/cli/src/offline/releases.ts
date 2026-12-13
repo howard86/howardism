@@ -192,28 +192,47 @@ interface PublishedEdition {
   release: Release;
 }
 
-export function planEdition(
+async function loadChecksums(repository: string, release: Release) {
+  return await $`gh release download ${release.tag_name} -R ${repository} -p SHA256SUMS -O -`.text();
+}
+
+export async function planEdition(
   published: PublishedEdition[],
   no: number,
   digest: string,
-  trustedKeys: ReadonlySet<string>
+  trustedKeys: ReadonlySet<string>,
+  loadSums: (release: Release) => Promise<string>
 ) {
   const trusted = (edition: EditionManifest) =>
     !!edition.current.publication &&
     trustedKeys.has(edition.current.publication.signingKey);
-  const reused = published.find(({ edition, release }) => {
+  const candidates = published.filter(({ edition, release }) => {
     if (
       edition.current.no !== no ||
       edition.current.releaseSha256 !== digest ||
-      !trusted(edition)
+      !trusted(edition) ||
+      edition.current.publication?.bundleVersion !== 2
     ) {
       return false;
     }
     const full = edition.releases
       .find((entry) => entry.no === no)
       ?.downloads.find(({ name }) => name === snapshot);
-    return !!full && matchesAsset(release, full.name, full.bytes, full.sha256);
-  })?.edition;
+    return (
+      full &&
+      matchesAsset(release, full.name, full.bytes, full.sha256) &&
+      release.assets.some(({ name }) => name === "SHA256SUMS")
+    );
+  });
+  const checked = await runWithConcurrency(
+    candidates,
+    4,
+    async ({ edition, release }) => {
+      const sums = await loadSums(release);
+      return validChecksums(release, edition, sums) ? edition : undefined;
+    }
+  );
+  const reused = checked.find((edition) => edition !== undefined);
   const prior = published.map(({ edition }) =>
     trusted(edition)
       ? edition
@@ -228,6 +247,19 @@ export function planEdition(
         }
   );
   return { prior, reused };
+}
+
+function validChecksums(
+  release: Release,
+  edition: EditionManifest,
+  sums: string
+) {
+  try {
+    checkSums(release, edition, sums);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function prepare(repository: string) {
@@ -256,11 +288,12 @@ async function prepare(repository: string) {
     release,
     edition: await readEdition(repository, release),
   }));
-  const { prior, reused } = planEdition(
+  const { prior, reused } = await planEdition(
     published,
     latest.no,
     releaseSha256,
-    new Set(Object.entries(keys).map(([kid, key]) => signingKey(kid, key)))
+    new Set(Object.entries(keys).map(([kid, key]) => signingKey(kid, key))),
+    (release) => loadChecksums(repository, release)
   );
   const previousPublication = reused?.current.publication;
   const create = !previousPublication;
@@ -277,6 +310,7 @@ async function prepare(repository: string) {
   } else {
     const kid = z.string().parse(process.env.OFFLINE_KID);
     publication = {
+      bundleVersion: 2,
       tag: `content-${latest.no}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`,
       signingKey: signingKey(kid, keys[kid]),
     };
@@ -428,8 +462,7 @@ async function publish(repository: string, prune: boolean) {
   ) {
     throw new Error(`Release digest mismatch for ${tag}`);
   }
-  const sums =
-    await $`gh release download ${tag} -R ${repository} -p SHA256SUMS -O -`.text();
+  const sums = await loadChecksums(repository, current);
   checkSums(current, edition, sums);
   if (!(prune && previous.length)) {
     return;

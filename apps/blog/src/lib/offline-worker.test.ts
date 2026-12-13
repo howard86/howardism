@@ -34,6 +34,21 @@ test.each([
   ["/articles/example", "/articles/example/index.html", true],
   ["/zh-TW/articles/example/", "/zh-TW/articles/example/index.html", true],
   ["/articles/example/index.html", "/articles/example/index.html", true],
+  [
+    "/articles/domain/agent-systems/",
+    "/articles/domain/agent-systems/index.html",
+    true,
+  ],
+  [
+    "/articles/domain/agent-systems.txt?_rsc=one",
+    "/articles/domain/agent-systems/index.txt",
+    true,
+  ],
+  [
+    "/articles/domain/agent-systems/__next._full.txt",
+    "/articles/domain/agent-systems/__next._full.txt",
+    true,
+  ],
   ["/articles/example.txt?_rsc=one", "/articles/example/index.txt", true],
   [
     "/zh-TW/articles/example/index.txt?_rsc=two",
@@ -98,6 +113,10 @@ test("recognizes article reads in both locales without matching route data", () 
   expect(articleSlug("/articles/example.txt")).toBeUndefined();
   expect(articleSlug("/articles/example/__next._tree.txt")).toBeUndefined();
   expect(articleSlug("/articles/tag/example/")).toBeUndefined();
+  expect(articleSlug("/articles/domain/agent-systems/")).toBe(
+    "moc-agent-systems"
+  );
+  expect(articleSlug("/articles/domain/syntheses/")).toBeUndefined();
 });
 
 test("serves signed RSC data before consulting the network", async () => {

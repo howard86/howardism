@@ -288,6 +288,61 @@ test("reuses bundle artifacts and signs an index for the current deployment", as
   });
 });
 
+test("signs a map's canonical page and payload with its issue and redirect", async () => {
+  await fixture(async (_root, pagesDir, historyPath) => {
+    const { env, keys } = credentials();
+    const slug = "moc-agent-systems";
+    const mapRoute = "/articles/domain/agent-systems";
+    const redirect = `/articles/${slug}`;
+    const manifestPath = join(pagesDir, "shelf/manifest.json");
+    const shelf = await Bun.file(manifestPath).json();
+    const history = await Bun.file(historyPath).json();
+    history.releases.at(-1).new.push(slug);
+    await Promise.all([
+      Bun.write(
+        manifestPath,
+        JSON.stringify([...shelf, { slug, archived: false, href: redirect }])
+      ),
+      Bun.write(historyPath, JSON.stringify(history)),
+      Bun.write(
+        join(pagesDir, redirect, "index.html"),
+        `<meta http-equiv="refresh" content="0; url=${mapRoute}/">`
+      ),
+      Bun.write(
+        join(pagesDir, redirect, "index.txt"),
+        "Standalone route payload"
+      ),
+      Bun.write(
+        join(pagesDir, mapRoute, "index.html"),
+        `<div data-edition-article="${slug}"><img src="/assets/unused.png"></div>`
+      ),
+      Bun.write(
+        join(pagesDir, mapRoute, "index.txt"),
+        "Canonical route payload"
+      ),
+    ]);
+
+    await buildOffline({ env, pagesDir, historyPath });
+    const { manifest } = await readBundle(
+      join(pagesDir, "offline/issue-4.howardism"),
+      keys
+    );
+    expect(
+      manifest.files
+        .filter((file) => file.slug === slug)
+        .map((file) => file.path)
+    ).toEqual([
+      `${mapRoute}/index.html`,
+      `${mapRoute}/index.txt`,
+      `${redirect}/index.html`,
+      `${redirect}/index.txt`,
+    ]);
+    expect(
+      manifest.files.find((file) => file.path === "/assets/unused.png")?.slugs
+    ).toEqual([slug]);
+  });
+});
+
 test("an empty history removes stale local archives and still prepares a Pages index", async () => {
   await fixture(async (root, pagesDir, historyPath) => {
     const { env, keys } = credentials();

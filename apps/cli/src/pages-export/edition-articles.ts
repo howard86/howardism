@@ -1,14 +1,8 @@
-import { articleVisibility, WIKI_DOMAINS } from "@howardism/article-contract";
+import {
+  articleVisibility,
+  DOMAIN_PAGE_BY_MOC,
+} from "@howardism/article-contract";
 import type { ArticlesMetaManifest } from "@howardism/article-contract/manifests/articles-meta";
-
-export const MOC_SLUG_BY_DOMAIN_PAGE = new Map(
-  WIKI_DOMAINS.filter((domain) => domain !== "syntheses").map((domain) => [
-    `articles/domain/${domain}/index.html`,
-    `moc-${domain}`,
-  ])
-);
-
-const inlineMocs = new Set(MOC_SLUG_BY_DOMAIN_PAGE.values());
 
 export function editionEnglishArticles(
   articles: ArticlesMetaManifest["articles"]
@@ -17,7 +11,7 @@ export function editionEnglishArticles(
   // public, nonarchived MOCs on their domain pages.
   return articles.filter(
     ({ meta, slug }) =>
-      !inlineMocs.has(slug) ||
+      !DOMAIN_PAGE_BY_MOC.has(slug) ||
       (!meta.archived && articleVisibility(meta) === "public")
   );
 }

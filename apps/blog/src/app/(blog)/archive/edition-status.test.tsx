@@ -5,17 +5,22 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 
 import { offlineKeys } from "@/lib/offline-keys";
 import * as offlineStore from "@/lib/offline-store";
 import { OFFLINE_EVENT } from "@/lib/offline-worker";
 
-import { EditionStatus, resetEditionStatusCache } from "./edition-status";
+import { ArchiveDownload } from "./archives-links";
+import { resetEditionManifestCache } from "./edition-manifest";
+import { EditionStatus } from "./edition-status";
 
 const originalKeys = { ...offlineKeys };
 const UNKNOWN_ISSUE = /Issue 2/u;
 const SAVED_STATUS = /saved offline/u;
+const DOWNLOAD_BASE = "https://github.com/owner/blog/releases/download";
+const ISSUE_DOWNLOAD = `${DOWNLOAD_BASE}/content-4/issue-4.howardism`;
 const manifest = {
   schemaVersion: 1,
   current: {
@@ -29,7 +34,14 @@ const manifest = {
       date: "2026-12-01",
       new: ["alpha", "beta"],
       revised: ["beta", "gamma"],
-      downloads: [],
+      downloads: [
+        {
+          name: "issue-4.howardism",
+          url: ISSUE_DOWNLOAD,
+          bytes: 10,
+          sha256: "b".repeat(64),
+        },
+      ],
     },
     {
       no: 3,
@@ -53,7 +65,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  resetEditionStatusCache();
+  resetEditionManifestCache();
   mock.restore();
   clearSigningKeys();
   Object.assign(offlineKeys, originalKeys);
@@ -73,6 +85,7 @@ test("shares one manifest request and counts distinct saved articles per issue",
       <EditionStatus no={4} />
       <EditionStatus no={3} />
       <EditionStatus no={2} />
+      <ArchiveDownload base={DOWNLOAD_BASE} no={4} />
     </>
   );
 
@@ -81,10 +94,14 @@ test("shares one manifest request and counts distinct saved articles per issue",
   expect(details?.open).toBe(false);
   fireEvent.click(summary);
   expect(details?.open).toBe(true);
-  expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
-    "beta",
-    "gamma",
-  ]);
+  expect(
+    within(details ?? container)
+      .getAllByRole("link")
+      .map((link) => link.textContent)
+  ).toEqual(["beta", "gamma"]);
+  expect(
+    screen.getByRole("link", { name: "Download issue 4" }).getAttribute("href")
+  ).toBe(ISSUE_DOWNLOAD);
   expect(screen.getByRole("link", { name: "gamma" }).getAttribute("href")).toBe(
     "/articles/gamma"
   );
@@ -92,7 +109,7 @@ test("shares one manifest request and counts distinct saved articles per issue",
   expect(screen.queryByText(UNKNOWN_ISSUE)).toBeNull();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
   expect(fetchManifest).toHaveBeenCalledWith("/edition.json", {
-    mode: "same-origin",
+    cache: "no-cache",
   });
   expect(list).toHaveBeenCalledTimes(1);
 

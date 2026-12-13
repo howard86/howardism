@@ -189,9 +189,10 @@ describe("edition export checks", () => {
     );
 
     pages.delete(MOC_DOMAIN_PATH);
+    pages.set(MOC_ARTICLE_PATH, ARTICLE);
     expect(await verifyEdition(out, content, renderedArticles(pages))).toEqual([
-      "edition.json en article count is 3; rendered 2",
-      `en rendered articles: 1 missing: ${MOC_ARTICLE_PATH}`,
+      `en rendered articles: 1 missing: ${MOC_DOMAIN_PATH}`,
+      `en rendered articles: 1 unexpected: ${MOC_ARTICLE_PATH}`,
     ]);
   });
 
@@ -271,6 +272,23 @@ describe("edition export checks", () => {
     await expect(verifyEdition(out, content, ROUTES)).rejects.toThrow(
       MISSING_EDITION
     );
+  });
+
+  it("verifies history-free exports without an edition and rejects stale releases", async () => {
+    const historyPath = content.manifest("release-history.json");
+    const archivePath = join(out, "archive/index.html");
+    await write(historyPath, EMPTY_RELEASE_HISTORY);
+    expect(await verifyEdition(out, content, ROUTES)).toEqual([
+      "edition.json exists without release history",
+      "/archive/index.html data-release-number: 2 unexpected: 11, 12",
+    ]);
+
+    await rm(join(out, "edition.json"));
+    await write(archivePath, "<p>No releases are available yet.</p>");
+    expect(await verifyEdition(out, content, ROUTES)).toEqual([]);
+    expect(
+      await verifyEdition(out, content, new Set([FIRST_EN, NEXT_EN]))
+    ).toEqual([`zh-TW rendered articles: 1 missing: ${FIRST_ZH}`]);
   });
 
   it("rejects different article identities even when both locale counts match", async () => {

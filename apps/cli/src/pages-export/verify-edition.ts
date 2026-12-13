@@ -1,5 +1,9 @@
 import { join } from "node:path";
-import { articleVisibility } from "@howardism/article-contract";
+import {
+  articleVisibility,
+  DOMAIN_PAGE_BY_MOC,
+  MOC_BY_DOMAIN_PAGE,
+} from "@howardism/article-contract";
 import {
   parseArticlesMeta,
   parseLocalizedArticlesMeta,
@@ -13,10 +17,7 @@ import {
   RELEASE_HISTORY_MANIFEST,
 } from "@howardism/article-contract/manifests/release-history";
 import type { ContentPaths } from "../content/paths";
-import {
-  editionEnglishArticles,
-  MOC_SLUG_BY_DOMAIN_PAGE,
-} from "./edition-articles";
+import { editionEnglishArticles } from "./edition-articles";
 
 const ARTICLE_ROUTE = /^(?:zh-TW\/)?articles\/[^/]+\/index\.html$/u;
 const ARCHIVE_ROUTE = "archive/index.html";
@@ -34,7 +35,9 @@ export function renderedEditionArticlePath(
   path: string,
   html: string
 ): string | undefined {
-  const mocSlug = MOC_SLUG_BY_DOMAIN_PAGE.get(path);
+  const mocSlug = path.endsWith("/index.html")
+    ? MOC_BY_DOMAIN_PAGE.get(`/${path.slice(0, -"/index.html".length)}`)
+    : undefined;
   if (!(mocSlug || ARTICLE_ROUTE.test(path))) {
     return;
   }
@@ -57,7 +60,7 @@ export function renderedEditionArticlePath(
     })
     .transform(html);
   if (article && !redirect) {
-    return mocSlug ? `articles/${mocSlug}/index.html` : path;
+    return path;
   }
 }
 
@@ -97,12 +100,15 @@ function checkArticles(
   locale: keyof typeof ARTICLE_INDEXES,
   articles: readonly { slug: string }[],
   renderedArticles: ReadonlySet<string>,
-  editionCount: number,
+  editionCount: number | undefined,
   failures: string[]
 ): void {
   const prefix = locale === "en" ? "articles/" : "zh-TW/articles/";
   const expected = new Set(
-    articles.map(({ slug }) => `${prefix}${slug}/index.html`)
+    articles.map(({ slug }) => {
+      const domainPage = locale === "en" && DOMAIN_PAGE_BY_MOC.get(slug);
+      return `${domainPage ? domainPage.slice(1) : `${prefix}${slug}`}/index.html`;
+    })
   );
   const rendered = new Set(
     [...renderedArticles].filter((path) => path.startsWith(prefix))
@@ -110,7 +116,7 @@ function checkArticles(
   if (expected.size !== articles.length) {
     failures.push(`${ARTICLE_INDEXES[locale]} contains duplicate slugs`);
   }
-  if (editionCount !== rendered.size) {
+  if (editionCount !== undefined && editionCount !== rendered.size) {
     failures.push(
       `edition.json ${locale} article count is ${editionCount}; rendered ${rendered.size}`
     );
@@ -131,7 +137,6 @@ function checkReleases(
   edition: EditionManifest,
   history: ReleaseHistoryManifest,
   publicSlugs: ReadonlySet<string>,
-  archiveHtml: string,
   failures: string[]
 ): void {
   const byNumber = new Map(
@@ -170,7 +175,13 @@ function checkReleases(
       );
     }
   }
+}
 
+function checkArchive(
+  history: ReleaseHistoryManifest,
+  archiveHtml: string,
+  failures: string[]
+): void {
   const archiveNumbers = new Set<string>();
   new BunHTMLRewriter()
     .on(`[${RELEASE_ATTRIBUTE}]`, {
@@ -187,7 +198,7 @@ function checkReleases(
     .transform(archiveHtml);
   compareIdentities(
     `/${ARCHIVE_ROUTE} ${RELEASE_ATTRIBUTE}`,
-    new Set([...expected].map(String)),
+    new Set(history.releases.map(({ no }) => String(no))),
     archiveNumbers,
     failures
   );
@@ -198,9 +209,6 @@ export async function verifyEdition(
   content: ContentPaths,
   renderedArticles: ReadonlySet<string>
 ): Promise<string[]> {
-  const edition = await readManifest(join(outDir, "edition.json"), (data) =>
-    EditionManifestSchema.parse(data)
-  );
   const [english, chinese, history, marker, archiveHtml] = await Promise.all([
     readManifest(content.manifest(ARTICLE_INDEXES.en), parseArticlesMeta),
     readManifest(
@@ -217,7 +225,16 @@ export async function verifyEdition(
     Bun.file(join(outDir, ARCHIVE_ROUTE)).text(),
   ]);
   const failures: string[] = [];
-  if (edition.current.releaseSha256 !== marker.releaseSha256) {
+  const editionPath = join(outDir, "edition.json");
+  const edition = history.releases.length
+    ? await readManifest(editionPath, (data) =>
+        EditionManifestSchema.parse(data)
+      )
+    : undefined;
+  if (!edition && (await Bun.file(editionPath).exists())) {
+    failures.push("edition.json exists without release history");
+  }
+  if (edition && edition.current.releaseSha256 !== marker.releaseSha256) {
     failures.push(
       "edition.json releaseSha256 differs from /.well-known/howardism-content.json"
     );
@@ -226,14 +243,14 @@ export async function verifyEdition(
     "en",
     editionEnglishArticles(english.articles),
     renderedArticles,
-    edition.current.counts.en,
+    edition?.current.counts.en,
     failures
   );
   checkArticles(
     "zh-TW",
     chinese.articles,
     renderedArticles,
-    edition.current.counts["zh-TW"],
+    edition?.current.counts["zh-TW"],
     failures
   );
   const publicSlugs = new Set(
@@ -243,6 +260,9 @@ export async function verifyEdition(
       )
       .map(({ slug }) => slug)
   );
-  checkReleases(edition, history, publicSlugs, archiveHtml, failures);
+  if (edition) {
+    checkReleases(edition, history, publicSlugs, failures);
+  }
+  checkArchive(history, archiveHtml, failures);
   return failures;
 }

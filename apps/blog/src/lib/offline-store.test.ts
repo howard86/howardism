@@ -24,6 +24,7 @@ import {
   saveOfflineMany,
   syncOffline,
 } from "./offline-store";
+import { offlineRequest, respondOffline } from "./offline-worker";
 
 const origin = "https://reader.example";
 const kid = "offline-store-test";
@@ -35,6 +36,11 @@ const second = "/articles/second/index.html";
 const image = "/assets/first.png";
 const otherImage = "/assets/second.png";
 const script = "/_next/static/chunks/reader.js";
+const mapSlug = "moc-agent-systems";
+const mapRoute = "/articles/domain/agent-systems/";
+const mapHtml = `${mapRoute}index.html`;
+const mapFlight = `${mapRoute}index.txt`;
+const mapRedirect = `/articles/${mapSlug}/index.html`;
 const encoder = new TextEncoder();
 const firstDate = "2026-10-01T00:00:00.000Z";
 const laterDate = "2026-11-01T00:00:00.000Z";
@@ -180,7 +186,9 @@ afterEach(() => {
 
 async function fileFor(path: string, text: string): Promise<OfflineFile> {
   const bytes = encoder.encode(text);
-  const slug = path.split("/articles/")[1]?.split("/")[0] ?? null;
+  const slug = path.startsWith(mapRoute)
+    ? mapSlug
+    : (path.split("/articles/")[1]?.split("/")[0] ?? null);
   const owners = path === image ? ["first"] : ["second"];
   const locale = path.startsWith("/zh-TW/") ? "zh-TW" : "en";
   return {
@@ -288,6 +296,44 @@ it("imports the same monthly bundle twice without network or duplicate objects",
   expect(await importOffline(bundle)).toEqual({ history, updated: 0 });
   expect(entries.size).toBe(stored);
   expect(requests).toHaveLength(0);
+});
+
+it("counts a saved map after sync adds the canonical page to a redirect-only bundle", async () => {
+  resources.set(
+    mapRedirect,
+    '<meta http-equiv="refresh" content="0; url=/articles/domain/agent-systems/">'
+  );
+  index = await sign(resources);
+  await saveOffline(mapSlug);
+  expect(await listOffline()).toEqual([{ slug: mapSlug, archived: false }]);
+  expect(await listOffline({ canonicalMaps: true })).toEqual([]);
+
+  resources.set(mapHtml, "Map body");
+  resources.set(mapFlight, "Map route payload");
+  index = await sign(resources, laterDate);
+  expect(await syncOffline()).toBe(1);
+  const bundle = await exportOffline([]);
+  entries.clear();
+  forceOffline = true;
+  await importOffline(bundle);
+  expect(await listOffline({ canonicalMaps: true })).toEqual([
+    { slug: mapSlug, archived: false },
+  ]);
+
+  const request = new Request(`${origin}${mapRoute}`);
+  const route = offlineRequest(request, origin, new Set());
+  if (!route) {
+    throw new Error("Worker did not recognize the canonical map");
+  }
+  const response = await respondOffline(request, route, {
+    signed: offlineResponse,
+    network: fetch,
+    shell: () => Promise.resolve(undefined),
+  });
+  expect(await response.text()).toBe("Map body");
+  expect(await (await offlineResponse(mapFlight))?.text()).toBe(
+    "Map route payload"
+  );
 });
 
 it("rejects a tampered signature, tampered object, unknown object and partial article", async () => {
