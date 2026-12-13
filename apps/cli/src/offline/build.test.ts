@@ -167,6 +167,12 @@ async function readBundle(path: string, keys: Record<string, string>) {
 
 test("build command signs full and latest issue bundles for public routes", async () => {
   await fixture(async (root, pagesDir) => {
+    const articles = join(root, "apps/blog/src/content/articles");
+    await mkdir(articles, { recursive: true });
+    await writeFile(
+      join(articles, "first.mdx"),
+      "---\nvisibility: public\n---\nFirst article"
+    );
     const { env, keys } = credentials();
     const result = Bun.spawnSync(
       [process.execPath, resolve(import.meta.dir, "build.ts")],
@@ -184,6 +190,7 @@ test("build command signs full and latest issue bundles for public routes", asyn
     expect(result.exitCode).toBe(0);
     const output = join(pagesDir, "offline");
     expect((await readdir(output)).sort()).toEqual([
+      "howardism-4-markdown.zip",
       "howardism-full.howardism",
       "index.json",
       "issue-4.howardism",

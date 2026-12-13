@@ -399,5 +399,18 @@ export async function buildOffline({
 
 if (import.meta.main) {
   const bundles = await buildOffline();
+  const history = parseReleaseHistory(
+    await Bun.file(
+      resolve("apps/blog/src/data", RELEASE_HISTORY_MANIFEST)
+    ).json()
+  );
+  const latest = history.releases.at(-1);
+  if (latest) {
+    const { writeMarkdownZip } = await import("./markdown");
+    await writeMarkdownZip(
+      resolve("apps/blog/out/offline", `howardism-${latest.no}-markdown.zip`),
+      resolve("apps/blog")
+    );
+  }
   console.log(`Offline export: wrote index.json and ${bundles.length} bundles`);
 }
