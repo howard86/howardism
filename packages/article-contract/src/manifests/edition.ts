@@ -17,6 +17,12 @@ export const EditionManifestSchema = z.object({
     no: positive,
     releaseSha256: digest,
     counts: z.object({ en: count, "zh-TW": count, images: count }),
+    publication: z
+      .object({
+        tag: z.string().regex(/^content-[1-9]\d*-[1-9]\d*-[1-9]\d*$/u),
+        signingKey: digest,
+      })
+      .optional(),
   }),
   releases: z
     .array(

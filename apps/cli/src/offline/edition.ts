@@ -25,32 +25,31 @@ const EDITION_FILE = "edition.json";
 const IMAGE = /\.(?:apng|avif|bmp|gif|ico|jpe?g|jxl|png|svg|tiff?|webp)$/iu;
 
 type Downloads = EditionManifest["releases"][number]["downloads"];
+export type EditionPublication = NonNullable<
+  EditionManifest["current"]["publication"]
+>;
+type EditionSource =
+  | { assetsDir: string; publication: EditionPublication }
+  | { reused: EditionManifest };
 
-function previousDownloads(
-  prior: EditionManifest[],
-  currentNo: number,
-  releaseSha256: string
-): Map<number, Downloads> {
+function previousDownloads(prior: EditionManifest[]): Map<number, Downloads> {
   const byRelease = new Map<number, Downloads>();
   for (const manifest of prior) {
-    const { no, releaseSha256: digest } = manifest.current;
-    if (no > currentNo) {
-      throw new Error(`Unexpected future edition ${no} (current ${currentNo})`);
-    }
-    if (no === currentNo && digest !== releaseSha256) {
-      throw new Error(
-        `Edition ${no} releaseSha256 differs from content.lock.json: ${digest} vs ${releaseSha256}`
-      );
-    }
+    const { no } = manifest.current;
     const downloads = manifest.releases.find(
       (release) => release.no === no
     )?.downloads;
-    if (downloads) {
+    const issue = `issue-${no}.howardism`;
+    const previous = byRelease.get(no);
+    if (
+      downloads &&
+      (!previous ||
+        (!previous.some(({ name }) => name === issue) &&
+          downloads.some(({ name }) => name === issue)))
+    ) {
       byRelease.set(
         no,
-        no === currentNo
-          ? downloads
-          : downloads.filter(({ name }) => name !== FULL_ASSET)
+        downloads.filter(({ name }) => name !== FULL_ASSET)
       );
     }
   }
@@ -73,9 +72,14 @@ async function assetDownload(
 
 export async function buildEdition(
   repository: string,
-  assetsDir: string | undefined,
   prior: EditionManifest[],
-  blogDir = resolve("apps/blog")
+  {
+    blogDir = resolve("apps/blog"),
+    source,
+  }: {
+    blogDir?: string;
+    source?: EditionSource;
+  } = {}
 ): Promise<EditionManifest> {
   const paths = contentPaths(resolve(blogDir, "src"));
   const out = resolve(blogDir, "out");
@@ -111,9 +115,14 @@ export async function buildEdition(
       .map(({ slug }) => slug)
   );
   const isPublic = (slug: string): boolean => publicSlugs.has(slug);
-  const downloads = previousDownloads(prior, no, releaseSha256);
-  if (assetsDir !== undefined) {
-    const baseUrl = `https://github.com/${repository}/releases/download/content-${no}`;
+  const downloads = previousDownloads(prior);
+  const publication =
+    source &&
+    ("reused" in source
+      ? source.reused.current.publication
+      : source.publication);
+  if (source && "assetsDir" in source) {
+    const baseUrl = `https://github.com/${repository}/releases/download/${source.publication.tag}`;
     const names = [
       `issue-${no}.howardism`,
       `howardism-${no}-markdown.zip`,
@@ -122,9 +131,22 @@ export async function buildEdition(
     downloads.set(
       no,
       await Promise.all(
-        names.map((name) => assetDownload(assetsDir, baseUrl, name))
+        names.map((name) => assetDownload(source.assetsDir, baseUrl, name))
       )
     );
+  } else if (source) {
+    const { reused } = source;
+    const entry = reused.releases.find((release) => release.no === no);
+    if (
+      reused.current.no !== no ||
+      reused.current.releaseSha256 !== releaseSha256 ||
+      !entry
+    ) {
+      throw new Error(`Publication does not match edition ${no}`);
+    }
+    downloads.set(no, entry.downloads);
+  } else {
+    downloads.delete(no);
   }
 
   const edition = EditionManifestSchema.parse({
@@ -132,6 +154,7 @@ export async function buildEdition(
     current: {
       no,
       releaseSha256,
+      ...(publication && { publication }),
       counts: {
         en: en.length,
         "zh-TW": zh.length,
@@ -149,13 +172,16 @@ export async function buildEdition(
     })),
   });
   const json = `${JSON.stringify(edition, null, 2)}\n`;
-  if (assetsDir !== undefined) {
+  if (source && "assetsDir" in source) {
     const sums = (downloads.get(no) ?? []).map(
       (download) => `${download.sha256}  ${download.name}`
     );
     sums.push(`${sha256(json)}  ${EDITION_FILE}`);
-    await writeFile(resolve(assetsDir, EDITION_FILE), json);
-    await writeFile(resolve(assetsDir, "SHA256SUMS"), `${sums.join("\n")}\n`);
+    await writeFile(resolve(source.assetsDir, EDITION_FILE), json);
+    await writeFile(
+      resolve(source.assetsDir, "SHA256SUMS"),
+      `${sums.join("\n")}\n`
+    );
   }
   await writeFile(resolve(out, EDITION_FILE), json);
   return edition;

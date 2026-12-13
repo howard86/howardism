@@ -12,6 +12,7 @@ const pinnedDigest = "a".repeat(64);
 const previousDigest = "b".repeat(64);
 const fullName = "howardism-full.howardism";
 const assetNames = ["issue-2.howardism", "howardism-2-markdown.zip", fullName];
+const publication = { tag: "content-2-123-1", signingKey: "f".repeat(64) };
 const contentLock = "content.lock.json";
 const buildMarker = "out/.well-known/howardism-content.json";
 const output = "out/edition.json";
@@ -19,16 +20,20 @@ const day = "2026-01-01";
 const followingDay = "2026-02-01";
 const hidden = ["unlisted", "archived", "local", "removed"];
 const markerMismatch = /Build marker releaseSha256 differs/u;
-const releaseMismatch = /Edition 2 releaseSha256 differs/u;
-const futureRelease = /Unexpected future edition 3/u;
+const releaseMismatch = /Publication does not match edition 2/u;
 const missingAsset = /ENOENT.*howardism-full\.howardism/u;
 
 const hash = (bytes: string) =>
   createHash("sha256").update(bytes).digest("hex");
 
-const download = (no: number, name: string, bytes = name) => ({
+const download = (
+  no: number,
+  name: string,
+  bytes = name,
+  tag = `content-${no}`
+) => ({
   name,
-  url: `https://github.com/${repository}/releases/download/content-${no}/${name}`,
+  url: `https://github.com/${repository}/releases/download/${tag}/${name}`,
   bytes: Buffer.byteLength(bytes),
   sha256: hash(bytes),
 });
@@ -162,14 +167,12 @@ test("release assets produce GitHub downloads and a checksum for the deployed ma
     await Promise.all(
       assetNames.map((name) => put(`assets/${name}`, payload(name)))
     );
-    const edition = await buildEdition(
-      repository,
-      join(blogDir, "assets"),
-      [previous, matching],
-      blogDir
-    );
+    const edition = await buildEdition(repository, [previous, matching], {
+      blogDir,
+      source: { assetsDir: join(blogDir, "assets"), publication },
+    });
     const expectedDownloads = assetNames.map((name) =>
-      download(2, name, payload(name))
+      download(2, name, payload(name), publication.tag)
     );
 
     expect(edition).toEqual({
@@ -177,6 +180,7 @@ test("release assets produce GitHub downloads and a checksum for the deployed ma
       current: {
         no: 2,
         releaseSha256: pinnedDigest,
+        publication,
         counts: { en: 4, "zh-TW": 2, images: 2 },
       },
       releases: [
@@ -207,24 +211,17 @@ test("release assets produce GitHub downloads and a checksum for the deployed ma
 
 test("deploy reuses only each prior manifest's current downloads", async () => {
   await fixture(async (blogDir) => {
-    const signed = await buildEdition(
-      repository,
-      undefined,
-      [matching, previous],
-      blogDir
-    );
+    const signed = await buildEdition(repository, [matching, previous], {
+      blogDir,
+      source: { reused: matching },
+    });
     expect(signed.releases.map(({ downloads }) => downloads)).toEqual([
       [olderIssue],
       [currentIssue, currentFull],
     ]);
     expect(await Bun.file(join(blogDir, output)).json()).toEqual(signed);
 
-    const unsigned = await buildEdition(
-      repository,
-      undefined,
-      [previous],
-      blogDir
-    );
+    const unsigned = await buildEdition(repository, [previous], { blogDir });
     expect(unsigned.releases.map(({ downloads }) => downloads)).toEqual([
       [olderIssue],
       [],
@@ -239,27 +236,40 @@ test("rejects a build marker that differs from the pinned release", async () => 
       contentLock,
       JSON.stringify({ schemaVersion: 1, releaseSha256: previousDigest })
     );
-    await expect(
-      buildEdition(repository, undefined, [], blogDir)
-    ).rejects.toThrow(markerMismatch);
+    await expect(buildEdition(repository, [], { blogDir })).rejects.toThrow(
+      markerMismatch
+    );
     expect(await Bun.file(join(blogDir, output)).exists()).toBe(false);
   });
 });
 
-test("rejects conflicting current and future prior editions", async () => {
-  await fixture(async (blogDir) => {
+test("publishes the pinned edition even when other digests or newer issues exist", async () => {
+  await fixture(async (blogDir, put) => {
     const conflict = {
       ...matching,
       current: { ...matching.current, releaseSha256: previousDigest },
     };
     const future = { ...matching, current: { ...matching.current, no: 3 } };
     await expect(
-      buildEdition(repository, undefined, [conflict], blogDir)
+      buildEdition(repository, [], { blogDir, source: { reused: conflict } })
     ).rejects.toThrow(releaseMismatch);
-    await expect(
-      buildEdition(repository, undefined, [future], blogDir)
-    ).rejects.toThrow(futureRelease);
-    expect(await Bun.file(join(blogDir, output)).exists()).toBe(false);
+    await Promise.all(assetNames.map((name) => put(`assets/${name}`, name)));
+    const edition = await buildEdition(
+      repository,
+      [future, conflict, previous],
+      {
+        blogDir,
+        source: { assetsDir: join(blogDir, "assets"), publication },
+      }
+    );
+    expect(edition.current).toMatchObject({
+      no: 2,
+      releaseSha256: pinnedDigest,
+    });
+    expect(edition.releases.map(({ no }) => no)).toEqual([1, 2]);
+    expect(edition.releases[1]?.downloads).toEqual(
+      assetNames.map((name) => download(2, name, name, publication.tag))
+    );
   });
 });
 
@@ -269,7 +279,10 @@ test("a missing release asset leaves edition outputs unwritten", async () => {
       assetNames.slice(0, 2).map((name) => put(`assets/${name}`, name))
     );
     await expect(
-      buildEdition(repository, join(blogDir, "assets"), [], blogDir)
+      buildEdition(repository, [], {
+        blogDir,
+        source: { assetsDir: join(blogDir, "assets"), publication },
+      })
     ).rejects.toThrow(missingAsset);
     expect(await Bun.file(join(blogDir, "assets/SHA256SUMS")).exists()).toBe(
       false

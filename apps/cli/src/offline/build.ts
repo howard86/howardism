@@ -36,6 +36,7 @@ const RAW_MDX = /\.mdx$/iu;
 const GENERATED_BUNDLE =
   /^(?:site|howardism-full|issue-[1-9]\d*|\d{4}-(?:0[1-9]|1[0-2]))\.howardism$/u;
 const FULL_BUNDLE = "howardism-full.howardism";
+const GENERATED_MARKDOWN = /^howardism-[1-9]\d*-markdown\.zip$/u;
 const LOCALES = ["en", "zh-TW"] as const;
 const IO_CONCURRENCY = 8;
 
@@ -405,12 +406,18 @@ if (import.meta.main) {
     ).json()
   );
   const latest = history.releases.at(-1);
-  if (latest) {
+  const output = resolve("apps/blog/out/offline");
+  const markdown = latest && `howardism-${latest.no}-markdown.zip`;
+  if (markdown) {
     const { writeMarkdownZip } = await import("./markdown");
-    await writeMarkdownZip(
-      resolve("apps/blog/out/offline", `howardism-${latest.no}-markdown.zip`),
-      resolve("apps/blog")
-    );
+    await writeMarkdownZip(join(output, markdown), resolve("apps/blog"));
   }
+  const stale = (await directoryEntries(output)).filter(
+    (entry) =>
+      entry.isFile() &&
+      GENERATED_MARKDOWN.test(entry.name) &&
+      entry.name !== markdown
+  );
+  await runWithConcurrency(stale, 1, ({ name }) => rm(join(output, name)));
   console.log(`Offline export: wrote index.json and ${bundles.length} bundles`);
 }

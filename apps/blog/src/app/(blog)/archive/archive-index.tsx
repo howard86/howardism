@@ -71,14 +71,11 @@ function ReleaseSummary({
   release: ArchiveRelease;
   latest?: boolean;
 }) {
-  const published = process.env.OFFLINE_ISSUES?.split(",").includes(
-    `content-${release.no}`
-  );
   return (
     <span className="text-foreground-subtle flex flex-wrap items-center gap-2 font-mono text-xs">
       <time dateTime={release.date}>{formatDateShort(release.date)}</time> ·{" "}
       {release.added.length} new · {release.revised.length} revised
-      {latest || published ? <ArchiveDownload no={release.no} /> : null}
+      <ArchiveDownload local={latest} no={release.no} />
     </span>
   );
 }
@@ -139,7 +136,9 @@ export function ArchiveIndex({
             {DESCRIPTION}
           </p>
           <div className="mt-4">
-            {recent[0] ? <ArchiveDownload full no={recent[0].no} /> : null}
+            {recent[0] ? (
+              <ArchiveDownload full local no={recent[0].no} />
+            ) : null}
           </div>
         </>
       }

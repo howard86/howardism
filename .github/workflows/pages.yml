@@ -50,21 +50,12 @@ jobs:
           if [ -n "$GA_MEASUREMENT_ID" ]; then
             echo "NEXT_PUBLIC_GA_MEASUREMENT_ID=$GA_MEASUREMENT_ID" >> "$GITHUB_ENV"
           fi
-      - name: Identify published issue downloads
-        if: env.NEXT_PUBLIC_OFFLINE_KEYS != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          issues=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '.[] | select(.draft == false) | .tag_name | select(test("^content-[1-9][0-9]*$"))' | paste -sd, -)
-          echo "OFFLINE_ISSUES=$issues" >> "$GITHUB_ENV"
       # Deploys build clean: no caches.
       - uses: ./.github/actions/static-export
         with:
           target: pages
           cache: "false"
       - name: Build offline reader
-        id: reader
         run: bun apps/blog/scripts/build-worker.ts
       - name: Prepare content edition
         id: bundles
@@ -75,7 +66,7 @@ jobs:
           OFFLINE_KID: ${{ vars.OFFLINE_KID }}
         run: bun run content:edition
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: steps.reader.outputs.enabled == 'true'
+        if: steps.bundles.outputs.tag != ''
         with:
           name: reader-bundles
           path: reader-bundles/
@@ -89,6 +80,8 @@ jobs:
           include-hidden-files: true
   deploy:
     needs: [ build, bundles ]
+    outputs:
+      site_url: ${{ steps.deployment.outputs.page_url }}
     if: >-
       ${{ !cancelled() && needs.build.result == 'success' &&
       (needs.build.outputs.bundle_tag == '' || needs.bundles.result == 'success') }}
@@ -189,4 +182,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.bundle_tag }}
+          SITE_URL: ${{ needs.deploy.outputs.site_url }}
         run: bun run content:edition prune

@@ -288,6 +288,53 @@ test("reuses bundle artifacts and signs an index for the current deployment", as
   });
 });
 
+test("an empty history removes stale local archives and still prepares a Pages index", async () => {
+  await fixture(async (root, pagesDir, historyPath) => {
+    const { env, keys } = credentials();
+    const options = {
+      cwd: root,
+      env: {
+        ...env,
+        GITHUB_REPOSITORY: "owner/blog",
+        GITHUB_OUTPUT: join(root, "outputs"),
+      },
+    };
+    const output = join(pagesDir, "offline");
+    await mkdir(output);
+    await writeFile(join(output, "howardism-4-markdown.zip"), "stale");
+    await writeFile(join(output, "other.zip"), "keep");
+    await writeFile(historyPath, JSON.stringify(EMPTY_RELEASE_HISTORY));
+
+    const local = Bun.spawnSync(
+      [process.execPath, resolve(import.meta.dir, "build.ts")],
+      options
+    );
+    expect(local.stderr.toString()).toBe("");
+    expect(local.exitCode).toBe(0);
+    expect((await readdir(output)).sort()).toEqual([
+      "howardism-full.howardism",
+      "index.json",
+      "other.zip",
+    ]);
+
+    await rm(output, { recursive: true });
+    const pages = Bun.spawnSync(
+      [process.execPath, resolve(import.meta.dir, "releases.ts")],
+      options
+    );
+    expect(pages.stderr.toString()).toBe("");
+    expect(pages.exitCode).toBe(0);
+    expect(await readdir(output)).toEqual(["index.json"]);
+    expect(await Bun.file(options.env.GITHUB_OUTPUT).exists()).toBe(false);
+    expect(
+      await verifyManifest(
+        await Bun.file(join(output, "index.json")).json(),
+        keys
+      )
+    ).toMatchObject({ scope: "site" });
+  });
+});
+
 test("rejects mismatched signing keys before publishing artifacts", async () => {
   await fixture(async (_root, pagesDir, historyPath) => {
     const { env } = credentials();
