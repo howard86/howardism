@@ -204,7 +204,9 @@ try {
     await page.waitForFunction(
       async () => !(await navigator.serviceWorker.getRegistration())
     );
-    const retired = await page.goto(new URL(href, server.url).href);
+    await page.close();
+    const freshPage = await context.newPage();
+    const retired = await freshPage.goto(new URL(href, server.url).href);
     assert.ok(retired?.ok() && !retired.fromServiceWorker());
     await context.close();
     console.log({ path, href, title, requests: [...requests] });
