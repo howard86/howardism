@@ -13,6 +13,7 @@ import { useId, useState } from "react";
 import {
   ARTICLES_PREFIX,
   extractArticleSlug,
+  isArticlePageHref,
 } from "@/components/internal-link-shared";
 import { TagChip } from "@/components/tag-chip";
 
@@ -53,14 +54,23 @@ export function InternalLink({
   const describedById = useId();
   // Viewport prefetch of every link floods ISR reads: prefetch only once hovered or touched, unless the caller chose.
   const [active, setActive] = useState(false);
-  const linkPrefetch = prefetch ?? (active ? null : false);
+  const suppressPrefetch =
+    process.env.PAGES_TRIM_ARTICLE_SEGMENTS === "1" && isArticlePageHref(href);
+  const linkPrefetch = suppressPrefetch
+    ? false
+    : (prefetch ?? (active ? null : false));
+  const enablePrefetch = () => {
+    if (!suppressPrefetch) {
+      setActive(true);
+    }
+  };
   const hoverProps = {
     onMouseEnter: (event: MouseEvent<HTMLAnchorElement>) => {
-      setActive(true);
+      enablePrefetch();
       onMouseEnter?.(event);
     },
     onTouchStart: (event: TouchEvent<HTMLAnchorElement>) => {
-      setActive(true);
+      enablePrefetch();
       onTouchStart?.(event);
     },
     prefetch: linkPrefetch,

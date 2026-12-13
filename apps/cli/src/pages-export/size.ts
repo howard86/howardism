@@ -1,6 +1,6 @@
 // Size report for the Pages static export: `report` walks the out dir and
 // writes JSON; `compare` renders a base-vs-head markdown table for a PR comment.
-import { readdir, stat } from "node:fs/promises";
+import { lstat, readdir, stat } from "node:fs/promises";
 import { extname, join, relative } from "node:path";
 
 export const MARKER = "<!-- export-size-report -->";
@@ -44,6 +44,8 @@ const TOP_ASSETS = 10;
 const TOP_PAGE_CHANGES = 15;
 const LISTED_ROUTES = 10;
 const IO_CONCURRENCY = 8;
+const MAX_EXPORT_BYTES = 900_000_000;
+const MAX_EXPORT_FILES = 60_000;
 // Budget thresholds (warn-only): a route group's first-load JS must grow by
 // more than both to warn; total gzip warns on percent alone.
 const BUDGET_JS_PERCENT = 10;
@@ -598,6 +600,54 @@ export async function buildReport(outDir: string): Promise<Report> {
   return report;
 }
 
+interface ExportSize {
+  bytes: number;
+  files: number;
+}
+
+export async function measureExport(outDir: string): Promise<ExportSize> {
+  const entries = await readdir(outDir, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  const files = entries.filter((entry) => !entry.isDirectory());
+  const sizes = await mapPool(files, IO_CONCURRENCY, async (entry) => {
+    const path = join(entry.parentPath, entry.name);
+    const info = await lstat(path);
+    if (!info.isFile()) {
+      throw new Error(`Unsupported export entry: ${path}`);
+    }
+    return info.size;
+  });
+  return {
+    bytes: sizes.reduce((total, bytes) => total + bytes, 0),
+    files: files.length,
+  };
+}
+
+export function exportBudgetViolations({ bytes, files }: ExportSize): string[] {
+  const violations: string[] = [];
+  if (bytes > MAX_EXPORT_BYTES) {
+    violations.push(`${bytes} bytes exceeds ${MAX_EXPORT_BYTES} bytes`);
+  }
+  if (files > MAX_EXPORT_FILES) {
+    violations.push(`${files} files exceeds ${MAX_EXPORT_FILES} files`);
+  }
+  return violations;
+}
+
+async function enforceExportBudget(outDir: string) {
+  const size = await measureExport(outDir);
+  console.log(`export-size: ${size.files} files, ${size.bytes} bytes`);
+  const violations = exportBudgetViolations(size);
+  for (const violation of violations) {
+    console.error(`export-size: ${violation}`);
+  }
+  if (violations.length > 0) {
+    process.exitCode = 1;
+  }
+}
+
 const REFRESH_STUB = /http-equiv="refresh"/iu;
 
 function buildPages(
@@ -656,6 +706,10 @@ async function main() {
     );
     return;
   }
+  if (command === "budget" && args.length === 1) {
+    await enforceExportBudget(args[0]);
+    return;
+  }
   const flagAt = args.indexOf("--base-status");
   const flagValue = flagAt === -1 ? undefined : args[flagAt + 1];
   const flagValid =
@@ -683,7 +737,7 @@ async function main() {
     return;
   }
   console.error(
-    "usage: export-size.ts report <outDir> <out.json> | compare <base.json> <head.json> <out.md> [--base-status ok|failed|missing]"
+    "usage: export-size.ts report <outDir> <out.json> | budget <outDir> | compare <base.json> <head.json> <out.md> [--base-status ok|failed|missing]"
   );
   process.exit(1);
 }
