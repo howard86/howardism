@@ -2,6 +2,8 @@ import { DOMAIN_META } from "@/app/(blog)/articles/domain-meta";
 import { kindMetaFor } from "@/app/(blog)/articles/kind-meta";
 import type { ArticleEntity, Normalise } from "@/app/(blog)/articles/service";
 import { getArticles, isHiddenArticle } from "@/app/(blog)/articles/service";
+import { pagesArticleRoute } from "@/config/article-redirects";
+import { isPagesExport } from "@/config/deploy-target";
 import type { ShelfManifestEntry } from "@/lib/shelf-rows";
 
 export const dynamic = "force-static";
@@ -13,7 +15,8 @@ export const dynamic = "force-static";
  * unlisted in production wears the same badge: it is just as hidden.
  */
 export function buildManifestEntries(
-  articles: Normalise<ArticleEntity>
+  articles: Normalise<ArticleEntity>,
+  pages = isPagesExport
 ): ShelfManifestEntry[] {
   const manifest: ShelfManifestEntry[] = [];
   for (const id of articles.ids) {
@@ -27,7 +30,8 @@ export function buildManifestEntries(
       title: meta.title,
       label: meta.domain ? DOMAIN_META[meta.domain].label : meta.tag,
       href: `/articles/${id}`,
-      archived: isHiddenArticle(meta),
+      archived:
+        isHiddenArticle(meta, pages) || (pages && !pagesArticleRoute(id, "en")),
       domain: meta.domain,
       kindPrefix: kindMetaFor(meta.tag).prefix,
       readingTime: meta.readingTime,

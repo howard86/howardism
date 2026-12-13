@@ -26,6 +26,7 @@ import type {
 } from "@howardism/article-contract/offline";
 import { sha256, verifyManifest } from "@howardism/article-contract/offline";
 import { z } from "zod";
+import { pagesArticleRoute } from "../../../blog/src/config/article-redirects";
 import { runWithConcurrency } from "../concurrency";
 import { renderedEditionArticlePath } from "../pages-export/verify-edition";
 
@@ -191,6 +192,9 @@ async function collectFiles(pagesDir: string, slugs: Set<string>) {
     [...slugs].flatMap((slug) => LOCALES.map((locale) => ({ slug, locale }))),
     IO_CONCURRENCY,
     async ({ locale, slug }) => {
+      if (!pagesArticleRoute(slug, locale)) {
+        return [];
+      }
       const english = locale === "en";
       const route = `${english ? "" : "/zh-TW"}/articles/${slug}`;
       const domain = english ? DOMAIN_PAGE_BY_MOC.get(slug) : undefined;
@@ -249,7 +253,7 @@ function publishedSlugs(entries: z.infer<typeof shelfSchema>): Set<string> {
     if (href !== `/articles/${slug}`) {
       throw new Error(`Invalid Shelf route for ${slug}: ${href}`);
     }
-    if (!archived) {
+    if (!archived && pagesArticleRoute(slug, "en")) {
       slugs.add(slug);
     }
   }

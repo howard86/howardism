@@ -2,13 +2,11 @@
 
 import { DOMAIN_PAGE_BY_MOC } from "@howardism/article-contract";
 import Link from "next/link";
-import { useMemo, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import { offlineKeys } from "@/lib/offline-keys";
 import { listOffline } from "@/lib/offline-store";
 import { OFFLINE_EVENT } from "@/lib/offline-worker";
-
-import { requestEdition, useEditionManifest } from "./edition-manifest";
 
 const STATUS_CLASS = "text-foreground-subtle font-mono text-xs";
 const listeners = new Set<() => void>();
@@ -16,7 +14,6 @@ let snapshot: ReadonlySet<string> | null | undefined;
 let offlineRequest = 0;
 
 async function refresh(): Promise<void> {
-  requestEdition();
   offlineRequest += 1;
   const request = offlineRequest;
   const saved = await listOffline({ canonicalMaps: true }).then(
@@ -53,20 +50,20 @@ const subscribeInactive = () => () => undefined;
 const getEmptySnapshot = () => undefined;
 const getSnapshot = () => snapshot;
 
-export function EditionStatus({ no }: { no: number }) {
+export function EditionStatus({
+  no,
+  slugs,
+}: {
+  no: number;
+  slugs: readonly string[];
+}) {
   const signed = Object.keys(offlineKeys).length > 0;
-  const edition = useEditionManifest(signed);
-  const issue = edition?.releases.find((release) => release.no === no);
-  const slugs = useMemo(
-    () => issue && [...new Set([...issue.new, ...issue.revised])],
-    [issue]
-  );
   const saved = useSyncExternalStore(
     signed ? subscribe : subscribeInactive,
     signed ? getSnapshot : getEmptySnapshot,
     getEmptySnapshot
   );
-  if (edition === null || (issue && saved === null)) {
+  if (saved === null) {
     return (
       <p className={STATUS_CLASS} role="status">
         Issue {no} · Offline status unavailable
@@ -74,7 +71,7 @@ export function EditionStatus({ no }: { no: number }) {
     );
   }
 
-  if (!(slugs && saved)) {
+  if (!saved) {
     return null;
   }
 

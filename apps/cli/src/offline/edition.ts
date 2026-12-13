@@ -17,9 +17,13 @@ import {
   parseReleaseHistory,
   RELEASE_HISTORY_MANIFEST,
 } from "@howardism/article-contract/manifests/release-history";
+import { pagesArticleRoute } from "../../../blog/src/config/article-redirects";
 import { contentPaths } from "../content/paths";
 import { sha256 } from "../content/release";
-import { editionEnglishArticles } from "../pages-export/edition-articles";
+import {
+  editionArticlePaths,
+  editionEnglishArticlePaths,
+} from "../pages-export/edition-articles";
 
 const FULL_ASSET = "howardism-full.howardism";
 const EDITION_FILE = "edition.json";
@@ -113,7 +117,10 @@ export async function buildEdition(
   const publicSlugs = new Set(
     en
       .filter(
-        ({ meta }) => !meta.archived && articleVisibility(meta) === "public"
+        ({ meta, slug }) =>
+          pagesArticleRoute(slug, "en") &&
+          !meta.archived &&
+          articleVisibility(meta) === "public"
       )
       .map(({ slug }) => slug)
   );
@@ -158,8 +165,8 @@ export async function buildEdition(
       releaseSha256,
       ...(publication && { publication }),
       counts: {
-        en: editionEnglishArticles(en).length,
-        "zh-TW": zh.length,
+        en: editionEnglishArticlePaths(en).length,
+        "zh-TW": editionArticlePaths("zh-TW", zh).length,
         images: assets.filter(
           (entry) => entry.isFile() && IMAGE.test(entry.name)
         ).length,

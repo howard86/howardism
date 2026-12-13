@@ -17,8 +17,7 @@ import { resetEditionManifestCache } from "./edition-manifest";
 import { EditionStatus } from "./edition-status";
 
 const originalKeys = { ...offlineKeys };
-const UNKNOWN_ISSUE = /Issue 2/u;
-const SAVED_STATUS = /saved offline/u;
+const issueSlugs = ["alpha", "beta", "gamma"];
 const DOWNLOAD_BASE = "https://github.com/owner/blog/releases/download";
 const ISSUE_DOWNLOAD = `${DOWNLOAD_BASE}/content-4/issue-4.howardism`;
 const manifest = {
@@ -72,7 +71,7 @@ afterEach(() => {
   Object.assign(offlineKeys, originalKeys);
 });
 
-test("shares one manifest request and counts distinct saved articles per issue", async () => {
+test("counts saved articles per issue and shares the remote download request", async () => {
   const fetchManifest = spyOn(globalThis, "fetch").mockResolvedValue(
     Response.json(manifest)
   );
@@ -83,10 +82,10 @@ test("shares one manifest request and counts distinct saved articles per issue",
 
   const { container } = render(
     <>
-      <EditionStatus no={4} />
-      <EditionStatus no={3} />
-      <EditionStatus no={2} />
+      <EditionStatus no={4} slugs={issueSlugs} />
+      <EditionStatus no={3} slugs={["alpha"]} />
       <ArchiveDownload base={DOWNLOAD_BASE} no={4} />
+      <ArchiveDownload base={DOWNLOAD_BASE} no={3} />
     </>
   );
 
@@ -107,7 +106,6 @@ test("shares one manifest request and counts distinct saved articles per issue",
     "/articles/gamma"
   );
   expect(screen.getByText("Issue 3 · 1/1 saved offline")).toBeTruthy();
-  expect(screen.queryByText(UNKNOWN_ISSUE)).toBeNull();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
   expect(fetchManifest).toHaveBeenCalledWith("/edition.json", {
     cache: "no-cache",
@@ -127,27 +125,31 @@ test("shares one manifest request and counts distinct saved articles per issue",
   expect(fetchManifest).toHaveBeenCalledTimes(1);
 });
 
-test.each([
-  ["a failed response", () => new Response(null, { status: 404 })],
-  ["an invalid manifest", () => Response.json({ schemaVersion: 1 })],
-])("shows unavailable status for %s", async (_name, response) => {
-  spyOn(globalThis, "fetch").mockResolvedValue(response());
-  spyOn(offlineStore, "listOffline").mockResolvedValue([]);
+test("shows saved articles on a signed local export without an edition manifest", async () => {
+  const fetchManifest = spyOn(globalThis, "fetch");
+  spyOn(offlineStore, "listOffline").mockResolvedValue([
+    { slug: "alpha", archived: false },
+  ]);
 
-  render(<EditionStatus no={4} />);
+  render(
+    <>
+      <EditionStatus no={4} slugs={issueSlugs} />
+      <ArchiveDownload base="" local no={4} />
+    </>
+  );
 
+  expect(await screen.findByText("Issue 4 · 1/3 saved offline")).toBeTruthy();
   expect(
-    await screen.findByText("Issue 4 · Offline status unavailable")
-  ).toBeTruthy();
-  expect(screen.queryByText(SAVED_STATUS)).toBeNull();
+    screen.getByRole("link", { name: "Download issue 4" }).getAttribute("href")
+  ).toBe("/offline/issue-4.howardism");
+  expect(fetchManifest).not.toHaveBeenCalled();
 });
 
 test("recovers from an offline-store read failure on the next offline event", async () => {
-  spyOn(globalThis, "fetch").mockResolvedValue(Response.json(manifest));
   const list = spyOn(offlineStore, "listOffline").mockRejectedValue(
     new Error("Cache storage unavailable")
   );
-  render(<EditionStatus no={4} />);
+  render(<EditionStatus no={4} slugs={issueSlugs} />);
 
   expect(
     await screen.findByText("Issue 4 · Offline status unavailable")
@@ -160,30 +162,38 @@ test("recovers from an offline-store read failure on the next offline event", as
   expect(await screen.findByText("Issue 4 · 0/3 saved offline")).toBeTruthy();
 });
 
-test.each(["online", OFFLINE_EVENT])(
-  "retries a failed manifest request on %s while the archive stays mounted",
-  async (event) => {
+test.each([
+  ["online", () => Promise.reject(new Error("Network unavailable"))],
+  [OFFLINE_EVENT, () => Promise.reject(new Error("Network unavailable"))],
+  ["online", () => Promise.resolve(new Response(null, { status: 404 }))],
+  [OFFLINE_EVENT, () => Promise.resolve(Response.json({ schemaVersion: 1 }))],
+] as const)(
+  "retries remote download discovery on %s without blocking offline status",
+  async (event, request) => {
     const fetchManifest = spyOn(globalThis, "fetch")
-      .mockRejectedValueOnce(new Error("Network unavailable"))
+      .mockImplementationOnce(request)
       .mockResolvedValueOnce(Response.json(manifest));
     spyOn(offlineStore, "listOffline").mockResolvedValue([]);
-    render(
-      <>
-        <EditionStatus no={4} />
-        <EditionStatus no={3} />
-      </>
-    );
+    await act(() => {
+      render(
+        <>
+          <EditionStatus no={4} slugs={issueSlugs} />
+          <ArchiveDownload base={DOWNLOAD_BASE} no={4} />
+        </>
+      );
+      return Promise.resolve();
+    });
 
-    expect(
-      await screen.findByText("Issue 4 · Offline status unavailable")
-    ).toBeTruthy();
+    expect(await screen.findByText("Issue 4 · 0/3 saved offline")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Download issue 4" })).toBeNull();
     act(() => {
       window.dispatchEvent(new Event(event));
       window.dispatchEvent(new Event(event));
     });
 
-    expect(await screen.findByText("Issue 4 · 0/3 saved offline")).toBeTruthy();
-    expect(screen.getByText("Issue 3 · 0/1 saved offline")).toBeTruthy();
+    expect(
+      await screen.findByRole("link", { name: "Download issue 4" })
+    ).toBeTruthy();
     expect(fetchManifest).toHaveBeenCalledTimes(2);
   }
 );
@@ -192,7 +202,7 @@ test("hides offline status and skips reads on unsigned builds", () => {
   clearSigningKeys();
   const fetchManifest = spyOn(globalThis, "fetch");
   const list = spyOn(offlineStore, "listOffline");
-  const { container } = render(<EditionStatus no={4} />);
+  const { container } = render(<EditionStatus no={4} slugs={issueSlugs} />);
 
   expect(container.firstChild).toBeNull();
   expect(fetchManifest).not.toHaveBeenCalled();

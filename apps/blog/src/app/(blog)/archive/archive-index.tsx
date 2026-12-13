@@ -103,7 +103,7 @@ function FullRelease({
         </h2>
         <ReleaseSummary latest={latest} release={release} />
       </div>
-      <EditionStatus no={no} />
+      <EditionStatus no={no} slugs={slugs} />
       {slugs.length > 0 && (
         <div className="mt-3">
           <SaveOfflineButton slugs={slugs} />
@@ -177,7 +177,10 @@ export function ArchiveIndex({
                   Issue {release.no}
                 </span>
                 <ReleaseSummary release={release} />
-                <EditionStatus no={release.no} />
+                <EditionStatus
+                  no={release.no}
+                  slugs={[...release.added, ...release.revised]}
+                />
               </li>
             ))}
           </ul>

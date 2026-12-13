@@ -343,6 +343,42 @@ test("signs a map's canonical page and payload with its issue and redirect", asy
   });
 });
 
+test("omits retired articles and their route payloads from signed bundles", async () => {
+  await fixture(async (_root, pagesDir, historyPath) => {
+    const { env, keys } = credentials();
+    const slug = "wiki-changelog";
+    const href = `/articles/${slug}`;
+    const manifestPath = join(pagesDir, "shelf/manifest.json");
+    const shelf = await Bun.file(manifestPath).json();
+    const history = await Bun.file(historyPath).json();
+    history.releases.at(-1).new.push(slug);
+    await Promise.all([
+      Bun.write(
+        manifestPath,
+        JSON.stringify([...shelf, { slug, archived: false, href }])
+      ),
+      Bun.write(historyPath, JSON.stringify(history)),
+      ...[href, `/zh-TW${href}`].flatMap((route) => [
+        Bun.write(
+          join(pagesDir, route, "index.html"),
+          '<meta http-equiv="refresh" content="0; url=/articles/">'
+        ),
+        Bun.write(join(pagesDir, route, "index.txt"), "Old article payload"),
+      ]),
+    ]);
+
+    const bundles = await buildOffline({ env, pagesDir, historyPath });
+    expect(bundles).toContain("issue-4.howardism");
+    for (const bundle of bundles) {
+      const { manifest } = await readBundle(
+        join(pagesDir, "offline", bundle),
+        keys
+      );
+      expect(manifest.files.some((file) => file.slug === slug)).toBe(false);
+    }
+  });
+});
+
 test("an empty history removes stale local archives and still prepares a Pages index", async () => {
   await fixture(async (root, pagesDir, historyPath) => {
     const { env, keys } = credentials();

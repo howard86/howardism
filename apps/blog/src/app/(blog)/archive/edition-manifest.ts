@@ -1,5 +1,6 @@
 import { EditionManifestSchema } from "@howardism/article-contract/manifests/edition";
 import { useSyncExternalStore } from "react";
+import { OFFLINE_EVENT } from "@/lib/offline-worker";
 
 type EditionSnapshot =
   | ReturnType<typeof EditionManifestSchema.parse>
@@ -25,7 +26,7 @@ function publish(value: EditionSnapshot) {
   }
 }
 
-export function requestEdition() {
+function requestEdition() {
   if (currentRequest) {
     return;
   }
@@ -47,9 +48,17 @@ export function requestEdition() {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
+  if (listeners.size === 1) {
+    window.addEventListener("online", requestEdition);
+    window.addEventListener(OFFLINE_EVENT, requestEdition);
+  }
   requestEdition();
   return () => {
     listeners.delete(listener);
+    if (listeners.size === 0) {
+      window.removeEventListener("online", requestEdition);
+      window.removeEventListener(OFFLINE_EVENT, requestEdition);
+    }
   };
 }
 

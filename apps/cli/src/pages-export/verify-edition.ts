@@ -1,7 +1,6 @@
 import { join } from "node:path";
 import {
   articleVisibility,
-  DOMAIN_PAGE_BY_MOC,
   MOC_BY_DOMAIN_PAGE,
 } from "@howardism/article-contract";
 import {
@@ -16,8 +15,12 @@ import {
   parseReleaseHistory,
   RELEASE_HISTORY_MANIFEST,
 } from "@howardism/article-contract/manifests/release-history";
+import { pagesArticleRoute } from "../../../blog/src/config/article-redirects";
 import type { ContentPaths } from "../content/paths";
-import { editionEnglishArticles } from "./edition-articles";
+import {
+  editionArticlePaths,
+  editionEnglishArticlePaths,
+} from "./edition-articles";
 
 const ARTICLE_ROUTE = /^(?:zh-TW\/)?articles\/[^/]+\/index\.html$/u;
 const ARCHIVE_ROUTE = "archive/index.html";
@@ -98,22 +101,17 @@ function compareIdentities<T extends string | number>(
 
 function checkArticles(
   locale: keyof typeof ARTICLE_INDEXES,
-  articles: readonly { slug: string }[],
+  expectedPaths: readonly string[],
   renderedArticles: ReadonlySet<string>,
   editionCount: number | undefined,
   failures: string[]
 ): void {
   const prefix = locale === "en" ? "articles/" : "zh-TW/articles/";
-  const expected = new Set(
-    articles.map(({ slug }) => {
-      const domainPage = locale === "en" && DOMAIN_PAGE_BY_MOC.get(slug);
-      return `${domainPage ? domainPage.slice(1) : `${prefix}${slug}`}/index.html`;
-    })
-  );
+  const expected = new Set(expectedPaths);
   const rendered = new Set(
     [...renderedArticles].filter((path) => path.startsWith(prefix))
   );
-  if (expected.size !== articles.length) {
+  if (expected.size !== expectedPaths.length) {
     failures.push(`${ARTICLE_INDEXES[locale]} contains duplicate slugs`);
   }
   if (editionCount !== undefined && editionCount !== rendered.size) {
@@ -241,14 +239,14 @@ export async function verifyEdition(
   }
   checkArticles(
     "en",
-    editionEnglishArticles(english.articles),
+    editionEnglishArticlePaths(english.articles),
     renderedArticles,
     edition?.current.counts.en,
     failures
   );
   checkArticles(
     "zh-TW",
-    chinese.articles,
+    editionArticlePaths("zh-TW", chinese.articles),
     renderedArticles,
     edition?.current.counts["zh-TW"],
     failures
@@ -256,7 +254,10 @@ export async function verifyEdition(
   const publicSlugs = new Set(
     english.articles
       .filter(
-        ({ meta }) => !meta.archived && articleVisibility(meta) === "public"
+        ({ meta, slug }) =>
+          pagesArticleRoute(slug, "en") &&
+          !meta.archived &&
+          articleVisibility(meta) === "public"
       )
       .map(({ slug }) => slug)
   );

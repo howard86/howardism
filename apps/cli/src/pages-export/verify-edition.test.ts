@@ -238,6 +238,53 @@ describe("edition export checks", () => {
     );
   });
 
+  it("excludes retired article routes in both locales and still checks ordinary articles", async () => {
+    const retired = "wiki-changelog";
+    const englishPath = `articles/${retired}/index.html`;
+    const localizedPath = `zh-TW/${englishPath}`;
+    const stub = '<meta http-equiv="refresh" content="0; url=/articles/">';
+    await Promise.all([
+      write(content.manifest("articles-meta.json"), {
+        articles: ["first-article", "next-article", retired].map(
+          englishArticle
+        ),
+        generatedOn: META.date,
+      }),
+      write(content.manifest("articles-meta.zh-TW.json"), {
+        articles: ["first-article", retired].map((slug) => ({
+          slug,
+          meta: META,
+        })),
+        generatedOn: META.date,
+        locale: "zh-TW",
+      }),
+      write(
+        content.manifest("release-history.json"),
+        history([
+          { ...FIRST_RELEASE, new: [...FIRST_RELEASE.new, retired] },
+          CURRENT_RELEASE,
+        ])
+      ),
+    ]);
+    const pages = new Map([
+      [FIRST_EN, ARTICLE],
+      [NEXT_EN, ARTICLE],
+      [FIRST_ZH, ARTICLE],
+      [englishPath, stub],
+      [localizedPath, stub],
+    ]);
+
+    expect(await verifyEdition(out, content, renderedArticles(pages))).toEqual(
+      []
+    );
+
+    pages.set(FIRST_ZH, stub);
+    expect(await verifyEdition(out, content, renderedArticles(pages))).toEqual([
+      "edition.json zh-TW article count is 1; rendered 0",
+      `zh-TW rendered articles: 1 missing: ${FIRST_ZH}`,
+    ]);
+  });
+
   it.each([
     ["a missing marker", MOC_DOMAIN_PATH, ARTICLE],
     [
