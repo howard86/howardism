@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { articleVisibility, WIKI_DOMAINS } from "@howardism/article-contract";
+import { articleVisibility } from "@howardism/article-contract";
 import {
   parseArticlesMeta,
   parseLocalizedArticlesMeta,
@@ -13,14 +13,12 @@ import {
   RELEASE_HISTORY_MANIFEST,
 } from "@howardism/article-contract/manifests/release-history";
 import type { ContentPaths } from "../content/paths";
+import {
+  editionEnglishArticles,
+  MOC_SLUG_BY_DOMAIN_PAGE,
+} from "./edition-articles";
 
 const ARTICLE_ROUTE = /^(?:zh-TW\/)?articles\/[^/]+\/index\.html$/u;
-const MOC_SLUG_BY_DOMAIN_PAGE = new Map(
-  WIKI_DOMAINS.filter((domain) => domain !== "syntheses").map((domain) => [
-    `articles/domain/${domain}/index.html`,
-    `moc-${domain}`,
-  ])
-);
 const ARCHIVE_ROUTE = "archive/index.html";
 const RELEASE_ATTRIBUTE = "data-release-number";
 const ARTICLE_INDEXES = {
@@ -226,7 +224,7 @@ export async function verifyEdition(
   }
   checkArticles(
     "en",
-    english.articles,
+    editionEnglishArticles(english.articles),
     renderedArticles,
     edition.current.counts.en,
     failures

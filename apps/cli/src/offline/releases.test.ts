@@ -1,6 +1,16 @@
 import { expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { EditionManifestSchema } from "@howardism/article-contract/manifests/edition";
-import { checkDownloads, pendingUploads, planEdition } from "./releases";
+import { sha256 } from "../content/release";
+import {
+  checkDownloads,
+  checkSums,
+  pendingUploads,
+  planEdition,
+  verifyReleaseFiles,
+} from "./releases";
 
 const snapshot = "howardism-full.howardism";
 const digest = "d".repeat(64);
@@ -35,14 +45,112 @@ const current = {
   tag_name: tag,
   target_commitish: commit,
   draft: false,
-  assets: downloads.map(({ name, bytes, sha256 }) => ({
+  assets: downloads.map(({ name, bytes, sha256: hash }) => ({
     name,
     size: bytes,
-    digest: `sha256:${sha256}`,
+    digest: `sha256:${hash}`,
   })),
 };
 const previous = { ...current, tag_name: "content-1" };
 const newer = { ...current, tag_name: "content-3-101-1" };
+
+test("release checks require a complete, unique checksum list and a matching asset digest", () => {
+  const lines = [
+    ...downloads.map(({ name }) => `${digest}  ${name}`),
+    `${digest}  edition.json`,
+  ];
+  const verify = (sums: string, hash = sha256(sums)) =>
+    checkSums(
+      {
+        ...current,
+        assets: [
+          ...current.assets,
+          { name: "edition.json", size: 100, digest: `sha256:${digest}` },
+          {
+            name: "SHA256SUMS",
+            size: Buffer.byteLength(sums),
+            digest: `sha256:${hash}`,
+          },
+        ],
+      },
+      edition,
+      sums
+    );
+  const valid = `${lines.join("\n")}\n`;
+  expect(() => verify(valid)).not.toThrow();
+  expect(() => verify(valid, "invalid")).toThrow("Invalid release asset");
+  expect(() => verify(lines.slice(1).join("\n"))).toThrow("Invalid SHA256SUMS");
+  expect(() => verify(valid.replace(lines[0], lines[1]))).toThrow(
+    "Invalid SHA256SUMS"
+  );
+});
+
+test.each([
+  "valid",
+  "missing checksum",
+  "duplicate checksum",
+  "wrong edition checksum",
+  "corrupt download",
+] as const)(
+  "checks transferred release files before publishing (%s)",
+  async (scenario) => {
+    const dir = await mkdtemp(join(tmpdir(), "release-files-"));
+    try {
+      const localDownloads = downloads.map((download) => ({
+        ...download,
+        bytes: Buffer.byteLength(download.name),
+        sha256: sha256(download.name),
+      }));
+      const localEdition = {
+        ...edition,
+        releases: [{ ...edition.releases[0], downloads: localDownloads }],
+      };
+      const editionText = JSON.stringify(localEdition);
+      const lines = [
+        ...localDownloads.map(({ name, sha256: hash }) => `${hash}  ${name}`),
+        `${sha256(editionText)}  edition.json`,
+      ];
+      if (scenario === "missing checksum") {
+        lines.shift();
+      } else if (scenario === "duplicate checksum") {
+        lines[0] = lines[1];
+      } else if (scenario === "wrong edition checksum") {
+        lines[3] = `${digest}  edition.json`;
+      }
+      await Promise.all([
+        ...localDownloads.map(({ name }) =>
+          Bun.write(
+            join(dir, name),
+            scenario === "corrupt download" && name === snapshot
+              ? name.toUpperCase()
+              : name
+          )
+        ),
+        Bun.write(join(dir, "edition.json"), editionText),
+        Bun.write(join(dir, "SHA256SUMS"), `${lines.join("\n")}\n`),
+      ]);
+
+      const result = verifyReleaseFiles(dir, localEdition);
+      if (scenario === "valid") {
+        expect(await result).toEqual(
+          [
+            ...localDownloads.map(({ name }) => name),
+            "edition.json",
+            "SHA256SUMS",
+          ].map((name) => join(dir, name))
+        );
+      } else {
+        await expect(result).rejects.toThrow(
+          scenario === "corrupt download"
+            ? `Invalid release asset ${snapshot}`
+            : "Invalid SHA256SUMS"
+        );
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+);
 
 test("only a verified replacement allows the previous snapshot to be removed", () => {
   expect(checkDownloads(edition, [previous, current])).toEqual([previous]);

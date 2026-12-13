@@ -195,6 +195,48 @@ describe("edition export checks", () => {
     ]);
   });
 
+  it("accepts redirect-only hidden MOCs and still counts their translations", async () => {
+    const archived = englishArticle(MOC_SLUG);
+    const unlisted = englishArticle("moc-agent-security");
+    const localizedMoc = `zh-TW/${MOC_ARTICLE_PATH}`;
+    const manifest = edition();
+    manifest.current.counts["zh-TW"] = 2;
+    await Promise.all([
+      write(join(out, "edition.json"), manifest),
+      write(content.manifest("articles-meta.json"), {
+        articles: [
+          englishArticle("first-article"),
+          englishArticle("next-article"),
+          { ...archived, meta: { ...archived.meta, archived: true } },
+          { ...unlisted, meta: { ...unlisted.meta, visibility: "unlisted" } },
+        ],
+        generatedOn: META.date,
+      }),
+      write(content.manifest("articles-meta.zh-TW.json"), {
+        articles: ["first-article", MOC_SLUG].map((slug) => ({
+          slug,
+          meta: META,
+        })),
+        generatedOn: META.date,
+        locale: "zh-TW",
+      }),
+    ]);
+    const pages = new Map([
+      [FIRST_EN, ARTICLE],
+      [NEXT_EN, ARTICLE],
+      [FIRST_ZH, ARTICLE],
+      [localizedMoc, ARTICLE],
+      [MOC_ARTICLE_PATH, MOC_REDIRECT],
+      [MOC_DOMAIN_PATH, "<h1>Agent Systems</h1>"],
+      ["articles/moc-agent-security/index.html", '<meta http-equiv="refresh">'],
+      ["articles/domain/agent-security/index.html", "<h1>Agent Security</h1>"],
+    ]);
+
+    expect(await verifyEdition(out, content, renderedArticles(pages))).toEqual(
+      []
+    );
+  });
+
   it.each([
     ["a missing marker", MOC_DOMAIN_PATH, ARTICLE],
     [

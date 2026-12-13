@@ -101,6 +101,9 @@ async function fixture(
             { slug: "second", visibility: "public" },
             { slug: "unlisted", visibility: "unlisted" },
             { slug: "archived", archived: true },
+            { slug: "moc-agent-systems", visibility: "public" },
+            { slug: "moc-agent-security", visibility: "unlisted" },
+            { slug: "moc-ai-coding-practice", archived: true },
           ].map(({ slug, ...fields }) => ({
             slug,
             sourceHash: "fixture",
@@ -181,7 +184,7 @@ test("release assets produce GitHub downloads and a checksum for the deployed ma
         no: 2,
         releaseSha256: pinnedDigest,
         publication,
-        counts: { en: 4, "zh-TW": 2, images: 2 },
+        counts: { en: 5, "zh-TW": 2, images: 2 },
       },
       releases: [
         {

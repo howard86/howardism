@@ -142,6 +142,34 @@ test("recovers from an offline-store read failure on the next offline event", as
   expect(await screen.findByText("Issue 4 · 0/3 saved offline")).toBeTruthy();
 });
 
+test.each(["online", OFFLINE_EVENT])(
+  "retries a failed manifest request on %s while the archive stays mounted",
+  async (event) => {
+    const fetchManifest = spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(new Error("Network unavailable"))
+      .mockResolvedValueOnce(Response.json(manifest));
+    spyOn(offlineStore, "listOffline").mockResolvedValue([]);
+    render(
+      <>
+        <EditionStatus no={4} />
+        <EditionStatus no={3} />
+      </>
+    );
+
+    expect(
+      await screen.findByText("Issue 4 · Offline status unavailable")
+    ).toBeTruthy();
+    act(() => {
+      window.dispatchEvent(new Event(event));
+      window.dispatchEvent(new Event(event));
+    });
+
+    expect(await screen.findByText("Issue 4 · 0/3 saved offline")).toBeTruthy();
+    expect(screen.getByText("Issue 3 · 0/1 saved offline")).toBeTruthy();
+    expect(fetchManifest).toHaveBeenCalledTimes(2);
+  }
+);
+
 test("hides offline status and skips reads on unsigned builds", () => {
   clearSigningKeys();
   const fetchManifest = spyOn(globalThis, "fetch");

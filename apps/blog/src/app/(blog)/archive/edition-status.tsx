@@ -58,7 +58,10 @@ function loadManifest(): void {
   manifestRequest = request;
 }
 
-async function refreshOffline(): Promise<void> {
+async function refresh(): Promise<void> {
+  if (!manifestRequest) {
+    loadManifest();
+  }
   offlineRequest += 1;
   const request = offlineRequest;
   const saved = await listOffline().then(
@@ -73,16 +76,15 @@ async function refreshOffline(): Promise<void> {
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   if (listeners.size === 1) {
-    window.addEventListener(OFFLINE_EVENT, refreshOffline);
-    if (!manifestRequest) {
-      loadManifest();
-    }
-    refreshOffline();
+    window.addEventListener(OFFLINE_EVENT, refresh);
+    window.addEventListener("online", refresh);
+    refresh();
   }
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0) {
-      window.removeEventListener(OFFLINE_EVENT, refreshOffline);
+      window.removeEventListener(OFFLINE_EVENT, refresh);
+      window.removeEventListener("online", refresh);
       offlineRequest += 1;
       snapshot = { issues: snapshot.issues };
     }

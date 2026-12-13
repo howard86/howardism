@@ -19,6 +19,7 @@ import {
 } from "@howardism/article-contract/manifests/release-history";
 import { contentPaths } from "../content/paths";
 import { sha256 } from "../content/release";
+import { editionEnglishArticles } from "../pages-export/edition-articles";
 
 const FULL_ASSET = "howardism-full.howardism";
 const EDITION_FILE = "edition.json";
@@ -31,6 +32,10 @@ export type EditionPublication = NonNullable<
 type EditionSource =
   | { assetsDir: string; publication: EditionPublication }
   | { reused: EditionManifest };
+
+export function releaseDownloadNames(no: number): string[] {
+  return [`issue-${no}.howardism`, `howardism-${no}-markdown.zip`, FULL_ASSET];
+}
 
 function previousDownloads(prior: EditionManifest[]): Map<number, Downloads> {
   const byRelease = new Map<number, Downloads>();
@@ -56,18 +61,16 @@ function previousDownloads(prior: EditionManifest[]): Map<number, Downloads> {
   return byRelease;
 }
 
-async function assetDownload(
-  assetsDir: string,
-  baseUrl: string,
-  name: string
-): Promise<Downloads[number]> {
+export async function fingerprintAsset(
+  path: string
+): Promise<Pick<Downloads[number], "bytes" | "sha256">> {
   const hash = createHash("sha256");
   let bytes = 0;
-  for await (const chunk of createReadStream(resolve(assetsDir, name))) {
+  for await (const chunk of createReadStream(path)) {
     hash.update(chunk);
     bytes += chunk.length;
   }
-  return { name, url: `${baseUrl}/${name}`, bytes, sha256: hash.digest("hex") };
+  return { bytes, sha256: hash.digest("hex") };
 }
 
 export async function buildEdition(
@@ -123,15 +126,14 @@ export async function buildEdition(
       : source.publication);
   if (source && "assetsDir" in source) {
     const baseUrl = `https://github.com/${repository}/releases/download/${source.publication.tag}`;
-    const names = [
-      `issue-${no}.howardism`,
-      `howardism-${no}-markdown.zip`,
-      FULL_ASSET,
-    ];
     downloads.set(
       no,
       await Promise.all(
-        names.map((name) => assetDownload(source.assetsDir, baseUrl, name))
+        releaseDownloadNames(no).map(async (name) => ({
+          name,
+          url: `${baseUrl}/${name}`,
+          ...(await fingerprintAsset(resolve(source.assetsDir, name))),
+        }))
       )
     );
   } else if (source) {
@@ -156,7 +158,7 @@ export async function buildEdition(
       releaseSha256,
       ...(publication && { publication }),
       counts: {
-        en: en.length,
+        en: editionEnglishArticles(en).length,
         "zh-TW": zh.length,
         images: assets.filter(
           (entry) => entry.isFile() && IMAGE.test(entry.name)
