@@ -99,7 +99,7 @@ export function ArticleFindBar({
   return (
     <search
       aria-label="Find in article"
-      className="border-border bg-popover text-popover-foreground shadow-paper-lg ring-foreground/10 fixed top-[4.5rem] right-4 z-[60] flex items-center gap-1.5 rounded-full border py-1.5 pr-1.5 pl-3.5 ring-1 sm:right-6"
+      className="border-border bg-popover text-popover-foreground shadow-paper-lg ring-foreground/10 focus-within:ring-ring fixed top-[4.5rem] right-4 z-[60] flex items-center gap-1.5 rounded-full border py-1.5 pr-1.5 pl-3.5 ring-1 focus-within:ring-2 sm:right-6"
     >
       <Input
         aria-label="Find text in article"

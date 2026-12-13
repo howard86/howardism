@@ -310,7 +310,7 @@ export function QuestionsWorklist({
         ref={searchShortcutRef}
       >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 pb-2.5">
-          <div className="border-border focus-within:border-ring flex min-w-[220px] flex-1 items-center gap-2 rounded-lg border px-3 py-1.5">
+          <div className="border-border focus-within:border-ring focus-within:ring-ring flex min-w-[220px] flex-1 items-center gap-2 rounded-lg border px-3 py-1.5 focus-within:ring-2">
             <span aria-hidden="true" className={META_CLASS}>
               Find
             </span>

@@ -194,7 +194,7 @@ function FocusPlate({
         <TocDrawer />
         <Button
           aria-label="Exit focus mode"
-          className="text-foreground-subtle hover:bg-accent hover:text-foreground flex items-center justify-center rounded-full px-2.5 py-1 font-mono text-[10px] font-medium transition-colors duration-[120ms] motion-reduce:transition-none"
+          className="text-foreground-subtle hover:bg-accent hover:text-foreground flex min-h-6 min-w-6 items-center justify-center rounded-full px-2.5 py-1 font-mono text-[10px] font-medium transition-colors duration-[120ms] motion-reduce:transition-none"
           data-appearance="editorial"
           onClick={onExit}
           title="Exit focus mode"
