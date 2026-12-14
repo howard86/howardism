@@ -91,11 +91,36 @@ digest before editing it.
 root's English corpus against the last recorded state and appends a release to
 `data/release-history.json` (the homepage's "what changed" feed). Run it once
 per content release, after `import:wiki` and the `build:*` steps and before
-`content:pack`; re-running on the same date re-records that release, and a run
-with nothing new, revised or resolved writes nothing. Releases pinned before the
+`content:pack`. Re-running on the same date re-records that release. On a new
+date, a run with nothing new, revised or resolved writes nothing. Releases pinned before the
 manifest existed stay valid: `content:prepare` materializes an empty history.
 `--seed-git REPO [--out FILE]` rebuilds the history from the git log of the
 corpus (last commit per date), for the one-time backfill.
+
+Keep the pre-recording history until the candidate is approved. If every change
+is reverted on the same UTC date, recording stops with an error. Restore that copy for an unpublished issue
+(restore the absence of the file for a first recording). For a published issue,
+preserve the record and record corrections on a later date. Git backfill creates
+history entries only. It cannot reconstruct the original signed exports.
+
+### From candidate to reader downloads
+
+1. After recording history, run `bun run content:pack --root "$CONTENT_ROOT" --destination "$CANDIDATE"` with a new destination. Review `snapshot/` and `release.json` together. Keep the candidate digest for comparison.
+2. With publisher credentials, run `bun run content:publish --candidate "$CANDIDATE" --maintenance-root "$CONTENT_ROOT" --base "$BASE_DIGEST"` using the previous R2 digest. Reserve `--initial` for the first publication. Investigate unexpected deletions before proceeding.
+3. Check that `publishedReleaseSha256` matches the candidate. With read credentials, run `bun run content:pin --release "$DIGEST"` for that digest. Review the lock change and verify the exact commit as described below before it reaches `main`.
+4. The Pages build on `main` prepares the pin and runs `content:edition`. Configure signing in the `github-pages` environment as described in the [blog README](../../apps/blog/README.md). Without public keys the archive can deploy without downloads.
+5. For signed issues, the `bundles` job verifies and publishes downloads before deployment. A matching trusted publication can be reused even when the application commit changes. Otherwise look for `content-N-RUN-ATTEMPT` with the issue and full bundles, Markdown ZIP, `edition.json` and `SHA256SUMS`. A failed deployment can leave a valid publication available for the next run.
+6. After deployment verification, `prune` checks the live edition tag before retiring superseded full bundles. A tag mismatch means cleanup was skipped. Check the deployed revision and `/edition.json` before retrying. Historical issue bundles and ZIPs should remain available.
+
+For a read-only check of published editions, run
+`GITHUB_REPOSITORY=howard86/howardism bun run content:edition preflight`
+with `gh` authenticated for repository read access. This checks the published
+edition manifests against GitHub asset sizes and digests. A retired full bundle
+can be absent. If a historical asset fails
+validation, compare the reported tag and filename against its original release
+manifest and checksums. Recover the original verified bytes before retrying
+the build. Do not regenerate a historical issue from today's content or remove
+its tag to bypass verification.
 
 ## Verifying a Pages release
 
