@@ -125,44 +125,36 @@ describe("renderComparison", () => {
     expect(isUnchanged(withPage(10), withPage(11))).toBe(false);
   });
 
-  it("emits budget warnings only past both thresholds", () => {
-    const grown = renderComparison(
-      report(100_000, 100_000),
-      report(120_000, 120_000)
-    );
+  it("warns when total gzip grows by more than 2%", () => {
+    const base = report(300_000, 100_000);
+    const atLimit = report(300_000, 102_000);
+    const overLimit = report(300_000, 102_001);
+
+    const grown = renderComparison(base, overLimit);
     expect(grown.split("\n")[0]).toBe(MARKER);
     expect(grown).toContain("### Budget");
     expect(grown).toContain("total gzip grew");
-    expect(
-      budgetWarnings(report(100_000, 100_000), report(105_000, 105_000))
-    ).toEqual([]);
-    const quiet = renderComparison(
-      report(100_000, 100_000),
-      report(105_000, 105_000)
-    );
-    expect(quiet).not.toContain("### Budget");
+    expect(budgetWarnings(base, overLimit)).toEqual([
+      expect.stringContaining("total gzip grew"),
+    ]);
+    expect(budgetWarnings(base, atLimit)).toEqual([]);
+    expect(renderComparison(base, atLimit)).not.toContain("### Budget");
   });
 
-  it("warns on a route group whose JS grows >10% and >5 kB", () => {
+  it("warns when a route group's first-load JS gzip grows by more than 3% and 3000 bytes", () => {
     const withJs = (jsGzip: number): Report => ({
       ...report(1_000_000, 1_000_000),
-      pages: {
-        "/": {
-          group: "/",
-          html: 1,
-          htmlGzip: 1,
-          js: jsGzip,
-          jsGzip,
-          css: 0,
-          cssGzip: 0,
-          rsc: 0,
-          rscGzip: 0,
-        },
-      },
+      pages: { "/": page("/", jsGzip) },
     });
-    expect(budgetWarnings(withJs(100_000), withJs(111_000))).toHaveLength(1);
-    expect(budgetWarnings(withJs(100_000), withJs(104_000))).toEqual([]);
-    expect(budgetWarnings(withJs(10_000), withJs(14_000))).toEqual([]);
+    const base = withJs(120_000);
+
+    expect(budgetWarnings(base, withJs(119_999))).toEqual([]);
+    expect(budgetWarnings(base, withJs(120_008))).toEqual([]);
+    expect(budgetWarnings(withJs(90_000), withJs(93_000))).toEqual([]);
+    expect(budgetWarnings(base, withJs(123_600))).toEqual([]);
+    expect(budgetWarnings(base, withJs(123_601))).toEqual([
+      expect.stringContaining("/ first-load JS grew"),
+    ]);
   });
 
   it("warns at >=5% or >=10 kB", () => {

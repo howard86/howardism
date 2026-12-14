@@ -44,13 +44,13 @@ const TOP_ASSETS = 10;
 const TOP_PAGE_CHANGES = 15;
 const LISTED_ROUTES = 10;
 const IO_CONCURRENCY = 8;
-const MAX_EXPORT_BYTES = 900_000_000;
-const MAX_EXPORT_FILES = 60_000;
+const MAX_EXPORT_BYTES = 770_000_000;
+const MAX_EXPORT_FILES = 7200;
 // Budget thresholds (warn-only): a route group's first-load JS must grow by
 // more than both to warn; total gzip warns on percent alone.
-const BUDGET_JS_PERCENT = 10;
-const BUDGET_JS_BYTES = 5000;
-const BUDGET_TOTAL_PERCENT = 10;
+const BUDGET_JS_PERCENT = 3;
+const BUDGET_JS_BYTES = 3000;
+const BUDGET_TOTAL_PERCENT = 2;
 // Next streams some RSC rows in a timing-dependent order: same bytes, a few
 // bytes of gzip difference. Gzip moves within this are treated as unchanged.
 const GZIP_NOISE_BYTES = 16;
