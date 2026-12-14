@@ -307,7 +307,7 @@ async function writeBundle(
   }
   await pipeline(
     Readable.from(jsonChunks(), { highWaterMark: 1 }),
-    createGzip(),
+    createGzip({ level: 9 }),
     createWriteStream(destination)
   );
 }

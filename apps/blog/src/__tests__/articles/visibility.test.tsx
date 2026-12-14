@@ -20,10 +20,8 @@ import {
   useMDXComponents,
 } from "../../../mdx-components";
 
-// The predicate takes the deploy target as an argument so both values are
-// tested in one run. The cases that use the build's own target read it when
-// they run, not at import: the file passes with DEPLOY_TARGET unset and with
-// `DEPLOY_TARGET=pages`, and after sitemap.test.ts mocks the target in-process.
+// Test both targets explicitly and verify that the default follows the
+// process's configured deploy target.
 
 const BASE_META: ArticleMeta = {
   date: "2026-01-01",

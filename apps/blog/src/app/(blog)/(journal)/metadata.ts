@@ -13,6 +13,6 @@ export function journalMetadata(
     description,
     alternates: { canonical: url, types: feedAlternates },
     openGraph: { ...baseOpenGraph, url, title, description },
-    twitter: { ...baseTwitter, title, description },
+    twitter: baseTwitter,
   };
 }

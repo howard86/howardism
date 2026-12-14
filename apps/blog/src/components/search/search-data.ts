@@ -4,8 +4,16 @@ import { createFuse, resolveLimit } from "@howardism/article-contract/search";
 
 export type SearchTranslation = Pick<SearchIndexEntry, "description" | "title">;
 
-export interface SearchEntry extends SearchIndexEntry {
+export interface SearchEntry
+  extends Pick<
+    SearchIndexEntry,
+    "description" | "domain" | "keywords" | "slug" | "tag" | "tags" | "title"
+  > {
   translation?: SearchTranslation;
+}
+
+export interface SearchFeedEntry extends Omit<SearchEntry, "translation"> {
+  translation?: Partial<SearchTranslation>;
 }
 
 let indexPromise: Promise<SearchEntry[]> | null = null;
@@ -17,13 +25,24 @@ let indexPromise: Promise<SearchEntry[]> | null = null;
 export function loadSearchIndex(): Promise<SearchEntry[]> {
   if (!indexPromise) {
     indexPromise = fetch("/api/search/articles.json")
-      .then((response) => {
+      .then(async (response) => {
         if (!response.ok) {
           throw new Error(
             `Couldn't load search articles (HTTP ${response.status})`
           );
         }
-        return response.json() as Promise<SearchEntry[]>;
+        const entries: SearchFeedEntry[] = await response.json();
+        return entries.map(({ translation, ...entry }) =>
+          translation
+            ? {
+                ...entry,
+                translation: {
+                  title: translation.title ?? entry.title,
+                  description: translation.description ?? entry.description,
+                },
+              }
+            : entry
+        );
       })
       .catch((err) => {
         indexPromise = null;

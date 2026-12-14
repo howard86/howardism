@@ -219,12 +219,7 @@ export function deriveNotes(
     if (!(slug in head.bodies)) {
       continue;
     }
-    const { first, revisions } = notes[slug];
-    out[slug] = {
-      first,
-      ...(revisions.length > 0 ? { revised: revisions.at(-1) } : {}),
-      revisions,
-    };
+    out[slug] = notes[slug];
   }
   return out;
 }

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
-import { EMPTY_RELEASE_HISTORY } from "@howardism/article-contract/manifests/release-history";
+import {
+  EMPTY_RELEASE_HISTORY,
+  parseReleaseHistory,
+} from "@howardism/article-contract/manifests/release-history";
 import type { Snapshot } from "../content/history";
 import { digestArticle, recordRelease, shortHash } from "../content/history";
 
@@ -96,9 +99,8 @@ describe("recordRelease", () => {
       sourcesGained: { a: ["S2"] },
     });
     expect(r2.history.base).toEqual(r1.history.head);
-    expect(r2.history.notes.a).toEqual({
+    expect(r2.history.notes.a).toStrictEqual({
       first: "2026-01-01",
-      revised: "2026-01-02",
       revisions: ["2026-01-02"],
     });
     expect(r2.history.notes.b).toEqual({ first: "2026-01-01", revisions: [] });
@@ -112,6 +114,44 @@ describe("recordRelease", () => {
     );
     expect(r3.history.notes.b).toBeUndefined();
     expect(r3.history.head.bodies.b).toBeUndefined();
+  });
+
+  it("reads legacy note dates and omits the duplicate on the next release", () => {
+    const first = recordRelease(
+      EMPTY_RELEASE_HISTORY,
+      snap({ a: article("one") }),
+      "2026-01-01"
+    );
+    const second = recordRelease(
+      first.history,
+      snap({ a: article("two") }),
+      "2026-01-02"
+    );
+    const legacyNote = {
+      first: "2026-01-01",
+      revised: "2026-01-02",
+      revisions: ["2026-01-02"],
+    };
+    const legacy = parseReleaseHistory({
+      ...second.history,
+      notes: { a: legacyNote },
+    });
+    expect(legacy.notes.a).toStrictEqual(legacyNote);
+
+    const next = recordRelease(
+      legacy,
+      snap({ a: article("three") }),
+      "2026-01-03"
+    );
+    expect(next.history.notes.a).toStrictEqual({
+      first: "2026-01-01",
+      revisions: ["2026-01-02", "2026-01-03"],
+    });
+    expect(next.history.releases.map((release) => release.revised)).toEqual([
+      [],
+      ["a"],
+      ["a"],
+    ]);
   });
 
   it("diffs resolved questions by text", () => {

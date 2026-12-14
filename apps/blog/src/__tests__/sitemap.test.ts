@@ -1,5 +1,7 @@
-import { describe, expect, it, mock } from "bun:test";
+import { describe, expect, it } from "bun:test";
+import { fileURLToPath } from "node:url";
 
+import { spawnSync } from "bun";
 import { DOMAIN_ORDER } from "@/app/(blog)/articles/domain-meta";
 import {
   getTranslatedSlugs,
@@ -87,15 +89,25 @@ describe("sitemap", () => {
 });
 
 describe("sitemap on the Pages export", () => {
-  it("lists every URL, alternates included, with a trailing slash", async () => {
-    mock.module("@/config/deploy-target", () => ({
-      isPagesExport: true,
-      isStaticExport: true,
-    }));
-    // A distinct specifier forces a fresh module bound to the mocked target.
-    const specifier = "@/app/sitemap?pages";
-    const pagesSitemap = (await import(specifier)).default as typeof sitemap;
-    const entries = await pagesSitemap();
+  it("lists every URL, alternates included, with a trailing slash", () => {
+    const result = spawnSync(
+      [
+        process.execPath,
+        "--conditions=react-server",
+        "--eval",
+        'import sitemap from "./src/app/sitemap"; console.log(JSON.stringify(await sitemap()));',
+      ],
+      {
+        cwd: fileURLToPath(new URL("../../", import.meta.url)),
+        env: { ...process.env, DEPLOY_TARGET: "pages" },
+        stderr: "pipe",
+      }
+    );
+    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    const entries = JSON.parse(result.stdout.toString()) as Pick<
+      Awaited<ReturnType<typeof sitemap>>[number],
+      "url" | "alternates"
+    >[];
     const base = env.NEXT_PUBLIC_DOMAIN_NAME;
 
     expect(entries.length).toBeGreaterThan(0);

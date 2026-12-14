@@ -20,10 +20,13 @@ export const baseOpenGraph = {
   ],
 } satisfies NonNullable<Metadata["openGraph"]>;
 
+// An empty images array prevents Next from copying Open Graph images into
+// Twitter tags. X can read the Open Graph image and alt text directly.
 export const baseTwitter = {
   card: "summary_large_image",
   site: TWITTER_USERNAME,
   creator: TWITTER_USERNAME,
+  images: [],
 } satisfies NonNullable<Metadata["twitter"]>;
 
 export const feedAlternates = {
