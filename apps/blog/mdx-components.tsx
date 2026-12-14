@@ -5,8 +5,9 @@ import type {
   ReactNode,
   TableHTMLAttributes,
 } from "react";
-import { Children, isValidElement } from "react";
+import { Children, cache, isValidElement } from "react";
 
+import type { ArticleMeta } from "@/app/(blog)/articles/service";
 import {
   getArticles,
   isHiddenArticleSlug,
@@ -88,7 +89,8 @@ async function ArticleLinkResolver({
   }
 
   const slug = extractArticleSlug(href);
-  const previewMeta = slug ? await resolveArticleMeta(slug) : undefined;
+  const meta = slug ? entities[slug]?.meta : undefined;
+  const previewMeta = meta ? articlePreview(meta) : undefined;
 
   return (
     <InternalLink href={href} previewMeta={previewMeta} {...rest}>
@@ -97,20 +99,13 @@ async function ArticleLinkResolver({
   );
 }
 
-async function resolveArticleMeta(
-  slug: string
-): Promise<ArticlePreview | undefined> {
-  const articles = await getArticles();
-  const meta = articles.entities[slug]?.meta;
-  if (!meta) {
-    return;
-  }
-  return {
+const articlePreview = cache(
+  (meta: ArticleMeta): ArticlePreview => ({
     description: truncate(meta.description, PREVIEW_DESCRIPTION_MAX),
     tag: meta.tag,
     title: meta.title,
-  };
-}
+  })
+);
 
 export function useMDXComponents(components: MDXComponents): MDXComponents {
   return {

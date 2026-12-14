@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { fileURLToPath } from "node:url";
 import type { ArticleVisibility } from "@howardism/article-contract";
+import { spawnSync } from "bun";
 import type { ReactElement, ReactNode } from "react";
 import type { ArticleMeta } from "@/app/(blog)/articles/service";
 import {
@@ -12,9 +14,11 @@ import { InternalLink } from "@/components/internal-link";
 import {
   articlePageSlug,
   isMissingArticleHref,
+  PREVIEW_DESCRIPTION_MAX,
   unlinkMissingArticles,
 } from "@/components/internal-link-shared";
 import { isPagesExport } from "@/config/deploy-target";
+import { truncate } from "@/utils/text";
 import {
   mocListingComponents,
   useMDXComponents,
@@ -170,15 +174,69 @@ describe("MDX article links", () => {
   const resolveLink = useMDXComponents({}).a as unknown as LinkResolver;
 
   it("links a known article with its preview", async () => {
-    const [slug] = (await getArticles()).ids;
+    const {
+      entities,
+      ids: [slug],
+    } = await getArticles();
+    const article = entities[slug];
+    if (!article) {
+      throw new Error("Expected at least one article");
+    }
     const element = await resolveLink({
       href: `/articles/${slug}`,
       children: "known",
     });
     expect(element.type).toBe(InternalLink);
-    expect(
-      (element.props as { previewMeta?: unknown }).previewMeta
-    ).toBeDefined();
+    expect((element.props as { previewMeta?: unknown }).previewMeta).toEqual({
+      description: truncate(article.meta.description, PREVIEW_DESCRIPTION_MAX),
+      tag: article.meta.tag,
+      title: article.meta.title,
+    });
+  });
+
+  it("shares repeated previews in a production Flight response", async () => {
+    const { ids } = await getArticles();
+    const [slug] = ids;
+    const href = `/articles/${slug}`;
+    const source = `
+      import { mock } from "bun:test";
+      import { createElement } from "react";
+      import {
+        registerClientReference,
+        renderToReadableStream,
+      } from "next/dist/compiled/react-server-dom-webpack/server.node";
+
+      const id = "mdx-preview-test";
+      mock.module("@/components/internal-link", () => ({
+        InternalLink: registerClientReference(() => {}, id, "InternalLink"),
+      }));
+      const { useMDXComponents } = await import("./mdx-components");
+      const Anchor = useMDXComponents({}).a;
+      const href = ${JSON.stringify(href)};
+      const model = [
+        createElement(Anchor, { href }, "English link"),
+        createElement(Anchor, { href: href + "/?x=1#heading" }, "中文內文"),
+        createElement(Anchor, { href: "/zh-TW" + href + "/" }, "中文版"),
+      ];
+      const manifest = { [id]: { id, chunks: [], name: "*" } };
+      console.log(await new Response(await renderToReadableStream(model, manifest)).text());
+    `;
+    const result = spawnSync(
+      [process.execPath, "--conditions=react-server", "--eval", source],
+      {
+        cwd: fileURLToPath(new URL("../../../", import.meta.url)),
+        env: { ...process.env, NODE_ENV: "production" },
+        stderr: "pipe",
+      }
+    );
+    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    const flight = result.stdout.toString();
+    expect(flight.split('"previewMeta":{')).toHaveLength(2);
+    expect(flight).toContain('"previewMeta":"$');
+    expect(flight).toContain(`"href":"${href}"`);
+    expect(flight).toContain(`"href":"${href}/?x=1#heading"`);
+    expect(flight).toContain('"children":"中文內文"');
+    expect(flight).toContain(`"href":"/zh-TW${href}/","children":"中文版"`);
   });
 
   it("renders a missing article's link as text only in production", async () => {
