@@ -1,3 +1,14 @@
+# [v2.58.0](https://github.com/howard86/howardism/compare/v2.57.2...v2.58.0) (2026-12-14)
+
+## ✨ New Features
+
+- [`36226671`](https://github.com/howard86/howardism/commit/36226671) feat(blog): make reading history optional in Shelf exports
+
+## 🐛 Bug Fixes
+
+- [`675d7ba5`](https://github.com/howard86/howardism/commit/675d7ba5) fix(content): reject stale same-day issues after a full revert
+- [`d011645b`](https://github.com/howard86/howardism/commit/d011645b) fix(offline): add edition preflight and recovery diagnostics
+
 # [v2.57.2](https://github.com/howard86/howardism/compare/v2.57.1...v2.57.2) (2026-12-14)
 
 # [v2.57.1](https://github.com/howard86/howardism/compare/v2.57.0...v2.57.1) (2026-12-14)
