@@ -260,7 +260,7 @@ function CompareBar({
             Clear
           </Button>
           <Button
-            className="bg-brand rounded-full px-4 py-1.5 font-mono text-[11px] tracking-[0.16em] text-white uppercase transition-opacity hover:opacity-90 disabled:opacity-40"
+            className="bg-brand text-background rounded-full px-4 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase transition-opacity hover:opacity-90 disabled:opacity-40"
             data-appearance="editorial"
             disabled={count < MIN_COMPARE}
             onClick={onCompare}
@@ -585,7 +585,7 @@ function ShelfLists({ data }: { data: ShelfData }) {
             </TabsList>
             <span className="flex-1" />
             <Toggle
-              className="border-border text-muted-foreground hover:border-brand hover:text-brand data-pressed:border-brand data-pressed:bg-brand rounded-lg border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase transition-colors data-pressed:text-white"
+              className="border-border text-muted-foreground hover:border-brand hover:text-brand data-pressed:border-brand data-pressed:bg-brand data-pressed:text-background rounded-lg border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase transition-colors"
               data-appearance="editorial"
               onPressedChange={handleCompareModeChange}
               pressed={compareMode}
