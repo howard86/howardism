@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import { Footer } from "@/app/(blog)/(layout)/footer";
+import SocialLinks from "@/app/(blog)/social-links";
 
 afterEach(() => {
   cleanup();
@@ -21,16 +22,49 @@ describe("footer assets", () => {
       ["JSON feed", "/rss/feed.json"],
       ["llms.txt", "/llms.txt"],
       ["sitemap.xml", "/sitemap.xml"],
-      ["GitHub", "https://github.com/Howard86/"],
-      ["LinkedIn", "https://www.linkedin.com/in/howard-tai-4b52b086/"],
-      ["X", "https://twitter.com/howard86_"],
-      ["Email", "mailto:howard@howardism.dev"],
     ];
 
     for (const [label, href] of expectedLinks) {
       expect(
         screen.getByRole("link", { name: label }).getAttribute("href")
       ).toBe(href);
+    }
+  });
+
+  it("shares decorative sprite icons across both sets of social links", () => {
+    render(<Footer />);
+    render(<SocialLinks />);
+
+    const socials = [
+      ["github", "GitHub", "Follow on GitHub", "https://github.com/Howard86/"],
+      [
+        "linkedin",
+        "LinkedIn",
+        "Follow on LinkedIn",
+        "https://www.linkedin.com/in/howard-tai-4b52b086/",
+      ],
+      ["x", "X", "Follow on Twitter", "https://twitter.com/howard86_"],
+      [
+        "email",
+        "Email",
+        "Contact Howard via email",
+        "mailto:howard@howardism.dev",
+      ],
+    ];
+
+    for (const [icon, label, ariaLabel, href] of socials) {
+      for (const name of [label, ariaLabel]) {
+        const link = screen.getByRole("link", { name });
+        expect(link.getAttribute("href")).toBe(href);
+        expect(link.getAttribute("target")).toBe("_blank");
+        expect(link.getAttribute("rel")).toBe("noreferrer");
+        const svg = link.querySelector(
+          'svg[aria-hidden="true"][focusable="false"]'
+        );
+        expect(svg?.querySelector("use")?.getAttribute("href")).toBe(
+          `/assets/social.svg#${icon}`
+        );
+      }
     }
   });
 

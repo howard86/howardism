@@ -69,9 +69,7 @@ function RailSection({ label, links }: RailSectionProps) {
   }
   return (
     <section>
-      <div className="mb-3 font-mono text-[10.5px] font-medium tracking-[0.22em] text-[var(--article-accent)] uppercase">
-        {label}
-      </div>
+      <div className="connection-heading font-mono">{label}</div>
       <ul className="m-0 flex list-none flex-col gap-3 pl-0">
         {links.map((link) => (
           <ArticleLinkRow key={link.slug} link={link} />

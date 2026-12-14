@@ -12,17 +12,17 @@ import { join } from "node:path";
 import { exportBudgetViolations, measureExport } from "./size";
 
 test("allows both limits exactly and reports each exceeded limit", () => {
-  expect(exportBudgetViolations({ bytes: 770_000_000, files: 7200 })).toEqual(
+  expect(exportBudgetViolations({ bytes: 650_000_000, files: 7200 })).toEqual(
     []
   );
-  expect(exportBudgetViolations({ bytes: 770_000_001, files: 7200 })).toEqual([
-    "770000001 bytes exceeds 770000000 bytes",
+  expect(exportBudgetViolations({ bytes: 650_000_001, files: 7200 })).toEqual([
+    "650000001 bytes exceeds 650000000 bytes",
   ]);
-  expect(exportBudgetViolations({ bytes: 770_000_000, files: 7201 })).toEqual([
+  expect(exportBudgetViolations({ bytes: 650_000_000, files: 7201 })).toEqual([
     "7201 files exceeds 7200 files",
   ]);
   expect(
-    exportBudgetViolations({ bytes: 770_000_001, files: 7201 })
+    exportBudgetViolations({ bytes: 650_000_001, files: 7201 })
   ).toHaveLength(2);
 });
 
@@ -55,7 +55,7 @@ test("budget CLI fails with exact raw bytes when over the limit", async () => {
   try {
     const payload = join(out, "payload");
     await writeFile(payload, "");
-    await truncate(payload, 770_000_001);
+    await truncate(payload, 650_000_001);
     const command = Bun.spawn(
       [process.execPath, join(import.meta.dir, "size.ts"), "budget", out],
       { stderr: "pipe", stdout: "pipe" }
@@ -66,8 +66,8 @@ test("budget CLI fails with exact raw bytes when over the limit", async () => {
       new Response(command.stderr).text(),
     ]);
     expect(exit).toBe(1);
-    expect(stdout).toContain("1 files, 770000001 bytes");
-    expect(stderr).toContain("770000001 bytes exceeds 770000000 bytes");
+    expect(stdout).toContain("1 files, 650000001 bytes");
+    expect(stderr).toContain("650000001 bytes exceeds 650000000 bytes");
   } finally {
     await rm(out, { recursive: true, force: true });
   }

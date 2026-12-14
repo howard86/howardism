@@ -81,11 +81,8 @@ function DisclosurePanel({
   preview = true,
 }: DisclosurePanelProps) {
   return (
-    <details
-      className="group border-foreground border-b-border border-t-2 border-b py-3 [&>summary::-webkit-details-marker]:hidden [&[open]+details]:border-t-0"
-      open={defaultOpen}
-    >
-      <summary className="hover:text-foreground flex cursor-pointer list-none items-baseline gap-1.5 font-mono text-xs font-medium tracking-[0.08em] text-[var(--article-accent)] uppercase">
+    <details className="group connection-panel" open={defaultOpen}>
+      <summary className="connection-summary font-mono">
         <span aria-hidden="true">
           <span className="inline group-open:hidden">[+]</span>
           <span className="hidden group-open:inline">[−]</span>

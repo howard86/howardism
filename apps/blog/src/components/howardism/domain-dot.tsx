@@ -1,4 +1,3 @@
-import { DOMAIN_META } from "@/app/(blog)/articles/domain-meta";
 import type { ArticleDomain } from "@/app/(blog)/articles/service";
 
 interface DomainDotProps {
@@ -11,9 +10,9 @@ export function DomainDot({ domain, size = 7 }: DomainDotProps) {
   return (
     <span
       aria-hidden="true"
-      className="mr-2 inline-block shrink-0 rounded-full align-middle"
+      className="domain-dot"
       style={{
-        background: DOMAIN_META[domain].color,
+        background: `var(--domain-${domain})`,
         height: size,
         width: size,
       }}

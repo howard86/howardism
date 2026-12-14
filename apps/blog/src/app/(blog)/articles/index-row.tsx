@@ -37,8 +37,7 @@ interface IndexRowProps {
   showSave?: boolean;
 }
 
-const META_CLASS =
-  "whitespace-nowrap font-mono text-[10.5px] text-foreground-subtle uppercase tracking-[0.12em]";
+const META_CLASS = "index-meta font-mono";
 
 /**
  * The single article-list row, used by every index on the blog. Five facts,
@@ -89,7 +88,7 @@ export function IndexRow({
       <div className="min-w-0">
         <InternalLink
           className={cn(
-            "font-display text-foreground hover:text-brand font-medium tracking-[-0.012em] no-underline transition-colors",
+            "index-title font-display",
             compact ? "text-[16px] leading-[1.25]" : "text-[19px] leading-[1.2]"
           )}
           href={`/articles/${slug}`}
