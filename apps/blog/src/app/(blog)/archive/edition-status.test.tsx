@@ -171,7 +171,11 @@ test.each([
   "retries remote download discovery on %s without blocking offline status",
   async (event, request) => {
     const fetchManifest = spyOn(globalThis, "fetch")
-      .mockImplementationOnce(request)
+      .mockImplementationOnce(
+        Object.assign((): Promise<Response> => request(), {
+          preconnect: globalThis.fetch.preconnect,
+        })
+      )
       .mockResolvedValueOnce(Response.json(manifest));
     spyOn(offlineStore, "listOffline").mockResolvedValue([]);
     await act(() => {
