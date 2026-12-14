@@ -1,3 +1,10 @@
+# [v2.60.0](https://github.com/howard86/howardism/compare/v2.59.0...v2.60.0) (2026-12-14)
+
+## ✨ New Features
+
+- [`94086d62`](https://github.com/howard86/howardism/commit/94086d62) feat(archive): clarify offline downloads and Shelf import
+- [`b3d5ddc3`](https://github.com/howard86/howardism/commit/b3d5ddc3) feat(shelf): improve offline transfers and article search
+
 # [v2.59.0](https://github.com/howard86/howardism/compare/v2.58.0...v2.59.0) (2026-12-14)
 
 ## ✨ New Features
