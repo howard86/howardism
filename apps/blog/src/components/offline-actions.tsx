@@ -13,7 +13,7 @@ import { OFFLINE_EVENT, OFFLINE_WORKER_PATH } from "@/lib/offline-worker";
 import { mergeReadingHistory } from "@/lib/reading-store";
 
 export const OFFLINE_ACTION_CLASS =
-  "border-border text-foreground-subtle hover:border-brand hover:text-brand inline-flex items-center rounded-full border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase transition-colors disabled:opacity-60";
+  "border-muted-foreground text-foreground enabled:hover:bg-foreground enabled:hover:text-background inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-4 py-2 font-body text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:border-dashed disabled:text-muted-foreground";
 
 export const OFFLINE_CRYPTO_REQUIRED =
   "Offline reading needs Web Crypto. Open this site over HTTPS in a supported browser.";
@@ -193,7 +193,7 @@ export function SaveOfflineButton(target: SaveTarget & { label?: string }) {
       </Button>
       <p
         aria-atomic="true"
-        className="text-foreground-subtle font-mono text-xs empty:m-0"
+        className="text-muted-foreground mt-2 text-sm empty:m-0"
         role="status"
       >
         {status}

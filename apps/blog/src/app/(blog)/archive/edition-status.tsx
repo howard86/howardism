@@ -8,7 +8,7 @@ import { offlineKeys } from "@/lib/offline-keys";
 import { listOffline } from "@/lib/offline-store";
 import { OFFLINE_EVENT } from "@/lib/offline-worker";
 
-const STATUS_CLASS = "text-foreground-subtle font-mono text-xs";
+const STATUS_CLASS = "text-muted-foreground min-w-0 text-sm leading-relaxed";
 const listeners = new Set<() => void>();
 let snapshot: ReadonlySet<string> | null | undefined;
 let offlineRequest = 0;
@@ -86,14 +86,14 @@ export function EditionStatus({
 
   return (
     <details className={STATUS_CLASS}>
-      <summary className="hover:text-brand cursor-pointer transition-colors">
+      <summary className="hover:text-foreground cursor-pointer py-2 transition-colors">
         {count}
       </summary>
       <ul aria-label={`Missing articles for Issue ${no}`} className="mt-2">
         {missing.map((slug) => (
           <li key={slug}>
             <Link
-              className="hover:text-brand underline underline-offset-2 transition-colors"
+              className="hover:text-foreground inline-block py-2 wrap-anywhere underline underline-offset-2 transition-colors"
               href={DOMAIN_PAGE_BY_MOC.get(slug) ?? `/articles/${slug}`}
               prefetch={false}
             >

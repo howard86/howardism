@@ -50,7 +50,7 @@ function ReleaseArticles({
       <h3 className="font-display text-foreground mb-3 text-xl font-medium">
         {title}
       </h3>
-      <ul>
+      <ul className="[&_.index-title:hover]:text-foreground [&_.index-meta]:text-xs [&_.index-title:hover]:underline">
         {articles.map((article, index) => (
           <IndexRow
             accent="var(--brand)"
@@ -92,13 +92,10 @@ function ReleaseContents({
   );
   return (
     <>
-      <div className="mt-3 space-y-2">
-        <ArchiveDownload local={latest} no={no} />
-        <EditionStatus no={no} slugs={slugs} titles={titles} />
-      </div>
       {slugs.length > 0 ? (
-        <div className="mt-3">
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
           <SaveOfflineButton label={`Save Issue ${no} offline`} slugs={slugs} />
+          <EditionStatus no={no} slugs={slugs} titles={titles} />
         </div>
       ) : (
         <p className="font-body text-muted-foreground mt-3 text-sm">
@@ -107,6 +104,7 @@ function ReleaseContents({
             ` This issue recorded ${resolvedCount} resolved ${resolvedCount === 1 ? "question" : "questions"}.`}
         </p>
       )}
+      <ArchiveDownload local={latest} no={no} />
       <ReleaseArticles entities={entities} slugs={added} title="New articles" />
       <ReleaseArticles
         entities={entities}
@@ -118,28 +116,51 @@ function ReleaseContents({
   );
 }
 
-function ArchiveInstructions() {
+function ArchiveInstructions({ no }: { no: number }) {
   return (
-    <div className="font-body text-muted-foreground mt-3 space-y-2 text-sm">
-      <p>
-        Issue bundles contain only the new and revised public articles for that
-        issue. Each Markdown ZIP contains the full public MDX collection and its
-        referenced images as of that issue. The full archive is the latest
-        reader snapshot of all public articles available for offline reading.
+    <section
+      className="border-border mt-6 scroll-mt-20 border-t pt-5"
+      id="downloads"
+    >
+      <h2 className="font-display text-foreground text-2xl font-medium">
+        Read offline
+      </h2>
+      <p className="text-muted-foreground mt-2 max-w-[65ch] text-base leading-relaxed">
+        Download the full archive, then import the .howardism file on your
+        shelf.
       </p>
-      <p>
-        Open{" "}
+      <ArchiveDownloadStatus />
+      <div className="mt-4 flex flex-wrap items-start gap-x-6 gap-y-2">
+        <ArchiveDownload full local no={no} />
         <Link
-          className="hover:text-brand underline underline-offset-2 transition-colors"
+          className="text-foreground inline-flex min-h-11 items-center py-2 text-sm font-medium underline-offset-4 hover:decoration-2"
           href="/shelf#offline-reading"
         >
-          Shelf
-        </Link>{" "}
-        and choose <strong>Import .howardism</strong> to add an issue bundle or
-        full reader snapshot. Saved counts show which articles are available on
-        this device, regardless of the saved revision.
-      </p>
-    </div>
+          <span className="underline">Import on Shelf</span>
+          <span aria-hidden="true" className="ml-2">
+            →
+          </span>
+        </Link>
+      </div>
+      <details className="text-muted-foreground mt-2 max-w-[65ch] text-sm leading-relaxed">
+        <summary className="hover:text-foreground cursor-pointer py-2 font-medium">
+          Which format should I choose?
+        </summary>
+        <p>
+          Save an issue directly in this browser, or download its new and
+          revised articles as a .howardism file for another device.
+        </p>
+        <p className="mt-2">
+          Each Markdown ZIP contains the full public MDX collection and its
+          referenced images. Unzip it separately. Shelf only imports .howardism
+          files.
+        </p>
+        <p className="mt-2">
+          Saved counts include copies on this device regardless of the saved
+          revision.
+        </p>
+      </details>
+    </section>
   );
 }
 
@@ -161,15 +182,12 @@ export function ArchiveIndex({
           <p className="font-body text-muted-foreground mt-6 text-base">
             {DESCRIPTION}
           </p>
-          {recent[0] ? (
-            <>
-              {signed && <ArchiveInstructions />}
-              <div className="mt-4">
-                <ArchiveDownloadStatus />
-                <ArchiveDownload full local no={recent[0].no} />
-              </div>
-            </>
-          ) : null}
+          {recent[0] !== undefined &&
+            (signed ? (
+              <ArchiveInstructions no={recent[0].no} />
+            ) : (
+              <ArchiveDownloadStatus />
+            ))}
         </>
       }
       plate="shelf"
@@ -183,7 +201,7 @@ export function ArchiveIndex({
       )}
       {recent.map((release) => (
         <section
-          className="border-border mt-9 border-t pt-5"
+          className="border-border mt-9 border-t pt-5 first-of-type:mt-0"
           data-release-number={release.no}
           key={release.no}
         >
@@ -213,7 +231,7 @@ export function ArchiveIndex({
                 key={release.no}
               >
                 <details className="group">
-                  <summary className="hover:text-brand flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-4 gap-y-2 transition-colors [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-4 gap-y-2 py-2 hover:underline [&::-webkit-details-marker]:hidden">
                     <span className="font-display text-xl">
                       <span
                         aria-hidden="true"

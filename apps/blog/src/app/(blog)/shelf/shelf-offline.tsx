@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@ui-sdk/react/button";
+import Link from "next/link";
 import type { ChangeEvent } from "react";
 import { useCallback, useState, useSyncExternalStore } from "react";
 
@@ -16,7 +17,7 @@ import {
 import { exportOffline, listOffline } from "@/lib/offline-store";
 import { OFFLINE_EVENT } from "@/lib/offline-worker";
 import { getHistory } from "@/lib/reading-store";
-import { useShelfManifest } from "@/lib/shelf-manifest";
+import { requestShelfManifest, useShelfManifest } from "@/lib/shelf-manifest";
 
 import { ArchivedBadge } from "./shelf-article-row";
 
@@ -108,11 +109,12 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
     () => snapshot,
     () => INITIAL
   );
-  const manifest = useShelfManifest(Boolean(entries?.length));
   const [busy, setBusy] = useState(false);
   const [includeHistory, setIncludeHistory] = useState(true);
-  const [message, setMessage] = useState("");
-  const status = cryptoSupported === false ? OFFLINE_CRYPTO_REQUIRED : message;
+  const [importStatus, setImportStatus] = useState("");
+  const [exportStatus, setExportStatus] = useState("");
+  const status =
+    cryptoSupported === false ? OFFLINE_CRYPTO_REQUIRED : importStatus;
 
   const changeIncludeHistory = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -129,12 +131,13 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
         return;
       }
       setBusy(true);
-      setMessage("Importing offline bundle…");
+      setExportStatus("");
+      setImportStatus("Importing offline bundle…");
       try {
         requestOfflinePersistence();
-        setMessage(await importOfflineBundle(file));
+        setImportStatus(await importOfflineBundle(file));
       } catch (error) {
-        setMessage(offlineImportError(error));
+        setImportStatus(offlineImportError(error));
       } finally {
         setBusy(false);
       }
@@ -144,15 +147,16 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
 
   const exportFile = useCallback(async () => {
     setBusy(true);
-    setMessage("Preparing offline bundle…");
+    setImportStatus("");
+    setExportStatus("Preparing offline bundle…");
     try {
       downloadShelf(await exportOffline(includeHistory ? getHistory() : []));
-      setMessage("Shelf bundle ready to download.");
+      setExportStatus("Shelf bundle ready to download.");
     } catch (error) {
       const missingManifest =
         error instanceof Error &&
         error.message === "No signed offline manifest available to export";
-      setMessage(
+      setExportStatus(
         missingManifest
           ? "Save an article offline before exporting your shelf."
           : "Could not export your shelf."
@@ -165,60 +169,88 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
   return (
     <section
       aria-label="Offline reading"
-      className="border-border mt-9 border-t pt-6"
+      className="border-foreground mt-9 scroll-mt-20 border-t pt-6"
       id="offline-reading"
     >
       <h2 className="font-display text-foreground text-2xl font-medium">
         Offline reading
       </h2>
-      <p
-        className="text-muted-foreground mt-2 text-sm"
-        id="shelf-export-history-description"
-      >
-        Reading history includes which articles you read, when you first and
-        last read them, and how far you got.
-      </p>
-      <label className="text-foreground-subtle mt-3 flex w-fit items-center gap-2 text-sm">
-        <input
-          aria-describedby="shelf-export-history-description"
-          checked={includeHistory}
-          className="accent-brand"
-          disabled={busy || cryptoSupported !== true}
-          onChange={changeIncludeHistory}
-          type="checkbox"
-        />
-        Include reading history
-      </label>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button
-          className={OFFLINE_ACTION_CLASS}
-          data-appearance="editorial"
-          disabled={busy || cryptoSupported !== true}
-          onClick={exportFile}
-        >
-          Export shelf
-        </Button>
-        <label className="text-foreground-subtle flex max-w-full flex-wrap items-center gap-2 font-mono text-[10.5px] tracking-[0.12em] uppercase">
-          Import .howardism
-          <input
-            accept=".howardism"
-            className="text-muted-foreground file:border-border file:text-foreground-subtle hover:file:border-brand hover:file:text-brand max-w-full font-mono text-[10.5px] file:mr-2 file:rounded-full file:border file:px-3 file:py-1.5 file:tracking-[0.12em] file:uppercase disabled:opacity-60"
-            disabled={busy || cryptoSupported !== true}
-            onChange={importFile}
-            type="file"
-          />
-        </label>
+      <div className="mt-4 grid gap-6 sm:grid-cols-2 sm:gap-10">
+        <div>
+          <h3 className="font-display text-xl">Add articles to this browser</h3>
+          <p className="text-muted-foreground mt-2 max-w-[60ch] text-sm leading-relaxed">
+            Choose a file from the{" "}
+            <Link
+              className="text-foreground underline underline-offset-4"
+              href="/archive#downloads"
+            >
+              release archive
+            </Link>{" "}
+            or another shelf. Articles stay on this device. Newer copies are
+            kept.
+          </p>
+          <label className="bg-foreground text-background hover:bg-muted-foreground focus-within:outline-ring has-disabled:bg-muted-foreground relative mt-4 inline-flex min-h-11 cursor-pointer items-center rounded-full px-5 py-2 text-sm font-medium focus-within:outline-2 focus-within:outline-offset-4 has-disabled:cursor-not-allowed">
+            Import .howardism
+            <input
+              accept=".howardism"
+              className="sr-only"
+              disabled={busy || cryptoSupported !== true}
+              onChange={importFile}
+              type="file"
+            />
+          </label>
+          <p
+            aria-atomic="true"
+            className="text-foreground mt-3 text-sm font-medium empty:m-0"
+            role="status"
+          >
+            {status}
+          </p>
+        </div>
+        <div className="border-border border-t pt-5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-8">
+          <h3 className="font-display text-xl">Take a copy with you</h3>
+          <p className="text-muted-foreground mt-2 max-w-[60ch] text-sm leading-relaxed">
+            Export your offline articles as a .howardism file for another
+            browser.
+          </p>
+          <label className="mt-2 flex w-fit cursor-pointer items-center gap-2 py-2 text-sm font-medium">
+            <input
+              aria-describedby="shelf-export-history-description"
+              checked={includeHistory}
+              className="accent-foreground size-4"
+              disabled={busy || cryptoSupported !== true}
+              onChange={changeIncludeHistory}
+              type="checkbox"
+            />
+            Include reading history
+          </label>
+          <p
+            className="text-muted-foreground max-w-[60ch] text-sm leading-relaxed"
+            id="shelf-export-history-description"
+          >
+            Reading history includes which articles you read, when you first and
+            last read them, and how far you got.
+          </p>
+          <Button
+            className={`${OFFLINE_ACTION_CLASS} mt-4`}
+            data-appearance="editorial"
+            disabled={busy || cryptoSupported !== true || entries?.length === 0}
+            onClick={exportFile}
+          >
+            Export shelf
+          </Button>
+          <p
+            aria-atomic="true"
+            className="text-foreground mt-3 text-sm font-medium empty:m-0"
+            role="status"
+          >
+            {exportStatus}
+          </p>
+        </div>
       </div>
       <p
         aria-atomic="true"
-        className="text-foreground-subtle mt-2 font-mono text-xs empty:m-0"
-        role="status"
-      >
-        {status}
-      </p>
-      <p
-        aria-atomic="true"
-        className="text-foreground-subtle mt-2 font-mono text-xs empty:m-0"
+        className="text-muted-foreground mt-2 text-sm empty:m-0"
         role="status"
       >
         {syncMessage}
@@ -237,36 +269,110 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
           </Button>
         </div>
       ) : null}
+      {!(failed || entries) && cryptoSupported !== false && (
+        <p className="text-muted-foreground mt-4 text-sm" role="status">
+          Loading offline articles…
+        </p>
+      )}
       {!failed && entries?.length === 0 && (
         <p className="text-muted-foreground mt-3 text-sm">
           No articles saved offline yet.
         </p>
       )}
       {entries && entries.length > 0 && (
+        <OfflineArticles entries={entries} trailingSlash={trailingSlash} />
+      )}
+    </section>
+  );
+}
+
+function OfflineArticles({
+  entries,
+  trailingSlash,
+}: {
+  entries: OfflineEntries;
+  trailingSlash: boolean;
+}) {
+  const manifest = useShelfManifest(true);
+  const [query, setQuery] = useState("");
+  const changeQuery = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    setQuery(event.currentTarget.value);
+  }, []);
+  const clearQuery = useCallback(() => setQuery(""), []);
+  const search = query.trim().toLowerCase();
+  const articles = entries
+    .map(({ archived, slug }) => {
+      const article =
+        manifest.status === "ready" ? manifest.entries.get(slug) : undefined;
+      return {
+        archived: archived || article?.archived,
+        slug,
+        title: article?.title ?? slug,
+      };
+    })
+    .filter(({ title, slug }) =>
+      `${title} ${slug}`.toLowerCase().includes(search)
+    );
+  return (
+    <div className="border-border mt-7 border-t pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-display text-xl">
+          {entries.length} {entries.length === 1 ? "article" : "articles"} on
+          this device
+        </h3>
+        <input
+          aria-label="Search offline articles"
+          className="border-muted-foreground placeholder:text-muted-foreground min-h-11 w-full rounded-full border bg-transparent px-4 py-2 text-base sm:w-72"
+          onChange={changeQuery}
+          placeholder="Search offline articles"
+          type="search"
+          value={query}
+        />
+      </div>
+      {manifest.status === "error" && (
+        <p className="text-muted-foreground mt-3 text-sm" role="status">
+          Showing article addresses.{" "}
+          <button
+            className="cursor-pointer py-2 underline"
+            onClick={requestShelfManifest}
+            type="button"
+          >
+            Retry titles
+          </button>
+        </p>
+      )}
+      {articles.length === 0 ? (
+        <p className="mt-3 text-sm" role="status">
+          No matching offline articles.{" "}
+          <button
+            className="cursor-pointer py-2 underline"
+            onClick={clearQuery}
+            type="button"
+          >
+            Clear search
+          </button>
+        </p>
+      ) : (
         <ul className="mt-3">
-          {entries.map(({ archived, slug }) => {
-            const article =
-              manifest.status === "ready"
-                ? manifest.entries.get(slug)
-                : undefined;
+          {articles.map(({ archived, slug, title }) => {
             const href = `/articles/${encodeURIComponent(slug)}${trailingSlash ? "/" : ""}`;
             return (
               <li
-                className="border-border flex items-baseline gap-3 border-t py-2.5"
+                className="border-border flex items-baseline gap-3 border-t"
                 key={slug}
               >
                 <a
-                  className="font-display text-foreground hover:text-brand text-base transition-colors"
+                  className="font-display text-foreground min-w-0 grow py-3 text-base wrap-anywhere transition-colors hover:underline"
                   href={href}
                 >
-                  {article?.title ?? slug}
+                  {title}
                 </a>
-                {archived || article?.archived ? <ArchivedBadge /> : null}
+                {archived ? <ArchivedBadge /> : null}
               </li>
             );
           })}
         </ul>
       )}
-    </section>
+    </div>
   );
 }
