@@ -1,3 +1,10 @@
+# [v2.57.0](https://github.com/howard86/howardism/compare/v2.56.0...v2.57.0) (2026-12-14)
+
+## ✨ New Features
+
+- [`b3174b71`](https://github.com/howard86/howardism/commit/b3174b71) feat(pages): verify rendered articles and archived issues against the edition
+- [`2ec77a46`](https://github.com/howard86/howardism/commit/2ec77a46) feat(blog): show saved and missing articles by issue
+
 # [v2.56.0](https://github.com/howard86/howardism/compare/v2.55.1...v2.56.0) (2026-12-14)
 
 ## ✨ New Features
