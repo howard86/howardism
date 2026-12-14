@@ -6,8 +6,8 @@ import { offlineKeys } from "@/lib/offline-keys";
 import { retryEditionManifest, useEditionManifest } from "./edition-manifest";
 
 const DOWNLOAD_CLASS =
-  "border-border text-foreground-subtle hover:border-brand hover:text-brand inline-flex items-center rounded-full border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase transition-colors";
-const STATUS_CLASS = "text-foreground-subtle font-mono text-xs";
+  "text-foreground inline-flex min-h-11 cursor-pointer items-center py-2 text-sm font-medium underline underline-offset-4 hover:decoration-2";
+const STATUS_CLASS = "text-muted-foreground text-sm leading-relaxed";
 const DOWNLOAD_BASE = process.env.NEXT_PUBLIC_OFFLINE_BUNDLES;
 const SIZE_UNITS = ["B", "KB", "MB", "GB", "TB"];
 const SIZE_FORMAT = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
@@ -31,7 +31,7 @@ export function ArchiveDownloadStatus({
   const manifest = useEditionManifest(Boolean(base) && signed);
   if (!signed) {
     return (
-      <p className={STATUS_CLASS}>
+      <p className={`${STATUS_CLASS} mt-3`}>
         Downloads and offline saving are unavailable on this version of the
         site.
       </p>
@@ -133,8 +133,8 @@ export function ArchiveDownload({
     href && asset ? [asset] : []
   );
   return (
-    <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={full ? "min-w-0" : "mt-2 min-w-0"}>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
         {items.map(({ asset, href, label, name, unavailable }) => {
           if (!href) {
             return (
@@ -145,10 +145,17 @@ export function ArchiveDownload({
           }
           const sizeId = `archive-${no}-${name}-size`;
           return (
-            <span className="inline-flex items-center gap-1.5" key={name}>
+            <span
+              className="inline-flex flex-wrap items-center gap-x-2"
+              key={name}
+            >
               <a
                 aria-describedby={asset ? sizeId : undefined}
-                className={DOWNLOAD_CLASS}
+                className={
+                  full
+                    ? "bg-foreground text-background hover:bg-muted-foreground inline-flex min-h-11 items-center rounded-full px-5 py-2 text-sm font-medium transition-colors"
+                    : DOWNLOAD_CLASS
+                }
                 download
                 href={href}
               >
@@ -167,8 +174,8 @@ export function ArchiveDownload({
         })}
       </div>
       {checksums.length > 0 && (
-        <details className={`${STATUS_CLASS} mt-2`}>
-          <summary className="hover:text-brand cursor-pointer transition-colors">
+        <details className="text-muted-foreground max-w-[65ch] font-mono text-xs leading-relaxed">
+          <summary className="hover:text-foreground cursor-pointer py-2 transition-colors">
             SHA-256 checksums
           </summary>
           <dl className="mt-2 space-y-1">

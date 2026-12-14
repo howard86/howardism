@@ -194,9 +194,12 @@ describe("release archive", () => {
     render(archive().headerChildren);
 
     expect(
-      screen.getByRole("link", { name: "Shelf" }).getAttribute("href")
+      screen.getByRole("link", { name: "Import on Shelf" }).getAttribute("href")
     ).toBe("/shelf#offline-reading");
-    expect(screen.getByText("Import .howardism")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Read offline" }).parentElement?.id
+    ).toBe("downloads");
+    expect(screen.getByText("Which format should I choose?")).toBeTruthy();
     expect(screen.getByText(MDX_SCOPE)).toBeTruthy();
     expect(screen.getByText(SAVED_REVISION)).toBeTruthy();
   });
@@ -210,7 +213,7 @@ describe("release archive", () => {
       )
     ).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.queryByText("Import .howardism")).toBeNull();
+    expect(screen.queryByText("Read offline")).toBeNull();
     expect(screen.queryByText(MDX_SCOPE)).toBeNull();
     expect(screen.queryByText(SAVED_REVISION)).toBeNull();
   });
