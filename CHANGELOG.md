@@ -1,3 +1,5 @@
+# [v2.57.1](https://github.com/howard86/howardism/compare/v2.57.0...v2.57.1) (2026-12-14)
+
 # [v2.57.0](https://github.com/howard86/howardism/compare/v2.56.0...v2.57.0) (2026-12-14)
 
 ## ✨ New Features
