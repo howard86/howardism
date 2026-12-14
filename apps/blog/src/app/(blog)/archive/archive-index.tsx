@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { SaveOfflineButton } from "@/components/offline-actions";
 import { env } from "@/config/env";
+import { offlineKeys } from "@/lib/offline-keys";
 import { formatDateShort } from "@/utils/time";
 
 import { PlatePage } from "../_shell/plate-page";
@@ -9,7 +11,7 @@ import { IndexRow } from "../articles/index-row";
 import { RECENT_RELEASE_COUNT } from "../articles/release-view";
 import type { ArticleEntity } from "../articles/service";
 import { baseOpenGraph, baseTwitter, feedAlternates } from "../shared-metadata";
-import { ArchiveDownload } from "./archives-links";
+import { ArchiveDownload, ArchiveDownloadStatus } from "./archives-links";
 import { EditionStatus } from "./edition-status";
 import type { ArchiveRelease } from "./release-archive";
 
@@ -65,49 +67,45 @@ function ReleaseArticles({
   );
 }
 
-function ReleaseSummary({
-  release,
-  latest = false,
-}: {
-  release: ArchiveRelease;
-  latest?: boolean;
-}) {
+function ReleaseSummary({ release }: { release: ArchiveRelease }) {
   return (
     <span className="text-foreground-subtle flex flex-wrap items-center gap-2 font-mono text-xs">
       <time dateTime={release.date}>{formatDateShort(release.date)}</time> ·{" "}
       {release.added.length} new · {release.revised.length} revised
-      <ArchiveDownload local={latest} no={release.no} />
     </span>
   );
 }
 
-function FullRelease({
+function ReleaseContents({
   entities,
-  latest,
+  latest = false,
   release,
 }: {
   entities: ArticleEntities;
-  latest: boolean;
+  latest?: boolean;
   release: ArchiveRelease;
 }) {
-  const { added, date, no, revised } = release;
+  const { added, date, no, resolvedCount, revised } = release;
   const slugs = [...added, ...revised];
+  const titles = Object.fromEntries(
+    slugs.map((slug) => [slug, entities[slug]?.meta.title ?? slug])
+  );
   return (
-    <section
-      className="border-border mt-9 border-t pt-5"
-      data-release-number={no}
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-        <h2 className="font-display text-foreground text-2xl font-medium">
-          Issue {no}
-        </h2>
-        <ReleaseSummary latest={latest} release={release} />
+    <>
+      <div className="mt-3 space-y-2">
+        <ArchiveDownload local={latest} no={no} />
+        <EditionStatus no={no} slugs={slugs} titles={titles} />
       </div>
-      <EditionStatus no={no} slugs={slugs} />
-      {slugs.length > 0 && (
+      {slugs.length > 0 ? (
         <div className="mt-3">
-          <SaveOfflineButton slugs={slugs} />
+          <SaveOfflineButton label={`Save Issue ${no} offline`} slugs={slugs} />
         </div>
+      ) : (
+        <p className="font-body text-muted-foreground mt-3 text-sm">
+          No new or revised public articles in this issue.
+          {resolvedCount > 0 &&
+            ` This issue recorded ${resolvedCount} resolved ${resolvedCount === 1 ? "question" : "questions"}.`}
+        </p>
       )}
       <ReleaseArticles entities={entities} slugs={added} title="New articles" />
       <ReleaseArticles
@@ -116,7 +114,32 @@ function FullRelease({
         slugs={revised}
         title="Revised articles"
       />
-    </section>
+    </>
+  );
+}
+
+function ArchiveInstructions() {
+  return (
+    <div className="font-body text-muted-foreground mt-3 space-y-2 text-sm">
+      <p>
+        Issue bundles contain only the new and revised public articles for that
+        issue. Each Markdown ZIP contains the full public MDX collection and its
+        referenced images as of that issue. The full archive is the latest
+        reader snapshot of all public articles available for offline reading.
+      </p>
+      <p>
+        Open{" "}
+        <Link
+          className="hover:text-brand underline underline-offset-2 transition-colors"
+          href="/shelf#offline-reading"
+        >
+          Shelf
+        </Link>{" "}
+        and choose <strong>Import .howardism</strong> to add an issue bundle or
+        full reader snapshot. Saved counts show which articles are available on
+        this device, regardless of the saved revision.
+      </p>
+    </div>
   );
 }
 
@@ -129,6 +152,7 @@ export function ArchiveIndex({
 }) {
   const recent = releases.slice(0, RECENT_RELEASE_COUNT);
   const older = releases.slice(RECENT_RELEASE_COUNT);
+  const signed = Object.keys(offlineKeys).length > 0;
   return (
     <PlatePage
       eyebrowEnd="Plate IV · Archive"
@@ -137,11 +161,15 @@ export function ArchiveIndex({
           <p className="font-body text-muted-foreground mt-6 text-base">
             {DESCRIPTION}
           </p>
-          <div className="mt-4">
-            {recent[0] ? (
-              <ArchiveDownload full local no={recent[0].no} />
-            ) : null}
-          </div>
+          {recent[0] ? (
+            <>
+              {signed && <ArchiveInstructions />}
+              <div className="mt-4">
+                <ArchiveDownloadStatus />
+                <ArchiveDownload full local no={recent[0].no} />
+              </div>
+            </>
+          ) : null}
         </>
       }
       plate="shelf"
@@ -154,12 +182,23 @@ export function ArchiveIndex({
         </p>
       )}
       {recent.map((release) => (
-        <FullRelease
-          entities={entities}
+        <section
+          className="border-border mt-9 border-t pt-5"
+          data-release-number={release.no}
           key={release.no}
-          latest={release === recent[0]}
-          release={release}
-        />
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+            <h2 className="font-display text-foreground text-2xl font-medium">
+              Issue {release.no}
+            </h2>
+            <ReleaseSummary release={release} />
+          </div>
+          <ReleaseContents
+            entities={entities}
+            latest={release === recent[0]}
+            release={release}
+          />
+        </section>
       ))}
       {older.length > 0 && (
         <section className="mt-9">
@@ -169,18 +208,25 @@ export function ArchiveIndex({
           <ul className="border-border border-b">
             {older.map((release) => (
               <li
-                className="border-border flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 border-t py-4"
+                className="border-border border-t py-4"
                 data-release-number={release.no}
                 key={release.no}
               >
-                <span className="font-display text-foreground text-xl">
-                  Issue {release.no}
-                </span>
-                <ReleaseSummary release={release} />
-                <EditionStatus
-                  no={release.no}
-                  slugs={[...release.added, ...release.revised]}
-                />
+                <details className="group">
+                  <summary className="hover:text-brand flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-4 gap-y-2 transition-colors [&::-webkit-details-marker]:hidden">
+                    <span className="font-display text-xl">
+                      <span
+                        aria-hidden="true"
+                        className="mr-2 inline-block group-open:rotate-90"
+                      >
+                        ▸
+                      </span>
+                      Issue {release.no}
+                    </span>
+                    <ReleaseSummary release={release} />
+                  </summary>
+                  <ReleaseContents entities={entities} release={release} />
+                </details>
               </li>
             ))}
           </ul>

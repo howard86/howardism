@@ -12,7 +12,16 @@ export function buildReleaseArchive(
     const revised = [...new Set(release.revised)].filter(
       (slug) => publicSlugs.has(slug) && !addedSlugs.has(slug)
     );
-    return { added, date: release.date, no: release.no, revised };
+    const resolvedCount = release.resolved.filter(({ slug }) =>
+      publicSlugs.has(slug)
+    ).length;
+    return {
+      added,
+      date: release.date,
+      no: release.no,
+      resolvedCount,
+      revised,
+    };
   });
 }
 
