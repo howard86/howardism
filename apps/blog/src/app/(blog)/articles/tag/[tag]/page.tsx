@@ -12,7 +12,7 @@ import {
 } from "../../../shared-metadata";
 import { ArticlesTable } from "../../articles-table";
 import { describeEntityGroup, groupEntityArticles } from "../../entity-groups";
-import { getNavigableTagSet } from "../../service";
+import { countOpenQuestionsFor, getNavigableTagSet } from "../../service";
 import {
   getSectionArticles,
   resolveTagSection,
@@ -63,15 +63,19 @@ export default async function TagPage({ params }: TagPageProps) {
     getSectionArticles(section),
     getNavigableTagSet(),
   ]);
+  const domains = new Set(
+    articles.map(({ meta }) => meta.domain).filter(Boolean)
+  );
+  const openCount = countOpenQuestionsFor(articles.map(({ slug }) => slug));
   const newestDate = articles.at(0)?.meta.date;
-  const oldestDate = articles.at(-1)?.meta.date;
 
   return (
     <PlatePage
       headerData={[
         ["Pieces", String(articles.length)],
         ["Section", section.title],
-        ["Oldest", oldestDate ? formatDateShort(oldestDate) : "—"],
+        ["Domains", String(domains.size)],
+        ["Open Qs", String(openCount)],
         ["Newest", newestDate ? formatDateShort(newestDate) : "—"],
       ]}
       plate="articles"

@@ -665,6 +665,16 @@ export const getOpenQuestionsByDomain = (
   domain: ArticleDomain
 ): OpenQuestionConcept[] => openQuestionsByDomain.get(domain) ?? [];
 
+/** Counts unanswered questions for the given article slugs. */
+export function countOpenQuestionsFor(slugs: Iterable<string>): number {
+  const articleSlugs = new Set(slugs);
+  return getOpenQuestions().reduce(
+    (sum, concept) =>
+      sum + (articleSlugs.has(concept.slug) ? concept.questions.length : 0),
+    0
+  );
+}
+
 /**
  * Returns prev/next slug for the article-page footer, partitioned by
  * {@link isHiddenArticle} so a visible article never links to a hidden
