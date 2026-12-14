@@ -333,7 +333,7 @@ export function ArticleLayout({
 
   const description = plainDescription(meta.description);
   const lede = (
-    <div className="font-body text-muted-foreground my-6 border-l-2 border-[var(--article-accent)] pl-4 leading-[var(--leading)] text-[length:var(--reading-size)]">
+    <div className="article-lede font-body">
       {description.length > (locale === "zh-TW" ? 140 : 280) ? (
         <details className="group">
           <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
@@ -382,9 +382,7 @@ export function ArticleLayout({
 
   const aboutCard = (
     <Card className="px-6 py-5">
-      <div className="text-foreground-subtle mb-2 font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase">
-        About this piece
-      </div>
+      <div className="article-meta-heading font-mono">About this piece</div>
       <p className="font-body text-muted-foreground m-0 text-xs">
         Articles in this journal are synthesised by AI agents from a curated
         wiki and are refreshed automatically as new concepts arrive. Topics,
@@ -409,20 +407,18 @@ export function ArticleLayout({
       {lede}
 
       <details className="mb-8">
-        <summary className="border-border bg-card text-foreground-subtle hover:bg-accent cursor-pointer rounded-md border px-4 py-3 font-mono text-[11px] tracking-[0.1em] uppercase transition-colors">
+        <summary className="article-meta-toggle font-mono">
           Article metadata
         </summary>
         <div className="mt-4 space-y-4">
           <Card className="px-6 py-5">
-            <div className="text-foreground-subtle mb-2 font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase">
+            <div className="article-meta-heading font-mono">
               Publication details
             </div>
             <div className="space-y-2">
               {metaRows.map(([label, value]) => (
-                <div className="flex items-baseline gap-2 text-xs" key={label}>
-                  <span className="text-foreground-subtle font-medium">
-                    {label}:
-                  </span>
+                <div className="article-meta-row" key={label}>
+                  <span>{label}:</span>
                   <span className="text-muted-foreground">{value}</span>
                 </div>
               ))}

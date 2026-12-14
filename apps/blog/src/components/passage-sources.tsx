@@ -33,7 +33,7 @@ export function PassageSources({
               {title} ↗
             </a>
             <a
-              className="text-muted-foreground mt-1 block font-mono text-xs hover:underline"
+              className="source-link font-mono"
               href={`#${id}`}
               onClick={
                 onNavigate
