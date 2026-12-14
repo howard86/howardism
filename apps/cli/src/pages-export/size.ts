@@ -44,7 +44,7 @@ const TOP_ASSETS = 10;
 const TOP_PAGE_CHANGES = 15;
 const LISTED_ROUTES = 10;
 const IO_CONCURRENCY = 8;
-const MAX_EXPORT_BYTES = 770_000_000;
+const MAX_EXPORT_BYTES = 650_000_000;
 const MAX_EXPORT_FILES = 7200;
 // Budget thresholds (warn-only): a route group's first-load JS must grow by
 // more than both to warn; total gzip warns on percent alone.
