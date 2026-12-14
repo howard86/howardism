@@ -188,7 +188,41 @@ describe("recordRelease", () => {
     expect(r3.history.base).toEqual(r1.history.head);
   });
 
-  it("skips when nothing changed", () => {
+  it("rejects re-recording the first issue after reverting to an empty corpus", () => {
+    const date = "2026-01-01";
+    const first = recordRelease(
+      EMPTY_RELEASE_HISTORY,
+      snap({ a: article("x") }),
+      date
+    );
+    const recorded = structuredClone(first.history);
+
+    expect(() => recordRelease(first.history, snap({}), date)).toThrow(
+      "Re-recording issue 1 (2026-01-01) found no changes against its baseline. " +
+        "For unpublished work, restore the pre-recording state of data/release-history.json. " +
+        "For a published issue, preserve its history and record corrections in a separate issue on a later date."
+    );
+    expect(first.history).toEqual(recorded);
+  });
+
+  it("rejects re-recording a later issue after reverting to its baseline", () => {
+    const baseline = snap({ a: article("x") });
+    const first = recordRelease(EMPTY_RELEASE_HISTORY, baseline, "2026-01-01");
+    const date = "2026-01-02";
+    const second = recordRelease(
+      first.history,
+      snap({ a: article("edited"), b: article("new") }, { a: ["Q1"] }),
+      date
+    );
+    const recorded = structuredClone(second.history);
+
+    expect(() => recordRelease(second.history, baseline, date)).toThrow(
+      "Re-recording issue 2 (2026-01-02) found no changes against its baseline."
+    );
+    expect(second.history).toEqual(recorded);
+  });
+
+  it("skips when nothing changed on a different date", () => {
     const s = snap({ a: article("x") });
     const r1 = recordRelease(EMPTY_RELEASE_HISTORY, s, "2026-01-01");
     const r2 = recordRelease(r1.history, s, "2026-01-02");

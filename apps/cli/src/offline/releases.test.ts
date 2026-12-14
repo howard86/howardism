@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { EditionManifestSchema } from "@howardism/article-contract/manifests/edition";
 import { sha256 } from "../content/release";
 import {
@@ -195,6 +195,249 @@ const validSums = [
   ...downloads.map(({ name }) => `${digest}  ${name}`),
   `${digest}  edition.json`,
 ].join("\n");
+
+const editionText = JSON.stringify(edition);
+const editionAsset = {
+  name: "edition.json",
+  size: Buffer.byteLength(editionText),
+  digest: `sha256:${sha256(editionText)}`,
+};
+const publishedRelease = {
+  ...current,
+  assets: [...current.assets, editionAsset],
+};
+const remoteEdition = `${tag}/edition.json`;
+const fakeGh = `#!/bin/sh
+case "$*" in
+  "api --paginate --slurp repos/owner/blog/releases?per_page=100")
+    exec /bin/cat inventory.json ;;
+  "release download "*" -R owner/blog -p "*" -O -")
+    if [ -f "$3/$7" ]; then
+      exec /bin/cat "$3/$7"
+    fi
+    printf 'fixture asset unavailable\\n' >&2
+    exit 4 ;;
+  *)
+    printf 'unexpected gh command: %s\\n' "$*" >&2
+    exit 99 ;;
+esac
+`;
+
+async function runReleaseCli(
+  args: string[],
+  releases: (typeof publishedRelease)[][],
+  files: Record<string, string> = {}
+) {
+  const root = await mkdtemp(join(tmpdir(), "edition-cli-"));
+  try {
+    await Promise.all(
+      Object.entries({
+        gh: fakeGh,
+        "inventory.json": JSON.stringify(releases),
+        "fetch.ts": `
+          globalThis.fetch = async (url) => {
+            if (String(url) !== "https://example.test/edition.json") {
+              throw new Error("unexpected fetch: " + url);
+            }
+            return new Response(await Bun.file("deployed.json").text());
+          };
+        `,
+        ...files,
+      }).map(async ([name, content]) => {
+        const path = join(root, name);
+        await mkdir(dirname(path), { recursive: true });
+        await Bun.write(path, content);
+      })
+    );
+    await chmod(join(root, "gh"), 0o755);
+    const before = await readdir(root, { recursive: true });
+    const result = Bun.spawnSync(
+      [
+        process.execPath,
+        "--no-env-file",
+        "--preload",
+        join(root, "fetch.ts"),
+        join(import.meta.dir, "releases.ts"),
+        ...args,
+      ],
+      {
+        cwd: root,
+        env: {
+          PATH: root,
+          GITHUB_OUTPUT: join(root, "github-output"),
+          GITHUB_REPOSITORY: "owner/blog",
+          GITHUB_SHA: commit,
+          OFFLINE_PUBLIC_KEYS: '{"fixture":"public"}',
+          SITE_URL: "https://example.test/",
+          TAG: tag,
+        },
+      }
+    );
+    expect((await readdir(root, { recursive: true })).sort()).toEqual(
+      before.sort()
+    );
+    return {
+      exitCode: result.exitCode,
+      stderr: result.stderr.toString(),
+      stdout: result.stdout.toString(),
+    };
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+test("preflight checks paginated published content releases and accepts retired full assets", async () => {
+  const retired = {
+    ...publishedRelease,
+    assets: publishedRelease.assets.filter(({ name }) => name !== snapshot),
+  };
+  const result = await runReleaseCli(
+    ["preflight"],
+    [
+      [
+        { ...previous, draft: true },
+        { ...previous, tag_name: "v1.0" },
+      ],
+      [retired],
+    ],
+    { [remoteEdition]: editionText }
+  );
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+  expect(result.stdout).toContain("owner/blog (1 published content releases)");
+});
+
+test("preflight reports each failing tag, asset and observed problem", async () => {
+  const wrongTag = "content-2-100-2";
+  const malformedTag = "content-2-100-3";
+  const result = await runReleaseCli(
+    ["preflight"],
+    [
+      [
+        previous,
+        { ...publishedRelease, assets: publishedRelease.assets.slice(1) },
+        { ...publishedRelease, tag_name: wrongTag },
+        { ...publishedRelease, tag_name: malformedTag },
+      ],
+    ],
+    {
+      [remoteEdition]: editionText,
+      [`${wrongTag}/edition.json`]: editionText,
+      [`${malformedTag}/edition.json`]: "{}",
+    }
+  );
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain(
+    "Could not download edition.json from content-1: fixture asset unavailable"
+  );
+  expect(result.stderr).toContain(
+    `Invalid release asset issue-2.howardism on ${tag}: expected`
+  );
+  expect(result.stderr).toContain("observed missing asset");
+  expect(result.stderr).toContain(`Wrong edition.json on ${wrongTag}`);
+  expect(result.stderr).toContain(`observed issue 2 with tag ${tag}`);
+  expect(result.stderr).toContain(`Invalid edition.json on ${malformedTag}`);
+});
+
+test("preflight detects a present full snapshot with the wrong digest", async () => {
+  const corrupted = {
+    ...publishedRelease,
+    assets: publishedRelease.assets.map((asset) =>
+      asset.name === snapshot
+        ? { ...asset, digest: `sha256:${signingKey}` }
+        : asset
+    ),
+  };
+  const result = await runReleaseCli(["preflight"], [[corrupted]], {
+    [remoteEdition]: editionText,
+  });
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain(
+    `Invalid release asset ${snapshot} on ${tag}`
+  );
+  expect(result.stderr).toContain(
+    `observed 123 bytes and sha256:${signingKey}`
+  );
+});
+
+test("preflight reports invalid inventory with the repository name", async () => {
+  const result = await runReleaseCli(["preflight"], [], {
+    "inventory.json": "{}",
+  });
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain(
+    "Edition preflight failed: Could not read release inventory for owner/blog"
+  );
+});
+
+test("edition preparation reports the failing historical tag and asset", async () => {
+  const result = await runReleaseCli([], [[previous]], {
+    "apps/blog/content.lock.json": JSON.stringify({
+      schemaVersion: 1,
+      releaseSha256: digest,
+    }),
+    "apps/blog/src/data/release-history.json": JSON.stringify({
+      base: null,
+      head: { bodies: {}, resolved: {}, sources: {} },
+      notes: {},
+      releases: [
+        {
+          date: "2026-10-21",
+          new: ["slug"],
+          no: 2,
+          resolved: [],
+          revised: [],
+          sourcesGained: {},
+        },
+      ],
+      schemaVersion: 1,
+    }),
+  });
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain(
+    "Edition prepare failed: Could not download edition.json from content-1: fixture asset unavailable"
+  );
+});
+
+test.each(["content-2-100-2", "no publication tag"])(
+  "prune logs the expected and observed deployed tags and skips deletion (%s)",
+  async (observed) => {
+    const sums = validSums.replace(
+      `${digest}  edition.json`,
+      `${sha256(editionText)}  edition.json`
+    );
+    const release = {
+      ...publishedRelease,
+      assets: [
+        ...publishedRelease.assets,
+        {
+          name: "SHA256SUMS",
+          size: Buffer.byteLength(sums),
+          digest: `sha256:${sha256(sums)}`,
+        },
+      ],
+    };
+    const result = await runReleaseCli(["prune"], [[previous, release]], {
+      [remoteEdition]: editionText,
+      [`${tag}/SHA256SUMS`]: sums,
+      "reader-bundles/edition.json": editionText,
+      "deployed.json": JSON.stringify({
+        ...edition,
+        current: {
+          ...edition.current,
+          publication:
+            observed === "no publication tag"
+              ? undefined
+              : { ...edition.current.publication, tag: observed },
+        },
+      }),
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toContain(
+      `Skipping prune: expected deployed tag ${tag}, observed ${observed}`
+    );
+  }
+);
 
 test("reuses only a trusted current-version snapshot for the pinned digest after verifying its checksums", async () => {
   const trusted = new Set([signingKey]);
