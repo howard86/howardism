@@ -1,18 +1,9 @@
-import {
-  Github01Icon,
-  Linkedin01Icon,
-  Mail01Icon,
-  NewTwitterIcon,
-} from "@hugeicons/core-free-icons";
-import type { IconSvgElement } from "@hugeicons/react";
-import { HugeiconsIcon } from "@hugeicons/react";
-
 import ExternalLink from "@/app/(common)/external-link";
 
 interface SocialLink {
   "aria-label": string;
   href: string;
-  icon: IconSvgElement;
+  icon: "github" | "linkedin" | "x" | "email";
   label: string;
 }
 
@@ -20,28 +11,49 @@ export const SOCIAL_LINKS: SocialLink[] = [
   {
     href: "https://github.com/Howard86/",
     "aria-label": "Follow on GitHub",
-    icon: Github01Icon,
+    icon: "github",
     label: "GitHub",
   },
   {
     href: "https://www.linkedin.com/in/howard-tai-4b52b086/",
     "aria-label": "Follow on LinkedIn",
-    icon: Linkedin01Icon,
+    icon: "linkedin",
     label: "LinkedIn",
   },
   {
     href: "https://twitter.com/howard86_",
     "aria-label": "Follow on Twitter",
-    icon: NewTwitterIcon,
+    icon: "x",
     label: "X",
   },
   {
     href: "mailto:howard@howardism.dev",
     "aria-label": "Contact Howard via email",
-    icon: Mail01Icon,
+    icon: "email",
     label: "Email",
   },
 ];
+
+export function SocialIcon({
+  className,
+  icon,
+}: {
+  className: string;
+  icon: SocialLink["icon"];
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      focusable="false"
+      height={24}
+      viewBox="0 0 24 24"
+      width={24}
+    >
+      <use href={`/assets/social.svg#${icon}`} />
+    </svg>
+  );
+}
 
 export default function SocialLinks() {
   return (
@@ -53,7 +65,7 @@ export default function SocialLinks() {
             className="hover:bg-muted inline-flex size-8 items-center justify-center rounded-full transition-colors"
             href={link.href}
           >
-            <HugeiconsIcon
+            <SocialIcon
               className="group-hover:text-secondary size-6 text-current transition-colors"
               icon={link.icon}
             />

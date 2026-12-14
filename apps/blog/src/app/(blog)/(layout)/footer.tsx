@@ -1,8 +1,6 @@
-import { HugeiconsIcon } from "@hugeicons/react";
-
 import ExternalLink from "@/app/(common)/external-link";
 
-import { SOCIAL_LINKS } from "../social-links";
+import { SOCIAL_LINKS, SocialIcon } from "../social-links";
 import { FEED_LINKS, isFileHref, MACHINE_LINKS } from "./constants";
 
 const assetGroups = [
@@ -29,10 +27,7 @@ export function Footer() {
                   const Anchor = isFileHref(href) ? "a" : ExternalLink;
                   return (
                     <li key={href}>
-                      <Anchor
-                        className="font-body text-foreground-subtle hover:text-brand text-[13px] no-underline transition-colors"
-                        href={href}
-                      >
+                      <Anchor className="footer-link font-body" href={href}>
                         {label}
                       </Anchor>
                     </li>
@@ -52,10 +47,10 @@ export function Footer() {
               {SOCIAL_LINKS.map((link) => (
                 <li key={link.href}>
                   <ExternalLink
-                    className="font-body text-foreground-subtle hover:text-brand inline-flex items-center gap-1.5 text-[13px] no-underline transition-colors"
+                    className="footer-link footer-social font-body"
                     href={link.href}
                   >
-                    <HugeiconsIcon className="size-4" icon={link.icon} />
+                    <SocialIcon className="size-4" icon={link.icon} />
                     <span>{link.label}</span>
                   </ExternalLink>
                 </li>
