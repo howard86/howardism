@@ -17,6 +17,7 @@ import {
 } from "@testing-library/react";
 
 import { ArchiveDownload } from "@/app/(blog)/archive/archives-links";
+import { resetEditionManifestCache } from "@/app/(blog)/archive/edition-manifest";
 import { ShelfOffline } from "@/app/(blog)/shelf/shelf-offline";
 import { SaveOfflineButton } from "@/components/offline-actions";
 import { offlineKeys } from "@/lib/offline-keys";
@@ -81,6 +82,7 @@ afterEach(() => {
   localStorage.clear();
   resetReadingStoreCache();
   resetShelfManifestCache();
+  resetEditionManifestCache();
 });
 
 describe("offline reading UI", () => {

@@ -45,6 +45,17 @@ export const WIKI_DOMAINS = [
 
 export type WikiDomain = (typeof WIKI_DOMAINS)[number];
 
+export const DOMAIN_PAGE_BY_MOC = new Map(
+  WIKI_DOMAINS.filter((domain) => domain !== "syntheses").map((domain) => [
+    `moc-${domain}`,
+    `/articles/domain/${domain}`,
+  ])
+);
+
+export const MOC_BY_DOMAIN_PAGE = new Map(
+  [...DOMAIN_PAGE_BY_MOC].map(([slug, path]) => [path, slug])
+);
+
 /**
  * Where an article may appear, set per page by the vault's `visibility:`
  * frontmatter and always written by the importer. A vault page without one is

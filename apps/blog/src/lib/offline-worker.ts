@@ -1,7 +1,10 @@
+import { MOC_BY_DOMAIN_PAGE } from "@howardism/article-contract";
+
 const ARTICLE_ROUTE =
   /^(?<base>(?:\/zh-TW)?\/articles\/(?<slug>[a-z0-9][a-z0-9-]*))(?<suffix>.*)$/u;
 const ARTICLE_DOCUMENT = /^(?:\/(?:index\.html)?)?$/u;
 const FLIGHT_FILE = /^(?:index|__next\.[^/]+)\.txt$/u;
+const DOMAIN_ROUTE = /^(?<base>\/articles\/domain\/[a-z0-9-]+)(?<suffix>.*)$/u;
 const DOCUMENT_PATH = /\/[^/.]+\/?$/u;
 const PASSTHROUGH_PATH =
   /^\/(?:\.|api(?:\/|$)|rss(?:\/|$)|offline(?:\/|$)|_next(?:\/|$)|assets(?:\/|$))/u;
@@ -33,14 +36,28 @@ interface OfflineSources {
 }
 
 export function articleSlug(pathname: string): string | undefined {
-  const article = ARTICLE_ROUTE.exec(pathname)?.groups;
+  const article = articleRoute(pathname);
   if (article && ARTICLE_DOCUMENT.test(article.suffix)) {
     return article.slug;
   }
 }
 
-function articleFile(pathname: string): string | undefined {
+function articleRoute(
+  pathname: string
+): { base: string; slug: string; suffix: string } | undefined {
+  const domain = DOMAIN_ROUTE.exec(pathname)?.groups;
+  const slug = domain && MOC_BY_DOMAIN_PAGE.get(domain.base);
+  if (domain && slug) {
+    return { base: domain.base, slug, suffix: domain.suffix };
+  }
   const article = ARTICLE_ROUTE.exec(pathname)?.groups;
+  if (article) {
+    return { base: article.base, slug: article.slug, suffix: article.suffix };
+  }
+}
+
+function articleFile(pathname: string): string | undefined {
+  const article = articleRoute(pathname);
   if (!article) {
     return;
   }

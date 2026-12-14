@@ -12,6 +12,7 @@ import { dirname, join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
+import { DOMAIN_PAGE_BY_MOC } from "@howardism/article-contract";
 import { ContentBuildMarkerSchema } from "@howardism/article-contract/manifests/content-release";
 import {
   parseReleaseHistory,
@@ -25,7 +26,9 @@ import type {
 } from "@howardism/article-contract/offline";
 import { sha256, verifyManifest } from "@howardism/article-contract/offline";
 import { z } from "zod";
+import { pagesArticleRoute } from "../../../blog/src/config/article-redirects";
 import { runWithConcurrency } from "../concurrency";
+import { renderedEditionArticlePath } from "../pages-export/verify-edition";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/u;
 const ROUTE_PAYLOAD = /^__next\..+\.txt$/u;
@@ -137,18 +140,16 @@ async function sharedPaths(pagesDir: string, path: string): Promise<string[]> {
 
 async function articlePaths(
   pagesDir: string,
-  slug: string,
-  locale: "en" | "zh-TW"
+  route: string,
+  optional: boolean
 ): Promise<string[]> {
-  const route =
-    locale === "en" ? `/articles/${slug}` : `/zh-TW/articles/${slug}`;
   const entries = await directoryEntries(join(pagesDir, route));
   const files = new Set(
     entries.filter((entry) => entry.isFile()).map(({ name }) => name)
   );
   const hasFlight = files.has("index.txt") || files.has("__next._full.txt");
   if (!(files.has("index.html") && hasFlight)) {
-    if (locale === "zh-TW" && !hasFlight) {
+    if (optional && !hasFlight) {
       return [];
     }
     throw new Error(`Missing exported article HTML or RSC payload at ${route}`);
@@ -191,12 +192,28 @@ async function collectFiles(pagesDir: string, slugs: Set<string>) {
     [...slugs].flatMap((slug) => LOCALES.map((locale) => ({ slug, locale }))),
     IO_CONCURRENCY,
     async ({ locale, slug }) => {
-      const route = await articlePaths(pagesDir, slug, locale);
+      if (!pagesArticleRoute(slug, locale)) {
+        return [];
+      }
+      const english = locale === "en";
+      const route = `${english ? "" : "/zh-TW"}/articles/${slug}`;
+      const domain = english ? DOMAIN_PAGE_BY_MOC.get(slug) : undefined;
+      const [article, domainFiles] = await Promise.all([
+        articlePaths(pagesDir, route, !english),
+        domain ? articlePaths(pagesDir, domain, false) : [],
+      ]);
       return Promise.all(
-        route.map(async (path): Promise<OfflineFile> => {
+        [...article, ...domainFiles].map(async (path): Promise<OfflineFile> => {
           const bytes = await readFile(join(pagesDir, path));
           if (path.endsWith("/index.html")) {
-            indexAssets(bytes.toString("utf8"), slug, assetOwners);
+            const html = bytes.toString("utf8");
+            if (
+              path === `${domain}/index.html` &&
+              !renderedEditionArticlePath(path.slice(1), html)
+            ) {
+              throw new Error(`Missing rendered map at ${path}`);
+            }
+            indexAssets(html, slug, assetOwners);
           }
           return {
             path,
@@ -236,7 +253,7 @@ function publishedSlugs(entries: z.infer<typeof shelfSchema>): Set<string> {
     if (href !== `/articles/${slug}`) {
       throw new Error(`Invalid Shelf route for ${slug}: ${href}`);
     }
-    if (!archived) {
+    if (!archived && pagesArticleRoute(slug, "en")) {
       slugs.add(slug);
     }
   }

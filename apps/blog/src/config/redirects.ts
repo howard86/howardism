@@ -1,4 +1,5 @@
 import releaseHistory from "../data/release-history.json";
+import { retiredArticleRedirects } from "./article-redirects";
 
 export interface RedirectRule {
   destination: string;
@@ -66,16 +67,7 @@ export const redirects: RedirectRule[] = [
   { source: "/photos", destination: "/", permanent: true },
   { source: "/about", destination: "/", permanent: true },
   { source: "/thank-you", destination: "/", permanent: true },
-  // The synthesized `/articles/wiki` landing page was retired once
-  // `/articles` itself became the dense tag-grouped index. Keep the URL
-  // alive as a permanent (308) redirect so any external links and the
-  // pre-rename graph references still land on the canonical index.
-  { source: "/articles/wiki", destination: "/articles", permanent: true },
-  {
-    source: "/articles/wiki-changelog",
-    destination: "/articles",
-    permanent: true,
-  },
+  ...retiredArticleRedirects,
   {
     source: "/articles/tag/changelog",
     destination: "/articles",
@@ -103,11 +95,6 @@ export const redirects: RedirectRule[] = [
   {
     source: "/articles/domain/syntheses",
     destination: "/articles",
-    permanent: true,
-  },
-  {
-    source: "/zh-TW/articles/wiki-changelog",
-    destination: "/zh-TW/articles",
     permanent: true,
   },
 ];

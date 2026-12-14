@@ -18,7 +18,7 @@ const buildMarker = "out/.well-known/howardism-content.json";
 const output = "out/edition.json";
 const day = "2026-01-01";
 const followingDay = "2026-02-01";
-const hidden = ["unlisted", "archived", "local", "removed"];
+const hidden = ["unlisted", "archived", "local", "removed", "wiki-changelog"];
 const markerMismatch = /Build marker releaseSha256 differs/u;
 const releaseMismatch = /Publication does not match edition 2/u;
 const missingAsset = /ENOENT.*howardism-full\.howardism/u;
@@ -101,6 +101,10 @@ async function fixture(
             { slug: "second", visibility: "public" },
             { slug: "unlisted", visibility: "unlisted" },
             { slug: "archived", archived: true },
+            { slug: "moc-agent-systems", visibility: "public" },
+            { slug: "moc-agent-security", visibility: "unlisted" },
+            { slug: "moc-ai-coding-practice", archived: true },
+            { slug: "wiki-changelog" },
           ].map(({ slug, ...fields }) => ({
             slug,
             sourceHash: "fixture",
@@ -119,7 +123,10 @@ async function fixture(
         JSON.stringify({
           generatedOn: day,
           locale: "zh-TW",
-          articles: ["first", "archived"].map((slug) => ({ slug, meta })),
+          articles: ["first", "archived", "wiki-changelog"].map((slug) => ({
+            slug,
+            meta,
+          })),
         })
       ),
       put(
@@ -181,7 +188,7 @@ test("release assets produce GitHub downloads and a checksum for the deployed ma
         no: 2,
         releaseSha256: pinnedDigest,
         publication,
-        counts: { en: 4, "zh-TW": 2, images: 2 },
+        counts: { en: 5, "zh-TW": 2, images: 2 },
       },
       releases: [
         {

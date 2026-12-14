@@ -4,8 +4,7 @@ import { readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { redirects } from "../../../blog/src/config/redirects";
 import { runWithConcurrency } from "../concurrency.ts";
-import { BLOG_ROOT } from "../content/paths";
-import { expandRedirects, retiredArticleRules } from "./redirects";
+import { BLOG_ROOT, contentPaths } from "../content/paths";
 
 const REQUIRED_FILES = [
   "index.html",
@@ -246,7 +245,12 @@ export function checkExport(
 }
 
 async function main() {
-  const outDir = process.argv[2] ?? join(BLOG_ROOT, "out");
+  const args = process.argv.slice(2);
+  const editionChecks = args.includes("--edition")
+    ? await import("./verify-edition")
+    : undefined;
+  const outDir =
+    args.find((arg) => arg !== "--edition") ?? join(BLOG_ROOT, "out");
   let entries: string[];
   try {
     entries = await readdir(outDir, { recursive: true });
@@ -257,13 +261,14 @@ async function main() {
   const paths = entries
     .map((entry) => relative(outDir, join(outDir, entry)).replaceAll("\\", "/"))
     .filter((path) => EXTENSION.test(path));
-  const contentPaths = paths.filter(
+  const textPaths = paths.filter(
     (path) => path.endsWith(".html") || path === "robots.txt"
   );
   const contents = new Map<string, string>();
   const linksByPage = new Map<string, string[]>();
+  const renderedArticles = new Set<string>();
   let hasArticleBody = false;
-  await runWithConcurrency(contentPaths, IO_CONCURRENCY, async (path) => {
+  await runWithConcurrency(textPaths, IO_CONCURRENCY, async (path) => {
     const text = await Bun.file(join(outDir, path)).text();
     if (path === "robots.txt") {
       contents.set(
@@ -273,6 +278,10 @@ async function main() {
       return;
     }
     linksByPage.set(path, internalLinks(text));
+    const articlePath = editionChecks?.renderedEditionArticlePath(path, text);
+    if (articlePath !== undefined) {
+      renderedArticles.add(articlePath);
+    }
     const summary = pageCheckFlags(path, text, !hasArticleBody);
     if (summary.articleBody) {
       hasArticleBody = true;
@@ -280,6 +289,16 @@ async function main() {
     contents.set(path, summary.flags);
   });
 
+  const editionFailures = editionChecks
+    ? await editionChecks
+        .verifyEdition(
+          outDir,
+          contentPaths(join(BLOG_ROOT, "src")),
+          renderedArticles
+        )
+        .catch((error: Error) => [error.message])
+    : [];
+  const { expandRedirects, retiredArticleRules } = await import("./redirects");
   const warnings: string[] = [];
   const retired = await retiredArticleRules();
   const failures = checkExport(
@@ -288,6 +307,7 @@ async function main() {
     expandRedirects([...redirects, ...retired]).map(({ source }) => source),
     warnings
   );
+  failures.push(...editionFailures);
   const broken = brokenLinks(new Set(paths), linksByPage, contents);
   if (broken.length) {
     failures.push(

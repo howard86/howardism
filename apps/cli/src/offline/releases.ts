@@ -10,12 +10,17 @@ import { runWithConcurrency } from "../concurrency";
 import { sha256 } from "../content/release";
 import { buildOffline } from "./build";
 import type { EditionPublication } from "./edition";
-import { buildEdition } from "./edition";
+import {
+  buildEdition,
+  fingerprintAsset,
+  releaseDownloadNames,
+} from "./edition";
 import { writeMarkdownZip } from "./markdown";
 
 const directory = "reader-bundles";
 const snapshot = "howardism-full.howardism";
 const contentTag = /^content-(?<no>[1-9]\d*)(?:-[1-9]\d*-[1-9]\d*)?$/u;
+const trailingNewline = /\n$/u;
 const releaseSchema = z.object({
   tag_name: z.string(),
   draft: z.boolean(),
@@ -92,6 +97,92 @@ function checkAsset(
   }
 }
 
+function currentDownloads(edition: EditionManifest) {
+  const { no } = edition.current;
+  const entry = edition.releases.find((release) => release.no === no);
+  const names = releaseDownloadNames(no);
+  if (entry?.downloads.length !== names.length) {
+    throw new Error(`Expected ${names.length} downloads for issue ${no}`);
+  }
+  return names.map((name) => {
+    const download = entry.downloads.find((file) => file.name === name);
+    if (!download) {
+      throw new Error(`Invalid release asset ${name}`);
+    }
+    return download;
+  });
+}
+
+function checkChecksumList(
+  downloads: ReturnType<typeof currentDownloads>,
+  editionHash: string,
+  sums: string,
+  tag: string
+): void {
+  const expected = new Set(
+    downloads.map(({ name, sha256: hash }) => `${hash}  ${name}`)
+  );
+  expected.add(`${editionHash}  edition.json`);
+  const lines = sums.replace(trailingNewline, "").split("\n");
+  if (
+    lines.length !== expected.size ||
+    !lines.every((line) => expected.delete(line))
+  ) {
+    throw new Error(`Invalid SHA256SUMS for ${tag}`);
+  }
+}
+
+export function checkSums(
+  release: Release,
+  edition: EditionManifest,
+  sums: string
+) {
+  checkAsset(release, "SHA256SUMS", Buffer.byteLength(sums), sha256(sums));
+  const manifest = release.assets.find(({ name }) => name === "edition.json");
+  if (!manifest?.digest?.startsWith("sha256:")) {
+    throw new Error("Invalid release asset edition.json");
+  }
+  checkChecksumList(
+    currentDownloads(edition),
+    manifest.digest.slice(7),
+    sums,
+    release.tag_name
+  );
+}
+
+export async function verifyReleaseFiles(
+  assetsDir: string,
+  edition: EditionManifest
+): Promise<string[]> {
+  const downloads = currentDownloads(edition);
+  const editionPath = join(assetsDir, "edition.json");
+  const sumsPath = join(assetsDir, "SHA256SUMS");
+  const [{ sha256: editionHash }, sumsBytes] = await Promise.all([
+    fingerprintAsset(editionPath),
+    Bun.file(sumsPath).arrayBuffer(),
+  ]);
+  checkChecksumList(
+    downloads,
+    editionHash,
+    Buffer.from(sumsBytes).toString("utf8"),
+    edition.current.publication?.tag ?? `content-${edition.current.no}`
+  );
+  const paths = await Promise.all(
+    downloads.map(async (download) => {
+      const path = join(assetsDir, download.name);
+      const actual = await fingerprintAsset(path);
+      if (
+        actual.bytes !== download.bytes ||
+        actual.sha256 !== download.sha256
+      ) {
+        throw new Error(`Invalid release asset ${download.name}`);
+      }
+      return path;
+    })
+  );
+  return [...paths, editionPath, sumsPath];
+}
+
 function signingKey(kid: string, publicKey: string): string {
   return sha256(JSON.stringify([kid, publicKey]));
 }
@@ -101,28 +192,47 @@ interface PublishedEdition {
   release: Release;
 }
 
-export function planEdition(
+async function loadChecksums(repository: string, release: Release) {
+  return await $`gh release download ${release.tag_name} -R ${repository} -p SHA256SUMS -O -`.text();
+}
+
+export async function planEdition(
   published: PublishedEdition[],
   no: number,
   digest: string,
-  trustedKeys: ReadonlySet<string>
+  trustedKeys: ReadonlySet<string>,
+  loadSums: (release: Release) => Promise<string>
 ) {
   const trusted = (edition: EditionManifest) =>
     !!edition.current.publication &&
     trustedKeys.has(edition.current.publication.signingKey);
-  const reused = published.find(({ edition, release }) => {
+  const candidates = published.filter(({ edition, release }) => {
     if (
       edition.current.no !== no ||
       edition.current.releaseSha256 !== digest ||
-      !trusted(edition)
+      !trusted(edition) ||
+      edition.current.publication?.bundleVersion !== 2
     ) {
       return false;
     }
     const full = edition.releases
       .find((entry) => entry.no === no)
       ?.downloads.find(({ name }) => name === snapshot);
-    return !!full && matchesAsset(release, full.name, full.bytes, full.sha256);
-  })?.edition;
+    return (
+      full &&
+      matchesAsset(release, full.name, full.bytes, full.sha256) &&
+      release.assets.some(({ name }) => name === "SHA256SUMS")
+    );
+  });
+  const checked = await runWithConcurrency(
+    candidates,
+    4,
+    async ({ edition, release }) => {
+      const sums = await loadSums(release);
+      return validChecksums(release, edition, sums) ? edition : undefined;
+    }
+  );
+  const reused = checked.find((edition) => edition !== undefined);
   const prior = published.map(({ edition }) =>
     trusted(edition)
       ? edition
@@ -137,6 +247,19 @@ export function planEdition(
         }
   );
   return { prior, reused };
+}
+
+function validChecksums(
+  release: Release,
+  edition: EditionManifest,
+  sums: string
+) {
+  try {
+    checkSums(release, edition, sums);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function prepare(repository: string) {
@@ -165,11 +288,12 @@ async function prepare(repository: string) {
     release,
     edition: await readEdition(repository, release),
   }));
-  const { prior, reused } = planEdition(
+  const { prior, reused } = await planEdition(
     published,
     latest.no,
     releaseSha256,
-    new Set(Object.entries(keys).map(([kid, key]) => signingKey(kid, key)))
+    new Set(Object.entries(keys).map(([kid, key]) => signingKey(kid, key))),
+    (release) => loadChecksums(repository, release)
   );
   const previousPublication = reused?.current.publication;
   const create = !previousPublication;
@@ -186,6 +310,7 @@ async function prepare(repository: string) {
   } else {
     const kid = z.string().parse(process.env.OFFLINE_KID);
     publication = {
+      bundleVersion: 2,
       tag: `content-${latest.no}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`,
       signingKey: signingKey(kid, keys[kid]),
     };
@@ -218,11 +343,7 @@ export function checkDownloads(edition: EditionManifest, releases: Release[]) {
   if (!latest || latest.draft || !current) {
     throw new Error(`Missing published issue ${no}`);
   }
-  for (const name of [
-    `issue-${no}.howardism`,
-    `howardism-${no}-markdown.zip`,
-    snapshot,
-  ]) {
+  for (const name of releaseDownloadNames(no)) {
     const expected = current.downloads.find((file) => file.name === name);
     if (!expected) {
       throw new Error(`Invalid release asset ${name}`);
@@ -236,17 +357,6 @@ export function checkDownloads(edition: EditionManifest, releases: Release[]) {
       Number(contentTag.exec(release.tag_name)?.groups?.no) <= no &&
       release.assets.some((asset) => asset.name === snapshot)
   );
-}
-
-function releaseFiles(edition: EditionManifest) {
-  const { no } = edition.current;
-  const downloads = edition.releases.find(
-    (entry) => entry.no === no
-  )?.downloads;
-  if (!downloads) {
-    throw new Error(`Missing downloads for issue ${no}`);
-  }
-  return downloads;
 }
 
 export function pendingUploads(
@@ -316,6 +426,7 @@ async function publish(repository: string, prune: boolean) {
   const { tag } = publication;
   let releases = await inventory(repository);
   if (!prune && process.env.CREATE === "true") {
+    await verifyReleaseFiles(directory, edition);
     const sums = await Bun.file(join(directory, "SHA256SUMS")).text();
     await createRelease(
       repository,
@@ -323,7 +434,7 @@ async function publish(repository: string, prune: boolean) {
       commit,
       no,
       [
-        ...releaseFiles(edition),
+        ...currentDownloads(edition),
         {
           name: "edition.json",
           bytes: Buffer.byteLength(data),
@@ -351,6 +462,8 @@ async function publish(repository: string, prune: boolean) {
   ) {
     throw new Error(`Release digest mismatch for ${tag}`);
   }
+  const sums = await loadChecksums(repository, current);
+  checkSums(current, edition, sums);
   if (!(prune && previous.length)) {
     return;
   }
@@ -371,6 +484,9 @@ async function publish(repository: string, prune: boolean) {
   await runWithConcurrency(previous, 1, async (release) => {
     await $`gh release delete-asset ${release.tag_name} ${snapshot} -R ${repository} --yes`;
   });
+  if (checkDownloads(edition, await inventory(repository)).length) {
+    throw new Error("Superseded full snapshot still published");
+  }
 }
 
 if (import.meta.main) {

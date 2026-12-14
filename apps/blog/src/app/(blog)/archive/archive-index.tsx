@@ -10,6 +10,7 @@ import { RECENT_RELEASE_COUNT } from "../articles/release-view";
 import type { ArticleEntity } from "../articles/service";
 import { baseOpenGraph, baseTwitter, feedAlternates } from "../shared-metadata";
 import { ArchiveDownload } from "./archives-links";
+import { EditionStatus } from "./edition-status";
 import type { ArchiveRelease } from "./release-archive";
 
 const ARCHIVE_URL = `${env.NEXT_PUBLIC_DOMAIN_NAME}/archive`;
@@ -102,6 +103,7 @@ function FullRelease({
         </h2>
         <ReleaseSummary latest={latest} release={release} />
       </div>
+      <EditionStatus no={no} slugs={slugs} />
       {slugs.length > 0 && (
         <div className="mt-3">
           <SaveOfflineButton slugs={slugs} />
@@ -175,6 +177,10 @@ export function ArchiveIndex({
                   Issue {release.no}
                 </span>
                 <ReleaseSummary release={release} />
+                <EditionStatus
+                  no={release.no}
+                  slugs={[...release.added, ...release.revised]}
+                />
               </li>
             ))}
           </ul>

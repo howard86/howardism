@@ -748,7 +748,11 @@ export const PREFIXED_LOCALES: readonly Locale[] = ["zh-TW"];
 
 const translations = parseTranslations(translationsData);
 
-const translatedSet = new Set(Object.keys(translations.articles));
+const translatedSet = new Set(
+  Object.keys(translations.articles).filter((slug) =>
+    Object.hasOwn(allArticles.entities, slug)
+  )
+);
 
 const translatedSlugs = [...translatedSet].sort();
 

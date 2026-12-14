@@ -19,6 +19,7 @@ export const EditionManifestSchema = z.object({
     counts: z.object({ en: count, "zh-TW": count, images: count }),
     publication: z
       .object({
+        bundleVersion: z.literal(2).optional(),
         tag: z.string().regex(/^content-[1-9]\d*-[1-9]\d*-[1-9]\d*$/u),
         signingKey: digest,
       })

@@ -20,6 +20,8 @@ jobs:
     outputs:
       bundle_tag: ${{ steps.bundles.outputs.tag }}
       create: ${{ steps.bundles.outputs.create }}
+      edition_sha: ${{ steps.verify.outputs.edition_sha }}
+      archive_sha: ${{ steps.verify.outputs.archive_sha }}
     environment: github-pages
     runs-on: ubuntu-latest
     permissions:
@@ -65,6 +67,14 @@ jobs:
           OFFLINE_PUBLIC_KEYS: ${{ vars.OFFLINE_PUBLIC_KEYS }}
           OFFLINE_KID: ${{ vars.OFFLINE_KID }}
         run: bun run content:edition
+      - name: Verify articles and release archive
+        id: verify
+        run: |
+          bun run --cwd apps/cli pages:verify --edition
+          if [[ -f apps/blog/out/edition.json ]]; then
+            echo "edition_sha=$(sha256sum apps/blog/out/edition.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          fi
+          echo "archive_sha=$(sha256sum apps/blog/out/archive/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: steps.bundles.outputs.tag != ''
         with:
@@ -138,6 +148,35 @@ jobs:
             throw new Error('Pages artifact remained unavailable after 7 lookups and 63 seconds of backoff');
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Verify live application and content
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          EDITION_SHA: ${{ needs.build.outputs.edition_sha }}
+          ARCHIVE_SHA: ${{ needs.build.outputs.archive_sha }}
+          BUNDLE_TAG: ${{ needs.build.outputs.bundle_tag }}
+        run: |
+          args=(--archive "$ARCHIVE_SHA")
+          if [[ -n "$EDITION_SHA" ]]; then
+            args+=(--edition "$EDITION_SHA")
+          fi
+          for delay in 0 5 10 20 40 80; do
+            sleep "$delay"
+            if bun run content:verify-deployment --url "$PAGE_URL" --commit "$GITHUB_SHA" \
+              "${args[@]}" &&
+              { [[ -z "$BUNDLE_TAG" ]] || curl --fail --silent --show-error --location --head \
+                --max-time 30 --output /dev/null \
+                "https://github.com/$GITHUB_REPOSITORY/releases/download/$BUNDLE_TAG/howardism-full.howardism"; }; then
+              exit 0
+            fi
+          done
+          exit 1
   bundles:
     needs: build
     if: needs.build.outputs.bundle_tag != ''
