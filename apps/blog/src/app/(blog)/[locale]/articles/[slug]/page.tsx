@@ -82,12 +82,7 @@ export async function generateMetadata({
       description: mod.meta.description,
       ...(ogImage && { images: [ogImage] }),
     },
-    twitter: {
-      ...baseTwitter,
-      title: mod.meta.title,
-      description: mod.meta.description,
-      ...(ogImage && { images: [ogImage.url] }),
-    },
+    twitter: baseTwitter,
   };
 }
 

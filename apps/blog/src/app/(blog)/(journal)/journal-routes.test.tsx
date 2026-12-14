@@ -87,8 +87,8 @@ test("hub metadata carries each canonical, social description and both site feed
       url: canonical,
     });
     expect(metadata.twitter).toMatchObject({
-      title: metadata.title,
-      description: metadata.description,
+      card: "summary_large_image",
+      images: [],
     });
     expect(metadata.alternates?.types).toEqual({
       "application/rss+xml": "/rss/feed.xml",
