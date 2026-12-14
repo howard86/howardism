@@ -35,45 +35,135 @@ const releaseSchema = z.object({
 });
 type Release = z.infer<typeof releaseSchema>;
 
+function errorDetail(error: unknown): string {
+  if (error instanceof $.ShellError) {
+    return error.stderr.toString().trim() || error.message;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
 async function inventory(repository: string) {
   const endpoint = `repos/${repository}/releases?per_page=100`;
-  const pages = await $`gh api --paginate --slurp ${endpoint}`.json();
-  return z
-    .array(z.array(releaseSchema))
-    .parse(pages)
-    .flat()
-    .filter((release) => contentTag.test(release.tag_name));
+  try {
+    const pages = await $`gh api --paginate --slurp ${endpoint}`.json();
+    return z
+      .array(z.array(releaseSchema))
+      .parse(pages)
+      .flat()
+      .filter((release) => contentTag.test(release.tag_name));
+  } catch (error) {
+    throw new Error(
+      `Could not read release inventory for ${repository}: ${errorDetail(error)}`,
+      { cause: error }
+    );
+  }
+}
+
+async function publishedReleases(repository: string) {
+  return (await inventory(repository)).filter(({ draft }) => !draft);
+}
+
+async function downloadAsset(
+  repository: string,
+  release: Release,
+  name: string
+) {
+  const tag = release.tag_name;
+  try {
+    return await $`gh release download ${tag} -R ${repository} -p ${name} -O -`.text();
+  } catch (error) {
+    throw new Error(
+      `Could not download ${name} from ${tag}: ${errorDetail(error)}`,
+      { cause: error }
+    );
+  }
+}
+
+function parseEdition(data: string, tag: string) {
+  try {
+    return EditionManifestSchema.parse(JSON.parse(data));
+  } catch (error) {
+    throw new Error(`Invalid edition.json on ${tag}: ${errorDetail(error)}`, {
+      cause: error,
+    });
+  }
+}
+
+function checkDownloadUrl(
+  tag: string,
+  name: string,
+  expected: string,
+  actual: string
+) {
+  if (actual !== expected) {
+    throw new Error(
+      `Invalid download for ${name} on ${tag}: expected ${expected}, observed ${actual}`
+    );
+  }
 }
 
 async function readEdition(repository: string, release: Release) {
-  const data =
-    await $`gh release download ${release.tag_name} -R ${repository} -p edition.json -O -`.text();
-  const edition = EditionManifestSchema.parse(JSON.parse(data));
+  const tag = release.tag_name;
+  const data = await downloadAsset(repository, release, "edition.json");
+  const edition = parseEdition(data, tag);
   const { no, publication } = edition.current;
-  if (
-    Number(contentTag.exec(release.tag_name)?.groups?.no) !== no ||
-    (publication?.tag ?? `content-${no}`) !== release.tag_name
-  ) {
-    throw new Error(`Wrong edition on ${release.tag_name}`);
+  const manifestTag = publication?.tag ?? `content-${no}`;
+  if (Number(contentTag.exec(tag)?.groups?.no) !== no || manifestTag !== tag) {
+    throw new Error(
+      `Wrong edition.json on ${tag}: expected issue and tag to match the release, observed issue ${no} with tag ${manifestTag}`
+    );
   }
   checkAsset(release, "edition.json", Buffer.byteLength(data), sha256(data));
   const entry = edition.releases.find((item) => item.no === no);
-  const base = `https://github.com/${repository}/releases/download/${release.tag_name}`;
+  const base = `https://github.com/${repository}/releases/download/${tag}`;
   for (const name of [
     `issue-${no}.howardism`,
     `howardism-${no}-markdown.zip`,
   ]) {
-    const file = entry?.downloads.find((item) => item.name === name);
-    if (file?.url !== `${base}/${name}`) {
-      throw new Error(`Invalid download for ${name}`);
+    const download = entry?.downloads.find((item) => item.name === name);
+    if (!download) {
+      throw new Error(
+        `Invalid edition.json on ${tag}: missing download ${name}`
+      );
     }
-    checkAsset(release, name, file.bytes, file.sha256);
+    checkDownloadUrl(tag, name, `${base}/${name}`, download.url);
+    checkAsset(release, name, download.bytes, download.sha256);
   }
   const full = entry?.downloads.find(({ name }) => name === snapshot);
-  if (full && full.url !== `${base}/${snapshot}`) {
-    throw new Error(`Invalid download for ${snapshot}`);
+  if (full) {
+    checkDownloadUrl(tag, snapshot, `${base}/${snapshot}`, full.url);
   }
   return edition;
+}
+
+async function preflight(repository: string) {
+  const releases = await publishedReleases(repository);
+  const results = await runWithConcurrency(releases, 4, async (release) => {
+    try {
+      const edition = await readEdition(repository, release);
+      if (release.assets.some(({ name }) => name === snapshot)) {
+        const full = edition.releases
+          .find(({ no }) => no === edition.current.no)
+          ?.downloads.find(({ name }) => name === snapshot);
+        if (!full) {
+          throw new Error(
+            `Invalid release asset ${snapshot} on ${release.tag_name}: missing manifest entry`
+          );
+        }
+        checkAsset(release, snapshot, full.bytes, full.sha256);
+      }
+      return null;
+    } catch (error) {
+      return errorDetail(error);
+    }
+  });
+  const failures = results.filter((result) => result !== null);
+  if (failures.length) {
+    throw new Error(failures.join("\n"));
+  }
+  console.log(
+    `Edition preflight passed for ${repository} (${releases.length} published content releases)`
+  );
 }
 
 function matchesAsset(
@@ -93,7 +183,13 @@ function checkAsset(
   digest: string
 ) {
   if (!matchesAsset(release, name, bytes, digest)) {
-    throw new Error(`Invalid release asset ${name}`);
+    const asset = release.assets.find((file) => file.name === name);
+    const observed = asset
+      ? `${asset.size} bytes and ${asset.digest ?? "missing digest"}`
+      : "missing asset";
+    throw new Error(
+      `Invalid release asset ${name} on ${release.tag_name}: expected ${bytes} bytes and sha256:${digest}, observed ${observed}`
+    );
   }
 }
 
@@ -192,8 +288,8 @@ interface PublishedEdition {
   release: Release;
 }
 
-async function loadChecksums(repository: string, release: Release) {
-  return await $`gh release download ${release.tag_name} -R ${repository} -p SHA256SUMS -O -`.text();
+function loadChecksums(repository: string, release: Release) {
+  return downloadAsset(repository, release, "SHA256SUMS");
 }
 
 export async function planEdition(
@@ -283,7 +379,7 @@ async function prepare(repository: string) {
   const { releaseSha256 } = ContentLockSchema.parse(
     await Bun.file("apps/blog/content.lock.json").json()
   );
-  const releases = (await inventory(repository)).filter(({ draft }) => !draft);
+  const releases = await publishedReleases(repository);
   const published = await runWithConcurrency(releases, 4, async (release) => ({
     release,
     edition: await readEdition(repository, release),
@@ -478,7 +574,11 @@ async function publish(repository: string, prune: boolean) {
     );
   }
   const deployed = EditionManifestSchema.parse(await response.json());
-  if (deployed.current.publication?.tag !== tag) {
+  const deployedTag = deployed.current.publication?.tag;
+  if (deployedTag !== tag) {
+    console.warn(
+      `Skipping prune: expected deployed tag ${tag}, observed ${deployedTag ?? "no publication tag"}`
+    );
     return;
   }
   await runWithConcurrency(previous, 1, async (release) => {
@@ -490,11 +590,23 @@ async function publish(repository: string, prune: boolean) {
 }
 
 if (import.meta.main) {
-  const repository = z.string().min(1).parse(process.env.GITHUB_REPOSITORY);
   const [, , command] = process.argv;
-  if (command === "publish" || command === "prune") {
-    await publish(repository, command === "prune");
-  } else {
-    await prepare(repository);
+  try {
+    const repository = process.env.GITHUB_REPOSITORY;
+    if (!repository) {
+      throw new Error("Set GITHUB_REPOSITORY to the GitHub owner/repo");
+    }
+    if (command === "publish" || command === "prune") {
+      await publish(repository, command === "prune");
+    } else if (command === "preflight") {
+      await preflight(repository);
+    } else {
+      await prepare(repository);
+    }
+  } catch (error) {
+    console.error(
+      `Edition ${command ?? "prepare"} failed: ${errorDetail(error)}`
+    );
+    process.exitCode = 1;
   }
 }
