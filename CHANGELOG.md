@@ -1,3 +1,14 @@
+# [v2.56.0](https://github.com/howard86/howardism/compare/v2.55.1...v2.56.0) (2026-12-14)
+
+## ✨ New Features
+
+- [`a058c1da`](https://github.com/howard86/howardism/commit/a058c1da) feat(blog): lead listing headers with domains and open questions
+
+## 🐛 Bug Fixes
+
+- [`2c35dff3`](https://github.com/howard86/howardism/commit/2c35dff3) fix(blog): match the browser theme color to the page background
+- [`6b56bf5d`](https://github.com/howard86/howardism/commit/6b56bf5d) fix(blog): use the background token for text on terracotta shelf buttons
+
 # [v2.55.1](https://github.com/howard86/howardism/compare/v2.55.0...v2.55.1) (2026-12-13)
 
 ## 🐛 Bug Fixes
