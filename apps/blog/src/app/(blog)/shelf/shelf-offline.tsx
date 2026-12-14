@@ -110,8 +110,16 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
   );
   const manifest = useShelfManifest(Boolean(entries?.length));
   const [busy, setBusy] = useState(false);
+  const [includeHistory, setIncludeHistory] = useState(true);
   const [message, setMessage] = useState("");
   const status = cryptoSupported === false ? OFFLINE_CRYPTO_REQUIRED : message;
+
+  const changeIncludeHistory = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      setIncludeHistory(event.currentTarget.checked);
+    },
+    []
+  );
 
   const importFile = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
@@ -138,7 +146,7 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
     setBusy(true);
     setMessage("Preparing offline bundle…");
     try {
-      downloadShelf(await exportOffline(getHistory()));
+      downloadShelf(await exportOffline(includeHistory ? getHistory() : []));
       setMessage("Shelf bundle ready to download.");
     } catch (error) {
       const missingManifest =
@@ -152,7 +160,7 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [includeHistory]);
 
   return (
     <section
@@ -162,6 +170,24 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
       <h2 className="font-display text-foreground text-2xl font-medium">
         Offline reading
       </h2>
+      <p
+        className="text-muted-foreground mt-2 text-sm"
+        id="shelf-export-history-description"
+      >
+        Reading history includes which articles you read, when you first and
+        last read them, and how far you got.
+      </p>
+      <label className="text-foreground-subtle mt-3 flex w-fit items-center gap-2 text-sm">
+        <input
+          aria-describedby="shelf-export-history-description"
+          checked={includeHistory}
+          className="accent-brand"
+          disabled={busy || cryptoSupported !== true}
+          onChange={changeIncludeHistory}
+          type="checkbox"
+        />
+        Include reading history
+      </label>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button
           className={OFFLINE_ACTION_CLASS}

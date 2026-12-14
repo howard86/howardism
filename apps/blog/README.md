@@ -23,6 +23,6 @@ The Pages workflow enables offline reading when `OFFLINE_PUBLIC_KEYS` is configu
 
 For rotation, add the new key ID and base64 SPKI public key to the existing JSON map and deploy it before switching the private key and `OFFLINE_KID`. Keep earlier public keys while readers need to import old bundles. Removing a key withdraws trust in its signed content.
 
-The Pages job publishes signed `.howardism` downloads as versioned GitHub Release assets before deploying the corresponding site. Shelf exports include personal reading history. Share the archive downloads when you want to share only public articles.
+The Pages job publishes signed `.howardism` downloads as versioned GitHub Release assets before deploying the corresponding site. **Export shelf** includes reading history by default, including article identifiers, reading times and progress. Clear **Include reading history** to omit those records. The selected articles can still reveal your interests. Share an official archive download to avoid sharing your personal selection.
 
 Use **Save offline** on an article or month to add it to the offline Shelf. Visits alone only affect the regular reading history. When all signing keys are removed, Pages publishes a replacement worker that stops offline service and unregisters itself when installed.

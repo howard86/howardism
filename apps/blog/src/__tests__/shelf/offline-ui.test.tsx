@@ -264,12 +264,17 @@ describe("offline reading UI", () => {
         .disabled
     ).toBe(true);
     expect(
+      screen.getByRole<HTMLInputElement>("checkbox", {
+        name: "Include reading history",
+      }).disabled
+    ).toBe(true);
+    expect(
       screen.getByLabelText<HTMLInputElement>("Import .howardism").disabled
     ).toBe(true);
     expect(list).not.toHaveBeenCalled();
   });
 
-  it("imports a bundle, refreshes archived links on sync, and exports merged history", async () => {
+  it("imports a bundle, refreshes archived links on sync, and exports history only when included", async () => {
     globalThis.fetch = mock(() =>
       Promise.resolve(Response.json([]))
     ) as unknown as typeof fetch;
@@ -289,6 +294,12 @@ describe("offline reading UI", () => {
     expect(
       await screen.findByText("No articles saved offline yet.")
     ).toBeTruthy();
+    const includeHistory = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Include reading history",
+      description:
+        "Reading history includes which articles you read, when you first and last read them, and how far you got.",
+    });
+    expect(includeHistory.checked).toBe(true);
 
     const file = new File(["bundle"], "shelf.howardism");
     fireEvent.change(screen.getByLabelText("Import .howardism"), {
@@ -308,11 +319,18 @@ describe("offline reading UI", () => {
     expect(screen.getByText("archived")).toBeTruthy();
     expect(screen.getByText("2 offline articles updated.")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Export shelf" }));
+    const exportButton = screen.getByRole("button", { name: "Export shelf" });
+    fireEvent.click(exportButton);
     await waitFor(() => expect(clickDownload).toHaveBeenCalledTimes(1));
     expect(exported).toHaveBeenCalledWith([
       { slug: "alpha", firstReadAt: 30, lastReadAt: 30, pct: 0.5 },
     ]);
+
+    fireEvent.click(includeHistory);
+    expect(includeHistory.checked).toBe(false);
+    fireEvent.click(exportButton);
+    await waitFor(() => expect(clickDownload).toHaveBeenCalledTimes(2));
+    expect(exported).toHaveBeenLastCalledWith([]);
   });
 
   it.each([
