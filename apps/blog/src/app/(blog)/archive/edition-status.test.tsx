@@ -139,7 +139,7 @@ test("shows one download failure and retries without waiting for saved counts", 
     { slug: "alpha", archived: false },
   ]);
 
-  render(
+  const { container } = render(
     <>
       <ArchiveDownloadStatus base={DOWNLOAD_BASE} />
       <ArchiveDownload base={DOWNLOAD_BASE} full no={4} />
@@ -148,33 +148,34 @@ test("shows one download failure and retries without waiting for saved counts", 
       <EditionStatus no={4} slugs={issueSlugs} />
     </>
   );
+  const archive = within(container);
 
-  expect(screen.getAllByText("Loading archive downloads…")).toHaveLength(1);
-  expect(await screen.findByText("Issue 4 · 1/3 saved offline")).toBeTruthy();
+  expect(archive.getAllByText("Loading archive downloads…")).toHaveLength(1);
+  expect(await archive.findByText("Issue 4 · 1/3 saved offline")).toBeTruthy();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
   initial.resolve(new Response(null, { status: 503 }));
   expect(
-    await screen.findByRole("button", { name: "Retry downloads" })
+    await archive.findByRole("button", { name: "Retry downloads" })
   ).toBeTruthy();
-  expect(screen.getAllByText("Could not load archive downloads.")).toHaveLength(
-    1
-  );
-  expect(screen.queryByText("Issue downloads unavailable.")).toBeNull();
+  expect(
+    archive.getAllByText("Could not load archive downloads.")
+  ).toHaveLength(1);
+  expect(archive.queryByText("Issue downloads unavailable.")).toBeNull();
 
-  fireEvent.click(screen.getByRole("button", { name: "Retry downloads" }));
-  expect(screen.getAllByText("Loading archive downloads…")).toHaveLength(1);
+  fireEvent.click(archive.getByRole("button", { name: "Retry downloads" }));
+  expect(archive.getAllByText("Loading archive downloads…")).toHaveLength(1);
   act(() => window.dispatchEvent(new Event("online")));
   expect(fetchManifest).toHaveBeenCalledTimes(2);
   retry.resolve(Response.json(manifest));
 
   expect(
-    await screen.findByRole("link", { name: "Download issue 4" })
+    await archive.findByRole("link", { name: "Download issue 4" })
   ).toBeTruthy();
-  expect(screen.getByText("Full reader snapshot unavailable.")).toBeTruthy();
-  expect(screen.getByText("Issue downloads unavailable.")).toBeTruthy();
-  expect(screen.getByText("Public MDX ZIP unavailable.")).toBeTruthy();
-  expect(screen.queryByRole("status")).toBeNull();
-  expect(screen.getByText("Issue 4 · 1/3 saved offline")).toBeTruthy();
+  expect(archive.getByText("Full reader snapshot unavailable.")).toBeTruthy();
+  expect(archive.getByText("Issue downloads unavailable.")).toBeTruthy();
+  expect(archive.getByText("Public MDX ZIP unavailable.")).toBeTruthy();
+  expect(archive.queryByRole("status")).toBeNull();
+  expect(archive.getByText("Issue 4 · 1/3 saved offline")).toBeTruthy();
 });
 
 test("retries a failed manifest on return to the archive without retrying for new rows", async () => {
@@ -378,7 +379,7 @@ test("shows shared unsigned feedback and skips download and saved reads", () => 
   clearSigningKeys();
   const fetchManifest = spyOn(globalThis, "fetch");
   const list = spyOn(offlineStore, "listOffline");
-  render(
+  const { container } = render(
     <>
       <ArchiveDownloadStatus base={DOWNLOAD_BASE} />
       <ArchiveDownload base={DOWNLOAD_BASE} no={4} />
@@ -386,14 +387,15 @@ test("shows shared unsigned feedback and skips download and saved reads", () => 
       <EditionStatus no={4} slugs={issueSlugs} />
     </>
   );
+  const archive = within(container);
 
   expect(
-    screen.getAllByText(
+    archive.getAllByText(
       "Downloads and offline saving are unavailable on this version of the site."
     )
   ).toHaveLength(1);
-  expect(screen.queryByRole("link")).toBeNull();
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(archive.queryByRole("link")).toBeNull();
+  expect(archive.queryByRole("status")).toBeNull();
   expect(fetchManifest).not.toHaveBeenCalled();
   expect(list).not.toHaveBeenCalled();
 });
