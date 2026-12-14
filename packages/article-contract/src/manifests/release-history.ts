@@ -34,8 +34,8 @@ export type ReleaseEntry = z.infer<typeof ReleaseEntrySchema>;
 
 /**
  * Per-note activity derived from `releases`: the release date the note first
- * appeared in, every later release date that revised its body (oldest first),
- * and the latest of those as `revised`.
+ * appeared in and every later release date that revised its body (oldest
+ * first). Older releases may include `revised`, the last date in `revisions`.
  */
 export const NoteHistorySchema = z.object({
   first: isoDateSchema,
