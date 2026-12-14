@@ -25,4 +25,8 @@ For rotation, add the new key ID and base64 SPKI public key to the existing JSON
 
 The Pages job publishes signed `.howardism` downloads as versioned GitHub Release assets before deploying the corresponding site. **Export shelf** includes reading history by default, including article identifiers, reading times and progress. Clear **Include reading history** to omit those records. The selected articles can still reveal your interests. Share an official archive download to avoid sharing your personal selection.
 
-Use **Save offline** on an article or month to add it to the offline Shelf. Visits alone only affect the regular reading history. When all signing keys are removed, Pages publishes a replacement worker that stops offline service and unregisters itself when installed.
+Use **Save offline** on an article or issue to save the currently available articles in this browser. Visits alone only affect reading history. A saved count tells you which articles you have, regardless of revision.
+
+On `/archive`, choose an issue bundle for its new and revised articles, or the full `.howardism` archive for the current collection. Open `/shelf` → **Offline reading** → **Import .howardism** to merge a bundle with your saved articles. Newer saved copies take precedence. The Markdown ZIP contains the public MDX collection, available translations and referenced images as of that issue. Unzip it separately.
+
+An issue can appear in history without ever having had a download. When all signing keys are removed, Pages publishes a replacement worker that stops offline service and unregisters itself when installed.

@@ -166,6 +166,7 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
     <section
       aria-label="Offline reading"
       className="border-border mt-9 border-t pt-6"
+      id="offline-reading"
     >
       <h2 className="font-display text-foreground text-2xl font-medium">
         Offline reading

@@ -53,14 +53,17 @@ const getSnapshot = () => snapshot;
 export function EditionStatus({
   no,
   slugs,
+  titles,
 }: {
   no: number;
   slugs: readonly string[];
+  titles?: Readonly<Record<string, string>>;
 }) {
   const signed = Object.keys(offlineKeys).length > 0;
+  const enabled = signed && slugs.length > 0;
   const saved = useSyncExternalStore(
-    signed ? subscribe : subscribeInactive,
-    signed ? getSnapshot : getEmptySnapshot,
+    enabled ? subscribe : subscribeInactive,
+    enabled ? getSnapshot : getEmptySnapshot,
     getEmptySnapshot
   );
   if (saved === null) {
@@ -94,7 +97,7 @@ export function EditionStatus({
               href={DOMAIN_PAGE_BY_MOC.get(slug) ?? `/articles/${slug}`}
               prefetch={false}
             >
-              {slug}
+              {titles?.[slug] ?? slug}
             </Link>
           </li>
         ))}

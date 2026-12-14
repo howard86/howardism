@@ -168,7 +168,7 @@ describe("offline reading UI", () => {
     ).toBe("/offline/issue-18.howardism");
     expect(
       screen
-        .getByRole("link", { name: "Markdown ZIP · Issue 18" })
+        .getByRole("link", { name: "Full Markdown ZIP · Issue 18" })
         .getAttribute("href")
     ).toBe("/offline/howardism-18-markdown.zip");
     expect(
@@ -233,7 +233,7 @@ describe("offline reading UI", () => {
     ).toBe(latest.url);
     expect(
       screen
-        .getByRole("link", { name: "Markdown ZIP · Issue 17" })
+        .getByRole("link", { name: "Full Markdown ZIP · Issue 17" })
         .getAttribute("href")
     ).toBe(older.url);
     expect(
@@ -301,6 +301,9 @@ describe("offline reading UI", () => {
     });
     expect(includeHistory.checked).toBe(true);
 
+    expect(
+      screen.getByRole("region", { name: "Offline reading" }).getAttribute("id")
+    ).toBe("offline-reading");
     const file = new File(["bundle"], "shelf.howardism");
     fireEvent.change(screen.getByLabelText("Import .howardism"), {
       target: { files: [file] },

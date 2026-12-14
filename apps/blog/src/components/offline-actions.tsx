@@ -127,7 +127,7 @@ export async function importOfflineBundle(blob: Blob): Promise<string> {
 
 type SaveTarget = { slug: string } | { slugs: string[] };
 
-export function SaveOfflineButton(target: SaveTarget) {
+export function SaveOfflineButton(target: SaveTarget & { label?: string }) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const cryptoSupported = useOfflineCryptoSupport();
@@ -189,7 +189,7 @@ export function SaveOfflineButton(target: SaveTarget) {
         disabled={pending || cryptoSupported !== true || controlled !== true}
         onClick={save}
       >
-        {pending ? "Saving offline…" : "Save offline"}
+        {pending ? "Saving offline…" : (target.label ?? "Save offline")}
       </Button>
       <p
         aria-atomic="true"

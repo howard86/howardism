@@ -1,17 +1,51 @@
-import { describe, expect, it } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
 import type { ReleaseEntry } from "@howardism/article-contract/manifests/release-history";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { monthlyArchiveRedirects, redirects } from "@/config/redirects";
+import { offlineKeys } from "@/lib/offline-keys";
+import * as offlineStore from "@/lib/offline-store";
+import { OFFLINE_WORKER_PATH } from "@/lib/offline-worker";
 import type { ArticleEntity } from "../articles/service";
 import { getReleaseHistory } from "../articles/service";
 import { ArchiveIndex } from "./archive-index";
 import { buildReleaseArchive } from "./release-archive";
 
 const TRAILING_SLASH = /\/$/u;
+const MDX_SCOPE = /contains the full public MDX collection/u;
+const SAVED_REVISION = /regardless of the saved revision/u;
+const originalKeys = { ...offlineKeys };
+const originalWorker = Object.getOwnPropertyDescriptor(
+  navigator,
+  "serviceWorker"
+);
 
 const history: ReleaseEntry[] = [
   { date: "2026-01-10", new: ["older"], no: 1, revised: [] },
-  { date: "2026-02-01", new: ["hidden"], no: 2, revised: [] },
+  {
+    date: "2026-02-01",
+    new: [],
+    no: 2,
+    resolved: [
+      { slug: "older", text: "A public resolved question" },
+      { slug: "hidden", text: "A private resolved question" },
+    ],
+    revised: [],
+  },
   { date: "2026-03-01", new: ["revised"], no: 3, revised: [] },
   {
     date: "2026-03-15",
@@ -19,9 +53,13 @@ const history: ReleaseEntry[] = [
     no: 4,
     revised: ["revised", "removed", "new", "revised"],
   },
-].map((release) => ({ ...release, resolved: [], sourcesGained: {} }));
+].map(({ resolved = [], ...release }) => ({
+  ...release,
+  resolved,
+  sourcesGained: {},
+}));
 
-function article(slug: string): ArticleEntity {
+function article(slug: string, title = slug): ArticleEntity {
   return {
     dateMs: Date.parse("2026-01-10"),
     meta: {
@@ -30,7 +68,7 @@ function article(slug: string): ArticleEntity {
       imageAlt: "",
       readingTime: 1,
       tag: "Concept",
-      title: slug,
+      title,
     },
     position: 0,
     slug,
@@ -38,28 +76,50 @@ function article(slug: string): ArticleEntity {
   };
 }
 
+const entities = {
+  new: article("new"),
+  older: article("older", "An Older Article"),
+  revised: article("revised"),
+};
+const archiveReleases = buildReleaseArchive(
+  history,
+  new Set(Object.keys(entities))
+);
+
+beforeEach(() => {
+  for (const key of Object.keys(offlineKeys)) {
+    Reflect.deleteProperty(offlineKeys, key);
+  }
+});
+
+afterEach(() => {
+  cleanup();
+  mock.restore();
+  Reflect.deleteProperty(offlineKeys, "archive-test");
+  Object.assign(offlineKeys, originalKeys);
+  if (originalWorker) {
+    Object.defineProperty(navigator, "serviceWorker", originalWorker);
+  } else {
+    Reflect.deleteProperty(navigator, "serviceWorker");
+  }
+});
+
 describe("release archive", () => {
-  it("shows every issue newest first with full lists for the newest two", () => {
-    const entities = {
-      new: article("new"),
-      older: article("older"),
-      revised: article("revised"),
-    };
-    const releases = buildReleaseArchive(
-      history,
-      new Set(Object.keys(entities))
-    );
-    expect(releases[0]).toEqual({
+  function archive() {
+    return ArchiveIndex({ entities, releases: archiveReleases }).props;
+  }
+
+  it("shows immediate recent lists and collapses older issues newest first", () => {
+    expect(archiveReleases[0]).toEqual({
       added: ["new"],
       date: "2026-03-15",
       no: 4,
+      resolvedCount: 0,
       revised: ["revised"],
     });
 
     const markup = document.createElement("div");
-    markup.innerHTML = renderToStaticMarkup(
-      ArchiveIndex({ entities, releases }).props.children
-    );
+    markup.innerHTML = renderToStaticMarkup(archive().children);
     const issues = [...markup.querySelectorAll("[data-release-number]")];
     expect(
       issues.map((issue) => issue.getAttribute("data-release-number"))
@@ -78,10 +138,81 @@ describe("release archive", () => {
     ).toEqual(["/articles/new", "/articles/revised"]);
     expect(issues[1]?.querySelectorAll("a")).toHaveLength(1);
     expect(issues[2]?.textContent).toContain("0 new · 0 revised");
-    expect(issues[3]?.textContent).toContain("1 new · 0 revised");
-    expect(markup.querySelectorAll("li[data-release-number] a")).toHaveLength(
-      0
+    expect(issues[2]?.textContent).toContain(
+      "No new or revised public articles in this issue. This issue recorded 1 resolved question."
     );
+    expect(issues[3]?.textContent).toContain("1 new · 0 revised");
+    expect(
+      markup.querySelectorAll("section[data-release-number] details")
+    ).toHaveLength(0);
+    expect(
+      markup.querySelectorAll("li[data-release-number] > details:not([open])")
+    ).toHaveLength(2);
+    expect(issues[3]?.querySelector("details a")?.textContent).toBe(
+      "An Older Article"
+    );
+  });
+
+  it("opens older issues with a titled article list and an issue-specific bulk save", async () => {
+    offlineKeys["archive-test"] = "test-key";
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: Object.assign(new EventTarget(), {
+        controller: { scriptURL: `${location.origin}${OFFLINE_WORKER_PATH}` },
+      }),
+    });
+    const save = spyOn(offlineStore, "saveOfflineMany").mockResolvedValue();
+    spyOn(offlineStore, "listOffline").mockResolvedValue([]);
+    const { container } = render(archive().children);
+    const older = container.querySelector<HTMLElement>(
+      'li[data-release-number="1"]'
+    );
+    const details = older?.querySelector("details");
+    if (!(older && details)) {
+      throw new Error("Expected an older issue disclosure");
+    }
+    expect(details.open).toBe(false);
+    fireEvent.click(within(details).getByText("Issue 1"));
+    expect(details.open).toBe(true);
+    expect(
+      within(older).getByRole("link", { name: "An Older Article" })
+    ).toBeTruthy();
+    fireEvent.click(
+      within(older).getByRole("button", { name: "Save Issue 1 offline" })
+    );
+    expect(
+      await within(older).findByText("This release is saved offline.")
+    ).toBeTruthy();
+    expect(save).toHaveBeenCalledWith(["older"]);
+    expect(
+      screen.queryByRole("button", { name: "Save Issue 2 offline" })
+    ).toBeNull();
+  });
+
+  it("links signed readers to Shelf import and explains the download formats and saved counts", () => {
+    offlineKeys["archive-test"] = "test-key";
+    render(archive().headerChildren);
+
+    expect(
+      screen.getByRole("link", { name: "Shelf" }).getAttribute("href")
+    ).toBe("/shelf#offline-reading");
+    expect(screen.getByText("Import .howardism")).toBeTruthy();
+    expect(screen.getByText(MDX_SCOPE)).toBeTruthy();
+    expect(screen.getByText(SAVED_REVISION)).toBeTruthy();
+  });
+
+  it("explains unsigned availability without instructions or a Shelf import link", () => {
+    render(archive().headerChildren);
+
+    expect(
+      screen.getByText(
+        "Downloads and offline saving are unavailable on this version of the site."
+      )
+    ).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByText("Import .howardism")).toBeNull();
+    expect(screen.queryByText(MDX_SCOPE)).toBeNull();
+    expect(screen.queryByText(SAVED_REVISION)).toBeNull();
   });
 
   it("renders an empty state without issues", () => {
