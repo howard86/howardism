@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@ui-sdk/react/button";
 import { useState, useSyncExternalStore } from "react";
 
 import { createBacklogStore } from "./questions-data";
@@ -33,13 +34,14 @@ export function QuestionsBacklog() {
           : "Loading the worklist…"}
       </p>
       {state.status === "failed" && (
-        <button
+        <Button
           className="text-brand hover:text-foreground mt-2 font-mono text-[11px] tracking-[0.16em] uppercase"
+          data-appearance="editorial"
           onClick={store.retry}
           type="button"
         >
           Retry worklist
-        </button>
+        </Button>
       )}
     </>
   );

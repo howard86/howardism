@@ -2,8 +2,10 @@ import { describe, expect, it } from "bun:test";
 import { parseArticleGraph } from "@howardism/article-contract/manifests/graph";
 import type { ArticleTag } from "@/app/(blog)/articles/service";
 import {
+  countOpenQuestionsFor,
   getArticleConnections,
   getArticlesByTag,
+  getOpenQuestions,
   getSlicedArticles,
   getTagCounts,
   getVisibleArticles,
@@ -69,6 +71,25 @@ describe("graph-backed service helpers", () => {
     const { backlinks, related } = await getArticleConnections(unknown);
     expect(backlinks).toEqual([]);
     expect(related).toEqual([]);
+  });
+});
+
+describe("countOpenQuestionsFor", () => {
+  it("sums questions for matching slugs and ignores duplicates and unknown slugs", () => {
+    const concepts = getOpenQuestions();
+    const first = concepts.find(({ questions }) => questions.length > 1);
+    const second = concepts.find(({ slug }) => slug !== first?.slug);
+    if (!(first && second)) {
+      throw new Error(
+        "Expected at least two concepts, one with multiple questions"
+      );
+    }
+
+    const slugs = [first.slug, second.slug, first.slug, "unknown-article-slug"];
+    expect(countOpenQuestionsFor(slugs.values())).toBe(
+      first.questions.length + second.questions.length
+    );
+    expect(countOpenQuestionsFor([])).toBe(0);
   });
 });
 

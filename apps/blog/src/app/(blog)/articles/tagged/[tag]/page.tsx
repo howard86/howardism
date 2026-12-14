@@ -14,6 +14,7 @@ import {
 } from "../../../shared-metadata";
 import { ArticlesTable } from "../../articles-table";
 import {
+  countOpenQuestionsFor,
   getNavigableTagSet,
   getNavigableTags,
   getTaggedArticles,
@@ -63,15 +64,19 @@ export default async function TaggedPage({ params }: TaggedPageProps) {
 
   const label = humanizeTag(tag);
   const articles = await getTaggedArticles(tag);
+  const domains = new Set(
+    articles.map(({ meta }) => meta.domain).filter(Boolean)
+  );
+  const openCount = countOpenQuestionsFor(articles.map(({ slug }) => slug));
   const newestDate = articles.at(0)?.meta.date;
-  const oldestDate = articles.at(-1)?.meta.date;
 
   return (
     <PlatePage
       headerData={[
         ["Notes", String(articles.length)],
         ["Tag", label],
-        ["Oldest", oldestDate ? formatDateShort(oldestDate) : "—"],
+        ["Domains", String(domains.size)],
+        ["Open Qs", String(openCount)],
         ["Newest", newestDate ? formatDateShort(newestDate) : "—"],
       ]}
       plate="articles"

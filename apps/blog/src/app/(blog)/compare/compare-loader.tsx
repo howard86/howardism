@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@ui-sdk/react/button";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { MAX_COMPARE } from "@/lib/compare-ids";
@@ -155,13 +156,14 @@ function PanelBody({
         >
           This article could not be loaded.
         </p>
-        <button
+        <Button
           className="text-brand hover:text-foreground mt-2 font-mono text-[11px] tracking-[0.16em] uppercase"
+          data-appearance="editorial"
           onClick={retryArticle}
           type="button"
         >
           Retry article
-        </button>
+        </Button>
       </>
     );
   }

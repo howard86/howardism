@@ -9,6 +9,7 @@ import { groupArticlesByDomain } from "./domain-groups";
 import { FilterBar } from "./filter-bar";
 import { KindPlate } from "./kind-plate";
 import {
+  countOpenQuestionsFor,
   getNavigableTagSet,
   getTagCounts,
   getTagIndex,
@@ -75,8 +76,13 @@ export default async function ArticlesIndex() {
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
   const populated = sections.filter(({ articles }) => articles.length > 0);
 
+  const domains = new Set(
+    visible.ids
+      .map((slug) => visible.entities[slug]?.meta.domain)
+      .filter(Boolean)
+  );
+  const openCount = countOpenQuestionsFor(visible.ids);
   const newestDate = visible.entities[visible.ids[0]]?.meta.date;
-  const oldestDate = visible.entities[visible.ids.at(-1) ?? ""]?.meta.date;
 
   return (
     <PlatePage
@@ -91,7 +97,8 @@ export default async function ArticlesIndex() {
       headerData={[
         ["Pieces", String(total)],
         ["Sections", String(populated.length)],
-        ["Oldest", oldestDate ? formatDateShort(oldestDate) : "—"],
+        ["Domains", String(domains.size)],
+        ["Open Qs", String(openCount)],
         ["Newest", newestDate ? formatDateShort(newestDate) : "—"],
       ]}
       plate="articles"
