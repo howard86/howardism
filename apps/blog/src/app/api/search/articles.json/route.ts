@@ -3,7 +3,7 @@ import {
   isHiddenArticleSlug,
 } from "@/app/(blog)/articles/service";
 import type {
-  SearchEntry,
+  SearchFeedEntry,
   SearchTranslation,
 } from "@/components/search/search-data";
 import searchIndex from "@/data/search-index.json";
@@ -17,11 +17,26 @@ export async function GET() {
       { title, description },
     ])
   );
-  const entries: SearchEntry[] = searchIndex.entries
+  const entries: SearchFeedEntry[] = searchIndex.entries
     .filter(({ slug }) => !isHiddenArticleSlug(slug, true))
-    .map((entry) => {
-      const translation = translations.get(entry.slug);
-      return translation ? { ...entry, translation } : entry;
+    .map(({ description, domain, keywords, slug, tag, tags, title }) => {
+      const translation = translations.get(slug);
+      return {
+        description,
+        domain,
+        keywords,
+        slug,
+        tag,
+        tags,
+        title,
+        translation: translation && {
+          title: translation.title === title ? undefined : translation.title,
+          description:
+            translation.description === description
+              ? undefined
+              : translation.description,
+        },
+      };
     });
   return Response.json(entries);
 }

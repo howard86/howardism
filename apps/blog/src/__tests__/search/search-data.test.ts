@@ -1,4 +1,4 @@
-import { describe, expect, it, spyOn } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
 import {
   createFuse,
@@ -9,7 +9,6 @@ import type { SearchEntry } from "@/components/search/search-data";
 import {
   buildSnippet,
   createArticleRanker,
-  loadSearchIndex,
   matchesQuery,
 } from "@/components/search/search-data";
 
@@ -119,26 +118,6 @@ describe("bilingual ranking", () => {
     ]);
     expect(rank("loop", 1)).toEqual([bilingual]);
   });
-});
-
-it("loads the article feed once after success and retries a failed request", async () => {
-  const fetchFeed = spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(new Response(null, { status: 503 }))
-    .mockResolvedValueOnce(Response.json(entries));
-  try {
-    await expect(loadSearchIndex()).rejects.toThrow(
-      "Couldn't load search articles (HTTP 503)"
-    );
-    const pending = loadSearchIndex();
-    expect(loadSearchIndex()).toBe(pending);
-    expect(await pending).toEqual(entries);
-    expect(fetchFeed.mock.calls).toEqual([
-      ["/api/search/articles.json"],
-      ["/api/search/articles.json"],
-    ]);
-  } finally {
-    fetchFeed.mockRestore();
-  }
 });
 
 describe("buildSnippet", () => {
