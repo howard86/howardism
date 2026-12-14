@@ -274,6 +274,31 @@ describe("offline reading UI", () => {
     expect(list).not.toHaveBeenCalled();
   });
 
+  it("filters offline copies by title or slug and clears an empty search", async () => {
+    enableOffline();
+    const entries = [
+      { slug: "alpha", archived: false, title: "First article" },
+      { slug: "beta", archived: false, title: "Second article" },
+    ];
+    spyOn(offlineStore, "listOffline").mockResolvedValue(entries);
+    spyOn(globalThis, "fetch").mockResolvedValue(Response.json(entries));
+    render(<ShelfOffline trailingSlash />);
+    expect(await screen.findByText("2 articles on this device")).toBeTruthy();
+    expect(await screen.findByText("First article")).toBeTruthy();
+    const input = screen.getByRole("searchbox", {
+      name: "Search offline articles",
+    });
+    fireEvent.change(input, { target: { value: " FIRST " } });
+    expect(screen.queryByText("Second article")).toBeNull();
+    fireEvent.change(input, { target: { value: "beta" } });
+    expect(screen.getByText("Second article")).toBeTruthy();
+    expect(screen.queryByText("First article")).toBeNull();
+    fireEvent.change(input, { target: { value: "missing" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByText("First article")).toBeTruthy();
+    expect(screen.getByText("Second article")).toBeTruthy();
+  });
+
   it("imports a bundle, refreshes archived links on sync, and exports history only when included", async () => {
     globalThis.fetch = mock(() =>
       Promise.resolve(Response.json([]))
@@ -294,6 +319,13 @@ describe("offline reading UI", () => {
     expect(
       await screen.findByText("No articles saved offline yet.")
     ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "release archive" }).getAttribute("href")
+    ).toBe("/archive#downloads");
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Export shelf" })
+        .disabled
+    ).toBe(true);
     const includeHistory = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "Include reading history",
       description:

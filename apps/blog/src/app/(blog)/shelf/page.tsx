@@ -30,6 +30,7 @@ export const metadata: Metadata = {
 };
 
 export default function ShelfPage() {
+  const signed = Object.keys(offlineKeys).length > 0;
   return (
     <PlatePage
       headerChildren={
@@ -40,12 +41,19 @@ export default function ShelfPage() {
           </p>
           <ShelfStats />
           <ClearReadingData />
-          <InternalLink
-            className="text-brand hover:text-foreground mt-4 inline-block font-mono text-[11px] tracking-[0.16em] uppercase transition-colors"
-            href="/archive"
-          >
-            Release archive →
-          </InternalLink>
+          <div className="text-foreground mt-4 flex flex-wrap gap-x-6 text-sm font-medium underline-offset-4">
+            {signed && (
+              <a
+                className="hover:text-foreground py-3 underline"
+                href="#offline-reading"
+              >
+                Import or export offline articles
+              </a>
+            )}
+            <InternalLink className="py-3 underline" href="/archive">
+              Release archive →
+            </InternalLink>
+          </div>
         </>
       }
       plate="shelf"
@@ -55,9 +63,7 @@ export default function ShelfPage() {
     >
       <ContinueReading />
       <ShelfTabs />
-      {Object.keys(offlineKeys).length > 0 && (
-        <ShelfOffline trailingSlash={isPagesExport} />
-      )}
+      {signed && <ShelfOffline trailingSlash={isPagesExport} />}
     </PlatePage>
   );
 }
