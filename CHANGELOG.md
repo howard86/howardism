@@ -1,3 +1,9 @@
+# [v2.59.0](https://github.com/howard86/howardism/compare/v2.58.0...v2.59.0) (2026-12-14)
+
+## ✨ New Features
+
+- [`2c84fc66`](https://github.com/howard86/howardism/commit/2c84fc66) feat(archive): improve issue browsing and offline downloads
+
 # [v2.58.0](https://github.com/howard86/howardism/compare/v2.57.2...v2.58.0) (2026-12-14)
 
 ## ✨ New Features
