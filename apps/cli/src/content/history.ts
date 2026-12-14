@@ -245,6 +245,13 @@ export function recordRelease(
     diff.revised.length === 0 &&
     diff.resolved.length === 0
   ) {
+    if (rerecord && last) {
+      throw new Error(
+        `Re-recording issue ${last.no} (${date}) found no changes against its baseline. ` +
+          "For unpublished work, restore the pre-recording state of data/release-history.json. " +
+          "For a published issue, preserve its history and record corrections in a separate issue on a later date."
+      );
+    }
     return { changed: false, history };
   }
   const release: ReleaseEntry = {
