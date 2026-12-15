@@ -1,3 +1,10 @@
+# [v2.63.0](https://github.com/howard86/howardism/compare/v2.62.0...v2.63.0) (2026-12-15)
+
+## ✨ New Features
+
+- [`a449e2a4`](https://github.com/howard86/howardism/commit/a449e2a4) feat(article-contract): define the version 2 reader bundle schema
+- [`f1585888`](https://github.com/howard86/howardism/commit/f1585888) feat(shelf): preview imports and choose what an export includes
+
 # [v2.62.0](https://github.com/howard86/howardism/compare/v2.61.0...v2.62.0) (2026-12-15)
 
 ## ✨ New Features
