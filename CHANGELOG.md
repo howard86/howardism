@@ -1,3 +1,9 @@
+# [v2.62.0](https://github.com/howard86/howardism/compare/v2.61.0...v2.62.0) (2026-12-15)
+
+## ✨ New Features
+
+- [`8644906f`](https://github.com/howard86/howardism/commit/8644906f) feat(archive): guide readers through importing older issues
+
 # [v2.61.0](https://github.com/howard86/howardism/compare/v2.60.0...v2.61.0) (2026-12-15)
 
 ## ✨ New Features
