@@ -50,11 +50,14 @@ const CHECKBOX_LABEL =
 const CHECKBOX_CLASS = "accent-foreground size-4";
 const HINT_CLASS = "text-muted-foreground max-w-[60ch] text-sm leading-relaxed";
 const MISSING_MANIFEST = "No signed offline manifest available to export";
+const EXPORT_READING_DATA_CLEARED =
+  "Reading data was cleared. Prepare the shelf again.";
 
 type OfflineEntries = Awaited<ReturnType<typeof listOffline>>;
 
 interface ImportPreview {
   file: File;
+  launchName?: string;
   summary: OfflineBundleSummary;
 }
 
@@ -65,6 +68,7 @@ interface OfflineSnapshot {
   failed: boolean;
   importStatus: string;
   keepAll: boolean | null;
+  launchFailed: boolean;
   paused: boolean;
   preview: ImportPreview | null;
   progress: OfflineProgress | null;
@@ -73,8 +77,13 @@ interface OfflineSnapshot {
 
 type OpenFile = () => File | Promise<File>;
 
+interface LaunchedFile {
+  getFile: () => Promise<File>;
+  name: string;
+}
+
 interface LaunchParams {
-  files: { getFile: () => Promise<File> }[];
+  files: LaunchedFile[];
 }
 
 interface LaunchQueue {
@@ -88,6 +97,7 @@ const INITIAL: OfflineSnapshot = {
   failed: false,
   importStatus: "",
   keepAll: null,
+  launchFailed: false,
   paused: false,
   progress: null,
   preview: null,
@@ -96,7 +106,7 @@ const INITIAL: OfflineSnapshot = {
 let snapshot = INITIAL;
 let latestRequest = 0;
 let importSession = 0;
-const pendingLaunches: OpenFile[] = [];
+const pendingLaunches: LaunchedFile[] = [];
 const listeners = new Set<() => void>();
 
 function publish(next: OfflineSnapshot): void {
@@ -192,17 +202,37 @@ function finishOfflineOperation(session: number): void {
 }
 
 function previewNextLaunch(): void {
-  if (snapshot.busy || snapshot.preview) {
+  if (snapshot.busy || snapshot.preview || snapshot.launchFailed) {
     return;
   }
-  const openFile = pendingLaunches.shift();
-  if (openFile) {
-    previewFile(openFile);
+  const handle = pendingLaunches.shift();
+  if (handle) {
+    previewFile(() => handle.getFile(), handle.name);
   }
 }
 
-async function previewFile(openFile: OpenFile): Promise<void> {
-  if (snapshot.busy) {
+function dismissLaunchError(): void {
+  publish({ ...snapshot, importStatus: "", launchFailed: false });
+  previewNextLaunch();
+}
+
+function reportImportFailure(error: unknown, launchName?: string): void {
+  const message = offlineImportError(error);
+  publish({
+    ...snapshot,
+    busy: false,
+    importStatus:
+      launchName === undefined ? message : `${launchName}: ${message}`,
+    launchFailed: launchName !== undefined,
+  });
+  previewNextLaunch();
+}
+
+async function previewFile(
+  openFile: OpenFile,
+  launchName?: string
+): Promise<void> {
+  if (snapshot.busy || snapshot.launchFailed) {
     return;
   }
   const session = importSession;
@@ -223,24 +253,19 @@ async function previewFile(openFile: OpenFile): Promise<void> {
         ...snapshot,
         busy: false,
         importStatus: "",
-        preview: { file, summary },
+        preview: { file, launchName, summary },
       });
     }
   } catch (error) {
     if (session === importSession) {
-      publish({
-        ...snapshot,
-        busy: false,
-        importStatus: offlineImportError(error),
-      });
-      previewNextLaunch();
+      reportImportFailure(error, launchName);
     }
   }
 }
 
 async function applyPreview(): Promise<void> {
-  const file = snapshot.preview?.file;
-  if (!file || snapshot.busy) {
+  const { busy, preview } = snapshot;
+  if (!preview || busy) {
     return;
   }
   const session = importSession;
@@ -250,16 +275,20 @@ async function applyPreview(): Promise<void> {
     importStatus: "Importing offline bundle…",
     preview: null,
   });
-  let importStatus: string;
   try {
     requestOfflinePersistence();
-    importStatus = await importOfflineBundle(file);
+    const importStatus = await importOfflineBundle(
+      preview.file,
+      preview.summary.willEnableKeepAll
+    );
+    if (session === importSession) {
+      publish({ ...snapshot, busy: false, importStatus });
+      previewNextLaunch();
+    }
   } catch (error) {
-    importStatus = offlineImportError(error);
-  }
-  if (session === importSession) {
-    publish({ ...snapshot, busy: false, importStatus });
-    previewNextLaunch();
+    if (session === importSession) {
+      reportImportFailure(error, preview.launchName);
+    }
   }
 }
 
@@ -274,7 +303,7 @@ function launchQueue(): LaunchQueue | undefined {
 
 function consumeLaunch({ files }: LaunchParams): void {
   for (const handle of files) {
-    pendingLaunches.push(() => handle.getFile());
+    pendingLaunches.push(handle);
   }
   previewNextLaunch();
 }
@@ -320,7 +349,7 @@ function hasShareApi(): boolean {
 }
 
 const getServerShare = () => false;
-const getServerClearVersion = () => 0;
+const getServerClearVersion = () => "0:";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) {
@@ -383,6 +412,12 @@ function ImportPreviewPanel({
         <li>{stateLine("Saved list", summary.saved)}</li>
         <li>{stateLine("Reading positions", summary.progress)}</li>
       </ul>
+      {summary.willEnableKeepAll ? (
+        <p className="mt-2 text-sm">
+          Importing turns on Keep every issue on this device. The browser can
+          automatically download the rest of the catalog when online.
+        </p>
+      ) : null}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           className={OFFLINE_ACTION_CLASS}
@@ -441,10 +476,13 @@ function ExportArticles({
   onToggle: (slug: string) => void;
 }) {
   const manifest = useShelfManifest(true);
+  const selectedCount = entries.filter(
+    ({ slug }) => !excluded.has(slug)
+  ).length;
   return (
     <details className="mt-2">
       <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">
-        Choose articles ({entries.length - excluded.size} of {entries.length})
+        Choose articles ({selectedCount} of {entries.length})
       </summary>
       <fieldset className="mt-1" disabled={disabled}>
         <legend className="sr-only">Articles to export</legend>
@@ -518,7 +556,7 @@ function ExportPanel({
   const [flags, setFlags] = useState(NO_FLAGS);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   const [prepared, setPrepared] = useState<{
-    clearVersion: number | null;
+    clearVersion: string | null;
     entries: OfflineEntries | null;
     file: File;
   } | null>(null);
@@ -582,15 +620,15 @@ function ExportPanel({
           extras: exportExtras(flags),
           ...(slugs && { slugs }),
         });
+        if (version !== null && version !== getReadingDataClearVersion()) {
+          setExportStatus(EXPORT_READING_DATA_CLEARED);
+          return;
+        }
         const file = new File([blob], shelfFilename(), {
           type: blob.type || "application/gzip",
         });
         if (mode === "share") {
-          if (version !== null && version !== getReadingDataClearVersion()) {
-            setExportStatus(
-              "Reading data was cleared. Prepare the shelf again."
-            );
-          } else if (navigator.canShare({ files: [file] })) {
+          if (navigator.canShare({ files: [file] })) {
             setPrepared({ clearVersion: version, entries, file });
             setExportStatus("");
           } else {
@@ -613,11 +651,15 @@ function ExportPanel({
   const download = useCallback(() => exportBundle("download"), [exportBundle]);
   const prepareShare = useCallback(() => exportBundle("share"), [exportBundle]);
   const share = useCallback(async () => {
+    if (!(shareFile && prepared)) {
+      return;
+    }
     if (
-      !(shareFile && prepared) ||
-      (prepared.clearVersion !== null &&
-        prepared.clearVersion !== getReadingDataClearVersion())
+      prepared.clearVersion !== null &&
+      prepared.clearVersion !== getReadingDataClearVersion()
     ) {
+      setPrepared(null);
+      setExportStatus(EXPORT_READING_DATA_CLEARED);
       return;
     }
     const session = importSession;
@@ -725,10 +767,12 @@ function exportError(error: unknown, mode: "download" | "share"): string {
 
 function ImportPanel({
   disabled,
+  launchFailed,
   preview,
   status,
 }: {
   disabled: boolean;
+  launchFailed: boolean;
   preview: ImportPreview | null;
   status: string;
 }) {
@@ -821,10 +865,13 @@ function ImportPanel({
       <p
         aria-atomic="true"
         className="text-foreground mt-3 text-sm font-medium empty:m-0"
-        role="status"
+        role={launchFailed ? "alert" : "status"}
       >
         {status}
       </p>
+      {launchFailed ? (
+        <Button onClick={dismissLaunchError}>Dismiss file error</Button>
+      ) : null}
     </div>
   );
 }
@@ -838,6 +885,7 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
     failed,
     importStatus,
     keepAll,
+    launchFailed,
     paused,
     preview,
     progress,
@@ -881,7 +929,8 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
       </h2>
       <div className="mt-4 grid gap-6 sm:grid-cols-2 sm:gap-10">
         <ImportPanel
-          disabled={cryptoSupported === true ? busy : true}
+          disabled={cryptoSupported !== true || busy || launchFailed}
+          launchFailed={launchFailed}
           preview={preview}
           status={
             cryptoSupported === false ? OFFLINE_CRYPTO_REQUIRED : importStatus

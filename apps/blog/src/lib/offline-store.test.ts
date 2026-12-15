@@ -971,6 +971,7 @@ it("inspects a bundle without writing and reports what an import would do", asyn
     progress: 1,
     saved: 1,
     scopes: ["month:2026-10"],
+    willEnableKeepAll: true,
   });
   expect(summary.bytes).toBe(bundle.size);
   expect(entries.size).toBe(0);
@@ -979,6 +980,16 @@ it("inspects a bundle without writing and reports what an import would do", asyn
   await importOffline(bundle);
   const again = await inspectOffline(bundle);
   expect(again.articles).toEqual({ new: [], skipped: ["first"], updated: [] });
+  expect(again.willEnableKeepAll).toBe(false);
+});
+
+it("imports the articles without enabling keep-all when the preview did not authorize it", async () => {
+  const bundle = await v2Bundle({});
+  expect(await importOffline(bundle, { allowKeepAll: false })).toEqual({
+    updated: 1,
+  });
+  expect(await listOffline()).toEqual([{ archived: false, slug: "first" }]);
+  expect(await getOfflinePolicy()).toEqual({ keepAll: false });
 });
 
 it("rejects a tampered object when inspecting and leaves the cache untouched", async () => {

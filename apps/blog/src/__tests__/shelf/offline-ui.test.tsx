@@ -45,6 +45,7 @@ const previousCrypto = Object.getOwnPropertyDescriptor(window, "crypto");
 const previousFetch = globalThis.fetch;
 const originalUrl = window.location.href;
 const sizeLabel = /^Article data before compression:/u;
+const readingClearKey = "howardism:reading-cleared";
 const { happyDOM } = window as unknown as {
   happyDOM: { setURL: (url: string) => void };
 };
@@ -55,6 +56,7 @@ function summary(counts: {
   archived?: string[];
   history?: number;
   saved?: number;
+  willEnableKeepAll?: boolean;
 }) {
   return {
     archived: counts.archived ?? [],
@@ -69,6 +71,7 @@ function summary(counts: {
     restored: [],
     saved: counts.saved ?? 0,
     scopes: ["issue:18", "site"],
+    willEnableKeepAll: counts.willEnableKeepAll ?? false,
   };
 }
 
@@ -408,7 +411,7 @@ describe("offline reading UI", () => {
         "1 offline article updated. Added 1 reading history entry."
       )
     ).toBeTruthy();
-    expect(imported).toHaveBeenCalledWith(file);
+    expect(imported).toHaveBeenCalledWith(file, { allowKeepAll: false });
     expect(screen.queryByRole("group", { name: "Import preview" })).toBeNull();
 
     list.mockResolvedValue([{ slug: "alpha", archived: true }]);
@@ -498,7 +501,7 @@ describe("offline reading UI", () => {
 
   it("keeps launched bundles in order through preview and import", async () => {
     type Consume = (params: {
-      files: { getFile: () => Promise<File> }[];
+      files: { getFile: () => Promise<File>; name: string }[];
     }) => void;
     let consume: Consume | undefined;
     Object.defineProperty(window, "launchQueue", {
@@ -512,12 +515,15 @@ describe("offline reading UI", () => {
     const first = new File(["a"], "first.howardism");
     const second = new File(["b"], "second.howardism");
     const third = new File(["c"], "third.howardism");
+    const fourth = new File(["d"], "fourth.howardism");
     const inspection =
       Promise.withResolvers<offlineStore.OfflineBundleSummary>();
     const importing = Promise.withResolvers<offlineStore.ImportedOffline>();
     spyOn(offlineStore, "listOffline").mockResolvedValue([]);
     const inspected = spyOn(offlineStore, "inspectOffline")
       .mockReturnValueOnce(inspection.promise)
+      .mockResolvedValueOnce(summary({ saved: 2 }))
+      .mockRejectedValueOnce(new Error("Invalid reader bundle history"))
       .mockResolvedValue(summary({ saved: 2 }));
     const imported = spyOn(offlineStore, "importOffline").mockReturnValue(
       importing.promise
@@ -525,7 +531,9 @@ describe("offline reading UI", () => {
     const { unmount } = render(<ShelfOffline trailingSlash />);
     const launch = (file: File) =>
       act(() => {
-        consume?.({ files: [{ getFile: () => Promise.resolve(file) }] });
+        consume?.({
+          files: [{ getFile: () => Promise.resolve(file), name: file.name }],
+        });
       });
     try {
       launch(first);
@@ -535,8 +543,9 @@ describe("offline reading UI", () => {
       inspection.resolve(summary({ saved: 1 }));
       expect(await screen.findByText("Saved list: 1")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Import" }));
-      expect(imported).toHaveBeenCalledWith(first);
+      expect(imported).toHaveBeenCalledWith(first, { allowKeepAll: false });
       launch(third);
+      launch(fourth);
       expect(inspected).toHaveBeenCalledTimes(1);
       expect(
         screen.getByLabelText<HTMLInputElement>("Import .howardism").disabled
@@ -545,7 +554,15 @@ describe("offline reading UI", () => {
       expect(await screen.findByText("Saved list: 2")).toBeTruthy();
       expect(inspected).toHaveBeenLastCalledWith(second);
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-      await waitFor(() => expect(inspected).toHaveBeenLastCalledWith(third));
+      const error = await screen.findByRole("alert");
+      expect(error.textContent).toContain("third.howardism");
+      expect(error.textContent).toContain("reading history is invalid");
+      expect(inspected).toHaveBeenLastCalledWith(third);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Dismiss file error" })
+      );
+      await waitFor(() => expect(inspected).toHaveBeenLastCalledWith(fourth));
+      expect(screen.queryByRole("alert")).toBeNull();
       expect(imported).toHaveBeenCalledTimes(1);
     } finally {
       unmount();
@@ -574,7 +591,11 @@ describe("offline reading UI", () => {
       { slug: "alpha", archived: false },
       { slug: "beta", archived: false },
     ];
-    spyOn(offlineStore, "listOffline").mockResolvedValue(entries);
+    const list = spyOn(offlineStore, "listOffline").mockResolvedValue(entries);
+    spyOn(offlineStore, "removeOffline").mockImplementation(() => {
+      list.mockResolvedValue(entries.slice(0, 1));
+      return Promise.resolve();
+    });
     spyOn(globalThis, "fetch").mockResolvedValue(Response.json([]));
     const estimate = spyOn(offlineStore, "estimateExport").mockResolvedValue(
       3 * 1024 * 1024
@@ -602,6 +623,8 @@ describe("offline reading UI", () => {
     expect(shelfFilename(new Date(2026, 0, 5, 23, 59))).toBe(
       "howardism-shelf-2026-01-05.howardism"
     );
+    fireEvent.click(screen.getByRole("button", { name: "Remove beta" }));
+    expect(await screen.findByText("Choose articles (1 of 1)")).toBeTruthy();
   });
 
   it("shares the prepared file synchronously from a separate click", async () => {
@@ -667,7 +690,13 @@ describe("offline reading UI", () => {
     ).toBe("This file's reading positions are invalid.");
   });
 
-  it.each(["during preparation", "after preparation"] as const)(
+  it.each([
+    "during download",
+    "during preparation",
+    "after preparation",
+    "in another tab",
+    "in another tab before its storage event",
+  ] as const)(
     "discards a file when reading data is cleared %s",
     async (timing) => {
       spyOn(offlineStore, "listOffline").mockResolvedValue([
@@ -678,6 +707,10 @@ describe("offline reading UI", () => {
       const exported = spyOn(offlineStore, "exportOffline").mockReturnValue(
         bundle.promise
       );
+      const download = spyOn(
+        HTMLAnchorElement.prototype,
+        "click"
+      ).mockImplementation(() => undefined);
       const history = [
         { firstReadAt: 1, lastReadAt: 2, pct: 0.5, slug: "alpha" },
       ];
@@ -702,7 +735,8 @@ describe("offline reading UI", () => {
           </>
         );
         const prepare = screen.getByRole<HTMLButtonElement>("button", {
-          name: "Prepare to share",
+          name:
+            timing === "during download" ? "Export shelf" : "Prepare to share",
         });
         await waitFor(() => expect(prepare.disabled).toBe(false));
         fireEvent.click(
@@ -710,14 +744,31 @@ describe("offline reading UI", () => {
         );
         fireEvent.click(prepare);
         expect(exported).toHaveBeenCalledWith({ extras: { history } });
-        if (timing === "after preparation") {
+        if (timing !== "during download" && timing !== "during preparation") {
           bundle.resolve(bundleFile);
           await screen.findByRole("button", { name: "Share" });
         }
-        fireEvent.click(
-          screen.getByRole("button", { name: "Clear reading data" })
-        );
-        fireEvent.click(screen.getByRole("button", { name: "Confirm clear" }));
+        if (timing.startsWith("in another tab")) {
+          localStorage.removeItem("howardism:reading-history");
+          localStorage.setItem(readingClearKey, "another-tab");
+          if (timing === "in another tab") {
+            act(() => {
+              window.dispatchEvent(
+                new StorageEvent("storage", { key: readingClearKey })
+              );
+            });
+          } else {
+            fireEvent.click(screen.getByRole("button", { name: "Share" }));
+            expect(navigator.share).not.toHaveBeenCalled();
+          }
+        } else {
+          fireEvent.click(
+            screen.getByRole("button", { name: "Clear reading data" })
+          );
+          fireEvent.click(
+            screen.getByRole("button", { name: "Confirm clear" })
+          );
+        }
         bundle.resolve(bundleFile);
         await waitFor(() => {
           expect(
@@ -727,6 +778,7 @@ describe("offline reading UI", () => {
           ).toBe(false);
         });
         expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+        expect(download).not.toHaveBeenCalled();
       } finally {
         Reflect.deleteProperty(navigator, "share");
         Reflect.deleteProperty(navigator, "canShare");
@@ -734,9 +786,49 @@ describe("offline reading UI", () => {
     }
   );
 
+  it("keeps reading data cleared when an in-flight import completes", async () => {
+    spyOn(offlineStore, "listOffline").mockResolvedValue([]);
+    spyOn(offlineStore, "inspectOffline").mockResolvedValue(
+      summary({ saved: 1 })
+    );
+    const importing = Promise.withResolvers<offlineStore.ImportedOffline>();
+    const imported = spyOn(offlineStore, "importOffline").mockReturnValue(
+      importing.promise
+    );
+    render(
+      <>
+        <ClearReadingData />
+        <ShelfOffline trailingSlash />
+      </>
+    );
+    const file = new File(["bundle"], "shelf.howardism");
+    fireEvent.change(screen.getByLabelText("Import .howardism"), {
+      target: { files: [file] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Import" }));
+    expect(imported).toHaveBeenCalledWith(file, { allowKeepAll: false });
+    fireEvent.click(screen.getByRole("button", { name: "Clear reading data" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm clear" }));
+    expect(localStorage.getItem(readingClearKey)).not.toBeNull();
+    importing.resolve({
+      history: [{ firstReadAt: 1, lastReadAt: 2, pct: 0.5, slug: "alpha" }],
+      progress: { alpha: { headingId: "intro", pct: 0.5 } },
+      saved: [{ savedAt: 1, slug: "alpha" }],
+      updated: 1,
+    });
+    expect(
+      await screen.findByText(
+        "1 offline article updated. Reading data was cleared during import. Reading state was skipped."
+      )
+    ).toBeTruthy();
+    expect(localStorage.getItem("howardism:reading-history")).toBeNull();
+    expect(localStorage.getItem("howardism:reading-saved")).toBeNull();
+    expect(localStorage.getItem("howardism:reading:alpha")).toBeNull();
+  });
+
   it("reports that no reading history was included", async () => {
     spyOn(offlineStore, "importOffline").mockResolvedValue({ updated: 2 });
-    expect(await importOfflineBundle(new Blob(["x"]))).toBe(
+    expect(await importOfflineBundle(new Blob(["x"]), false)).toBe(
       "2 offline articles updated. No reading history included."
     );
   });
@@ -776,7 +868,9 @@ describe("offline reading UI", () => {
       keepAllEnabled: true,
     });
     spyOn(offlineStore, "listOffline").mockResolvedValue([]);
-    spyOn(offlineStore, "inspectOffline").mockResolvedValue(summary({}));
+    spyOn(offlineStore, "inspectOffline").mockResolvedValue(
+      summary({ willEnableKeepAll: true })
+    );
     const imported = spyOn(offlineStore, "importOffline").mockResolvedValue({
       history: [],
       keepAllEnabled: true,
@@ -805,9 +899,15 @@ describe("offline reading UI", () => {
       name: "Import preview",
     });
     expect(preview).toBeTruthy();
+    expect(preview.textContent).toContain(
+      "automatically download the rest of the catalog"
+    );
     expect(imported).not.toHaveBeenCalled();
     expect(controller?.postMessage).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    expect(imported).toHaveBeenCalledWith(expect.any(File), {
+      allowKeepAll: true,
+    });
     expect(
       await screen.findByText(
         `2 offline articles updated. ${notice} No reading history included.`

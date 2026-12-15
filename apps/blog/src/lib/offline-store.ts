@@ -1202,6 +1202,7 @@ export interface OfflineBundleSummary {
   restored: string[];
   saved: number;
   scopes: string[];
+  willEnableKeepAll: boolean;
 }
 
 export type ImportedOffline = BundleExtras & SaveResult & { updated: number };
@@ -1236,7 +1237,8 @@ function classifyImported(store: Store, candidates: Map<string, Catalog>) {
 function mergeImported(
   store: Store,
   catalogs: Map<string, Catalog>,
-  candidates: Map<string, Catalog>
+  candidates: Map<string, Catalog>,
+  allowKeepAll: boolean
 ) {
   const previousSite = store.site();
   const online = adoptSite(store, catalogs);
@@ -1244,7 +1246,12 @@ function mergeImported(
   if (online && online !== previousSite) {
     reconcileArchived(store, online);
   }
-  return { changed: selected || online !== previousSite, updated };
+  const changed = selected || online !== previousSite;
+  const policyChange =
+    changed && allowKeepAll && store.articles.size > 0
+      ? enableKeepAll(store)
+      : {};
+  return { changed, policyChange, updated };
 }
 
 function describeImport(
@@ -1254,7 +1261,7 @@ function describeImport(
 ) {
   const articles = classifyImported(store, candidates);
   const before = new Map(store.articles);
-  mergeImported(store, catalogs, candidates);
+  const { policyChange } = mergeImported(store, catalogs, candidates, true);
   const archived: string[] = [];
   const restored: string[] = [];
   for (const [slug, article] of store.articles) {
@@ -1263,7 +1270,12 @@ function describeImport(
       (article.archived ? archived : restored).push(slug);
     }
   }
-  return { archived: archived.sort(), articles, restored: restored.sort() };
+  return {
+    archived: archived.sort(),
+    articles,
+    restored: restored.sort(),
+    willEnableKeepAll: policyChange.keepAllEnabled === true,
+  };
 }
 
 /**
@@ -1291,14 +1303,21 @@ export async function inspectOffline(
   };
 }
 
-export function importOffline(blob: Blob): Promise<ImportedOffline> {
+export function importOffline(
+  blob: Blob,
+  { allowKeepAll = true } = {}
+): Promise<ImportedOffline> {
   return locked(async (store) => {
     const { candidates, catalogs, extras } = await readImport(blob, store);
-    const { changed, updated } = mergeImported(store, catalogs, candidates);
+    const { changed, policyChange, updated } = mergeImported(
+      store,
+      catalogs,
+      candidates,
+      allowKeepAll
+    );
     if (changed) {
-      const result = store.articles.size > 0 ? enableKeepAll(store) : {};
       await store.commit();
-      return { ...extras, updated, ...result };
+      return { ...extras, updated, ...policyChange };
     }
     await store.rollback();
     return { ...extras, updated };

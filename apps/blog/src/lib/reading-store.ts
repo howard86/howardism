@@ -19,6 +19,7 @@ const PER_SLUG_PREFIX = "howardism:reading:";
 const HISTORY_KEY = "howardism:reading-history";
 /** Save-for-later index key. Uncapped, newest-saved first. */
 const SAVED_KEY = "howardism:reading-saved";
+const CLEAR_KEY = "howardism:reading-cleared";
 /** Below this scroll fraction a read isn't worth remembering. */
 const MIN_RECORD_PCT = 0.25;
 /** Most-recent reads to keep; older reads are evicted LRU-style. */
@@ -116,6 +117,7 @@ let historyCache: readonly ReadingEntry[] | null = null;
 let savedCache: readonly SavedEntry[] | null = null;
 let savedSlugSetCache: ReadonlySet<string> | null = null;
 let readingDataClearVersion = 0;
+let clearMarker: string | null = null;
 const listeners = new Set<() => void>();
 
 function notifyReadingStore(): void {
@@ -135,13 +137,27 @@ export function getServerReadingSnapshot(): null {
   return null;
 }
 
-export function getReadingDataClearVersion(): number {
-  return readingDataClearVersion;
+export function getReadingDataClearVersion(): string {
+  try {
+    const marker = localStorage.getItem(CLEAR_KEY);
+    if (marker !== clearMarker) {
+      clearMarker = marker;
+      historyCache = null;
+      savedCache = null;
+      savedSlugSetCache = null;
+    }
+  } catch {
+    // The local version still records clears when storage is unavailable.
+  }
+  return `${readingDataClearVersion}:${clearMarker ?? ""}`;
 }
 
 function handleStorage({ key, storageArea }: StorageEvent): void {
   if (
-    (key !== null && key !== HISTORY_KEY && key !== SAVED_KEY) ||
+    (key !== null &&
+      key !== HISTORY_KEY &&
+      key !== SAVED_KEY &&
+      key !== CLEAR_KEY) ||
     (storageArea && storageArea !== window.localStorage)
   ) {
     return;
@@ -523,6 +539,13 @@ export function clearReadingData(): void {
     }
   } catch {
     // ignore storage errors (quota / private mode)
+  }
+  try {
+    const marker = `${Date.now()}:${Math.random()}`;
+    localStorage.setItem(CLEAR_KEY, marker);
+    clearMarker = marker;
+  } catch {
+    // Other tabs cannot observe the clear when storage is unavailable.
   }
   notifyReadingStore();
 }

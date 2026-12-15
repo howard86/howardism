@@ -16,6 +16,7 @@ import {
 } from "@/lib/offline-worker";
 import {
   getHistory,
+  getReadingDataClearVersion,
   mergeReadingHistory,
   mergeReadingProgress,
   mergeSavedList,
@@ -151,13 +152,25 @@ function newHistorySlugs(before: Set<string>) {
   return getHistory().filter(({ slug }) => !before.has(slug)).length;
 }
 
-export async function importOfflineBundle(blob: Blob): Promise<string> {
+export async function importOfflineBundle(
+  blob: Blob,
+  allowKeepAll: boolean
+): Promise<string> {
+  const clearVersion = getReadingDataClearVersion();
   const { history, keepAllEnabled, progress, saved, updated } =
-    await importOffline(blob);
+    await importOffline(blob, { allowKeepAll });
   notifyOfflineChange(keepAllEnabled);
-  const message = [
-    withKeepAllNotice(offlineUpdateMessage(updated), keepAllEnabled),
-  ];
+  const status = withKeepAllNotice(
+    offlineUpdateMessage(updated),
+    keepAllEnabled
+  );
+  if (
+    (history?.length || progress || saved) &&
+    clearVersion !== getReadingDataClearVersion()
+  ) {
+    return `${status} Reading data was cleared during import. Reading state was skipped.`;
+  }
+  const message = [status];
   try {
     if (history?.length) {
       const before = new Set(getHistory().map(({ slug }) => slug));
