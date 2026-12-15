@@ -39,6 +39,7 @@ const shellName = crypto.subtle
   );
 
 let refreshing: Promise<void> | undefined;
+let refreshAgain = false;
 
 async function broadcast(
   message: OfflineWorkerProgress | OfflineWorkerUpdate
@@ -49,7 +50,7 @@ async function broadcast(
   }
 }
 
-function refresh(): Promise<void> {
+function refreshOnce(): Promise<void> {
   // Progress posts queue up so none lands after the final update.
   let posted: Promise<void> = Promise.resolve();
   const onProgress = ({ done, total }: OfflineProgress) => {
@@ -57,7 +58,7 @@ function refresh(): Promise<void> {
       .then(() => broadcast({ done, total, type: OFFLINE_PROGRESS }))
       .catch(() => undefined);
   };
-  refreshing ??= syncOfflineWithReport({ onProgress })
+  return syncOfflineWithReport({ onProgress })
     .then(async ({ paused, updated }) => {
       await posted;
       await broadcast({ paused, type: OFFLINE_EVENT, updated });
@@ -71,10 +72,24 @@ function refresh(): Promise<void> {
       } catch {
         // The pages are gone, so there is nobody to tell.
       }
-    })
-    .finally(() => {
-      refreshing = undefined;
     });
+}
+
+async function refreshQueued(): Promise<void> {
+  refreshAgain = false;
+  await refreshOnce();
+  if (refreshAgain) {
+    await refreshQueued();
+  }
+}
+
+function refresh(afterCurrent: boolean): Promise<void> {
+  if (refreshing && afterCurrent) {
+    refreshAgain = true;
+  }
+  refreshing ??= refreshQueued().finally(() => {
+    refreshing = undefined;
+  });
   return refreshing;
 }
 
@@ -155,6 +170,6 @@ worker.addEventListener("fetch", (event) => {
 worker.addEventListener("message", (event) => {
   const message = event.data as OfflineWorkerMessage | null;
   if (enabled && message?.type === "refresh") {
-    event.waitUntil(refresh());
+    event.waitUntil(refresh(message.afterCurrent === true));
   }
 });

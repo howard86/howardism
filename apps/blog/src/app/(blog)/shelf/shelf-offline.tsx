@@ -22,8 +22,11 @@ import {
   removeOffline,
   setKeepAll,
 } from "@/lib/offline-store";
-import type { OfflineWorkerMessage } from "@/lib/offline-worker";
-import { OFFLINE_EVENT, OFFLINE_PROGRESS } from "@/lib/offline-worker";
+import {
+  OFFLINE_EVENT,
+  OFFLINE_PROGRESS,
+  requestKeepAllSync,
+} from "@/lib/offline-worker";
 import { getHistory } from "@/lib/reading-store";
 import { requestShelfManifest, useShelfManifest } from "@/lib/shelf-manifest";
 
@@ -71,7 +74,13 @@ function refreshOfflineList(): void {
   ])
     .then(([entries, keepAll]) => {
       if (request === latestRequest) {
-        publish({ ...snapshot, entries, failed: false, keepAll });
+        publish({
+          ...snapshot,
+          entries,
+          failed: false,
+          keepAll,
+          paused: keepAll === true && snapshot.paused,
+        });
       }
     })
     .catch(() => {
@@ -202,9 +211,7 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
         await setKeepAll(on);
         window.dispatchEvent(new Event(OFFLINE_EVENT));
         if (on) {
-          navigator.serviceWorker?.controller?.postMessage({
-            type: "refresh",
-          } satisfies OfflineWorkerMessage);
+          requestKeepAllSync();
         }
       } catch {
         setKeepAllStatus("Could not change this setting.");
@@ -346,7 +353,7 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
         </p>
       </div>
       <div aria-atomic="true" className="empty:m-0" role="status">
-        {paused ? (
+        {keepAll && paused ? (
           <p className="text-muted-foreground mt-2 text-sm">
             Paused: Data Saver is on.
           </p>
@@ -503,26 +510,35 @@ function OfflineArticles({
 }
 
 function RemoveButton({ slug, title }: { slug: string; title: string }) {
+  const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
   const remove = useCallback(async () => {
+    setFailed(false);
     setPending(true);
     try {
       await removeArticle(slug);
     } catch {
-      // The list refresh shows the article still on this device.
+      setFailed(true);
     } finally {
       setPending(false);
     }
   }, [slug]);
   return (
-    <button
-      aria-label={`Remove ${title}`}
-      className="text-muted-foreground hover:text-foreground min-h-11 shrink-0 cursor-pointer px-2 text-sm underline disabled:cursor-not-allowed"
-      disabled={pending}
-      onClick={remove}
-      type="button"
-    >
-      Remove
-    </button>
+    <div className="shrink-0 text-right">
+      <button
+        aria-label={`Remove ${title}`}
+        className="text-muted-foreground hover:text-foreground min-h-11 cursor-pointer px-2 text-sm underline disabled:cursor-not-allowed"
+        disabled={pending}
+        onClick={remove}
+        type="button"
+      >
+        Remove
+      </button>
+      {failed ? (
+        <p className="text-muted-foreground text-sm" role="status">
+          Could not remove this article. Try again.
+        </p>
+      ) : null}
+    </div>
   );
 }

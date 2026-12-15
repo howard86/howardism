@@ -49,7 +49,10 @@ function enableOffline(controlled = true) {
   offlineKeys["ui-test"] = "test-key";
   const workers = Object.assign(new EventTarget(), {
     controller: controlled
-      ? { scriptURL: new URL(OFFLINE_WORKER_PATH, location.origin).href }
+      ? {
+          postMessage: mock(),
+          scriptURL: new URL(OFFLINE_WORKER_PATH, location.origin).href,
+        }
       : null,
   });
   Object.defineProperty(navigator, "serviceWorker", {
@@ -137,6 +140,7 @@ describe("offline reading UI", () => {
 
     act(() => {
       workers.controller = {
+        postMessage: mock(),
         scriptURL: new URL(OFFLINE_WORKER_PATH, location.origin).href,
       };
       workers.dispatchEvent(new Event("controllerchange"));
@@ -372,7 +376,7 @@ describe("offline reading UI", () => {
     expect(exported).toHaveBeenLastCalledWith([]);
   });
 
-  it("shows the keep-all setting and saves a change", async () => {
+  it("clears the Data Saver pause when keep-all is disabled", async () => {
     enableOffline();
     spyOn(offlineStore, "listOffline").mockResolvedValue([]);
     const policy = spyOn(offlineStore, "getOfflinePolicy").mockResolvedValue({
@@ -388,14 +392,21 @@ describe("offline reading UI", () => {
     });
     await waitFor(() => expect(toggle.checked).toBe(true));
 
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(OFFLINE_EVENT, { detail: { paused: true, updated: 0 } })
+      );
+    });
+    expect(screen.getByText("Paused: Data Saver is on.")).toBeTruthy();
     policy.mockResolvedValue({ keepAll: false });
     fireEvent.click(toggle);
     await waitFor(() => expect(set).toHaveBeenCalledWith(false));
     await waitFor(() => expect(toggle.checked).toBe(false));
+    expect(screen.queryByText("Paused: Data Saver is on.")).toBeNull();
   });
 
-  it("adds the keep-all notice when a save or import switches it on", async () => {
-    enableOffline();
+  it("requests sync and adds a notice when a save or import enables keep-all", async () => {
+    const { controller } = enableOffline();
     spyOn(offlineStore, "saveOffline").mockResolvedValue({
       keepAllEnabled: true,
     });
@@ -412,6 +423,12 @@ describe("offline reading UI", () => {
     expect(
       await screen.findByText(`Article saved offline. ${notice}`)
     ).toBeTruthy();
+    expect(controller?.postMessage).toHaveBeenCalledTimes(1);
+    expect(controller?.postMessage).toHaveBeenCalledWith({
+      type: "refresh",
+      afterCurrent: true,
+    });
+    controller?.postMessage.mockClear();
     unmount();
 
     render(<ShelfOffline trailingSlash />);
@@ -421,6 +438,11 @@ describe("offline reading UI", () => {
     expect(
       await screen.findByText(`2 offline articles updated. ${notice}`)
     ).toBeTruthy();
+    expect(controller?.postMessage).toHaveBeenCalledTimes(1);
+    expect(controller?.postMessage).toHaveBeenCalledWith({
+      type: "refresh",
+      afterCurrent: true,
+    });
   });
 
   it("removes an offline article and shows progress and a Data Saver pause", async () => {
@@ -431,7 +453,9 @@ describe("offline reading UI", () => {
     spyOn(offlineStore, "getOfflinePolicy").mockResolvedValue({
       keepAll: true,
     });
-    const remove = spyOn(offlineStore, "removeOffline").mockResolvedValue();
+    const remove = spyOn(offlineStore, "removeOffline")
+      .mockRejectedValueOnce(new Error("Storage unavailable"))
+      .mockResolvedValue();
     globalThis.fetch = mock(() =>
       Promise.resolve(Response.json([]))
     ) as unknown as typeof fetch;
@@ -455,6 +479,14 @@ describe("offline reading UI", () => {
     expect(screen.queryByText("25%")).toBeNull();
     expect(screen.getByText("Paused: Data Saver is on.")).toBeTruthy();
 
+    fireEvent.click(screen.getByRole("button", { name: "Remove alpha" }));
+    expect(
+      await screen.findByText("Could not remove this article. Try again.")
+    ).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Remove alpha" })
+        .disabled
+    ).toBe(false);
     list.mockResolvedValue([]);
     fireEvent.click(screen.getByRole("button", { name: "Remove alpha" }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith(["alpha"]));

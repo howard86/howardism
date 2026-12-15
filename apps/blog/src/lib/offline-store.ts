@@ -23,6 +23,7 @@ const domainPath =
 const sharedPath = /^\/(?:_next\/static|assets)\/.+$/u;
 const unsafeSegment = /[\\/?#%\p{Cc}\p{White_Space}]|\.mdx$/iu;
 const hashPattern = /^[a-f0-9]{64}$/u;
+const keepAllBatchSize = 16;
 const networkTimeoutMs = 30_000;
 
 interface Catalog {
@@ -594,8 +595,10 @@ async function missingBytes(store: Store, files: Iterable<OfflineFile>) {
   );
   let total = 0;
   for (const { bytes, sha256: hash } of files) {
-    if (!present.has(prefix + hash)) {
+    const key = prefix + hash;
+    if (!present.has(key)) {
       total += bytes;
+      present.add(key);
     }
   }
   return total;
@@ -686,31 +689,97 @@ function saveDataOn() {
   return connection?.saveData === true;
 }
 
-export function syncOfflineWithReport(
-  options: TransferOptions = {}
-): Promise<SyncReport> {
+function syncExisting(options: TransferOptions) {
   return locked(async (store) => {
     const site = await fetchSite(store, true);
-    const slugs = new Set([...store.articles.keys(), ...store.recovery]);
-    let paused = false;
-    if (store.policy.keepAll) {
-      const excluded = new Set(store.policy.excluded);
-      const fresh = [...site.articles.keys()].filter(
-        (slug) => !(slugs.has(slug) || excluded.has(slug))
-      );
-      if (saveDataOn()) {
-        paused = fresh.length > 0;
-      } else {
-        for (const slug of fresh) {
-          slugs.add(slug);
-        }
-      }
+    const saved = new Set([...store.articles.keys(), ...store.recovery]);
+    const excluded = new Set(store.policy.excluded);
+    const fresh = store.policy.keepAll
+      ? [...site.articles.keys()].filter(
+          (slug) => !(saved.has(slug) || excluded.has(slug))
+        )
+      : [];
+    const paused = fresh.length > 0 && saveDataOn();
+    const pending = paused ? [] : fresh;
+    const updated = await store.applyOnline(
+      site,
+      saved,
+      true,
+      pending.length ? {} : options
+    );
+    const total =
+      pending.length && options.onProgress
+        ? await missingBytes(store, selectedFiles(site, pending))
+        : 0;
+    return { pending, paused, site, total, updated };
+  });
+}
+
+function syncKeepAllBatch(
+  site: Catalog,
+  pending: string[],
+  options: TransferOptions
+) {
+  return locked(async (store) => {
+    if (!store.policy.keepAll || store.live !== site.signed.signature) {
+      return { stop: true, paused: false, updated: 0 };
+    }
+    const excluded = new Set(store.policy.excluded);
+    const slugs = pending.filter(
+      (slug) => !(store.articles.has(slug) || excluded.has(slug))
+    );
+    if (saveDataOn()) {
+      return { stop: true, paused: true, updated: 0 };
     }
     return {
-      paused,
-      updated: await store.applyOnline(site, slugs, true, options),
+      stop: false,
+      paused: false,
+      updated: slugs.length
+        ? await store.applyOnline(site, slugs, true, options)
+        : 0,
     };
   });
+}
+
+export async function syncOfflineWithReport(
+  options: TransferOptions = {}
+): Promise<SyncReport> {
+  const { pending, paused, site, total, updated } = await syncExisting(options);
+  async function expand(
+    offset: number,
+    count: number,
+    downloaded: number
+  ): Promise<SyncReport> {
+    if (offset >= pending.length) {
+      return { paused, updated: count };
+    }
+    let batchDone = 0;
+    // Release the lock after each commit so Shelf can change the policy.
+    const batch = await syncKeepAllBatch(
+      site,
+      pending.slice(offset, offset + keepAllBatchSize),
+      total > 0
+        ? {
+            onProgress: ({ done }) => {
+              batchDone = done;
+              options.onProgress?.({
+                done: Math.min(downloaded + done, total),
+                total,
+              });
+            },
+          }
+        : {}
+    );
+    if (batch.stop) {
+      return { paused: batch.paused, updated: count };
+    }
+    return expand(
+      offset + keepAllBatchSize,
+      count + batch.updated,
+      downloaded + batchDone
+    );
+  }
+  return expand(0, updated, 0);
 }
 
 export async function syncOffline(options: TransferOptions = {}) {

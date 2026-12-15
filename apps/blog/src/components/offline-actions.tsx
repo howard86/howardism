@@ -9,7 +9,11 @@ import {
   saveOffline,
   saveOfflineMany,
 } from "@/lib/offline-store";
-import { OFFLINE_EVENT, OFFLINE_WORKER_PATH } from "@/lib/offline-worker";
+import {
+  OFFLINE_EVENT,
+  OFFLINE_WORKER_PATH,
+  requestKeepAllSync,
+} from "@/lib/offline-worker";
 import { mergeReadingHistory } from "@/lib/reading-store";
 
 export const OFFLINE_ACTION_CLASS =
@@ -111,8 +115,11 @@ export function offlineImportError(error: unknown): string {
   return IMPORT_FAILED;
 }
 
-function notifyOfflineChange(): void {
+function notifyOfflineChange(keepAllEnabled?: true): void {
   window.dispatchEvent(new Event(OFFLINE_EVENT));
+  if (keepAllEnabled) {
+    requestKeepAllSync();
+  }
 }
 
 function withKeepAllNotice(message: string, enabled: boolean | undefined) {
@@ -121,7 +128,7 @@ function withKeepAllNotice(message: string, enabled: boolean | undefined) {
 
 export async function importOfflineBundle(blob: Blob): Promise<string> {
   const { history, keepAllEnabled, updated } = await importOffline(blob);
-  notifyOfflineChange();
+  notifyOfflineChange(keepAllEnabled);
   const message = withKeepAllNotice(
     offlineUpdateMessage(updated),
     keepAllEnabled
@@ -172,7 +179,7 @@ export function SaveOfflineButton(target: SaveTarget & { label?: string }) {
           result.keepAllEnabled
         )
       );
-      notifyOfflineChange();
+      notifyOfflineChange(result.keepAllEnabled);
     } catch (error) {
       if (error instanceof Error && error.name === "NotSupportedError") {
         setMessage(OFFLINE_SIGNATURE_UNSUPPORTED);

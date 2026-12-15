@@ -14,7 +14,15 @@ export const OFFLINE_PROGRESS = "howardism:offline-progress";
 export const OFFLINE_WORKER_PATH = "/sw.js";
 
 export interface OfflineWorkerMessage {
+  afterCurrent?: true;
   type: "refresh";
+}
+
+export function requestKeepAllSync(): void {
+  navigator.serviceWorker?.controller?.postMessage({
+    type: "refresh",
+    afterCurrent: true,
+  } satisfies OfflineWorkerMessage);
 }
 
 export interface OfflineWorkerUpdate {

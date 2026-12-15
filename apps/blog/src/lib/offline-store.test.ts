@@ -918,6 +918,65 @@ it("skips new articles while Data Saver is on and resumes without it", async () 
   ]);
 });
 
+function addCatalogArticles() {
+  for (let number = 0; number < 32; number += 1) {
+    resources.set(`/articles/extra-${number}/index.html`, `Extra ${number}`);
+  }
+}
+
+it("preserves saved updates and completed batches when a new download fails", async () => {
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+  resources.set(english, "Updated English");
+  addCatalogArticles();
+  index = await sign(resources, laterDate);
+  const broken = "/articles/extra-31/index.html";
+  resources.delete(broken);
+
+  await expect(syncOffline()).rejects.toThrow("Offline file request failed");
+  expect(await (await offlineResponse(english))?.text()).toBe(
+    "Updated English"
+  );
+  expect(await offlineResponse("/articles/extra-0/index.html")).toBeDefined();
+  expect(await offlineResponse(broken)).toBeUndefined();
+
+  resources.set(broken, "Extra 31");
+  expect(await syncOffline()).toBeGreaterThan(0);
+  expect(await (await offlineResponse(broken))?.text()).toBe("Extra 31");
+});
+
+it("stops requesting new articles after keep-all is disabled during a batch", async () => {
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+  addCatalogArticles();
+  index = await sign(resources, laterDate);
+  const fetchArticle = network.getMockImplementation();
+  let disable: Promise<void> | undefined;
+  network.mockImplementation(
+    Object.assign(
+      (input: URL | RequestInfo, init?: RequestInit) => {
+        if (String(input).includes("/articles/extra-")) {
+          disable ??= setKeepAll(false);
+        }
+        if (!fetchArticle) {
+          throw new Error("Missing fetch stub");
+        }
+        return fetchArticle(input, init);
+      },
+      { preconnect: globalThis.fetch.preconnect }
+    )
+  );
+
+  const { updated } = await syncOfflineWithReport();
+  await disable;
+  expect(await getOfflinePolicy()).toEqual({ keepAll: false });
+  expect(updated).toBeGreaterThan(0);
+  expect(updated).toBeLessThan(32);
+  expect(requests.map(({ pathname }) => pathname)).not.toContain(
+    "/articles/extra-31/index.html"
+  );
+});
+
 it("removes articles, prunes their objects and keeps them off on sync", async () => {
   index = await sign(resources);
   await saveOfflineMany(["first", "second"]);
