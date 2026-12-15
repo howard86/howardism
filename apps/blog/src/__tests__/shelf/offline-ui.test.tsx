@@ -22,7 +22,11 @@ import { ShelfOffline } from "@/app/(blog)/shelf/shelf-offline";
 import { SaveOfflineButton } from "@/components/offline-actions";
 import { offlineKeys } from "@/lib/offline-keys";
 import * as offlineStore from "@/lib/offline-store";
-import { OFFLINE_EVENT, OFFLINE_WORKER_PATH } from "@/lib/offline-worker";
+import {
+  OFFLINE_EVENT,
+  OFFLINE_PROGRESS,
+  OFFLINE_WORKER_PATH,
+} from "@/lib/offline-worker";
 import { resetReadingStoreCache } from "@/lib/reading-store";
 import { resetShelfManifestCache } from "@/lib/shelf-manifest";
 
@@ -108,7 +112,7 @@ describe("offline reading UI", () => {
       configurable: true,
       value: { persist },
     });
-    const save = spyOn(offlineStore, "saveOffline").mockResolvedValue();
+    const save = spyOn(offlineStore, "saveOffline").mockResolvedValue({});
     render(<SaveOfflineButton slug="alpha" />);
 
     fireEvent.click(screen.getByRole("button", { name: "Save offline" }));
@@ -120,7 +124,7 @@ describe("offline reading UI", () => {
 
   it("waits for the offline worker to control the page before saving", async () => {
     const workers = enableOffline(false);
-    const save = spyOn(offlineStore, "saveOffline").mockResolvedValue();
+    const save = spyOn(offlineStore, "saveOffline").mockResolvedValue({});
     render(<SaveOfflineButton slug="alpha" />);
 
     const button = screen.getByRole<HTMLButtonElement>("button", {
@@ -145,7 +149,7 @@ describe("offline reading UI", () => {
 
   it("saves release slugs and links to the issue, Markdown and full downloads", async () => {
     enableOffline();
-    const save = spyOn(offlineStore, "saveOfflineMany").mockResolvedValue();
+    const save = spyOn(offlineStore, "saveOfflineMany").mockResolvedValue({});
     render(
       <>
         <SaveOfflineButton slugs={["alpha", "beta"]} />
@@ -366,6 +370,97 @@ describe("offline reading UI", () => {
     fireEvent.click(exportButton);
     await waitFor(() => expect(clickDownload).toHaveBeenCalledTimes(2));
     expect(exported).toHaveBeenLastCalledWith([]);
+  });
+
+  it("shows the keep-all setting and saves a change", async () => {
+    enableOffline();
+    spyOn(offlineStore, "listOffline").mockResolvedValue([]);
+    const policy = spyOn(offlineStore, "getOfflinePolicy").mockResolvedValue({
+      keepAll: true,
+    });
+    const set = spyOn(offlineStore, "setKeepAll").mockResolvedValue();
+    render(<ShelfOffline trailingSlash />);
+
+    const toggle = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: "Keep every issue on this device",
+      description:
+        "New issues download automatically. Remove an article to keep it off this device.",
+    });
+    await waitFor(() => expect(toggle.checked).toBe(true));
+
+    policy.mockResolvedValue({ keepAll: false });
+    fireEvent.click(toggle);
+    await waitFor(() => expect(set).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(toggle.checked).toBe(false));
+  });
+
+  it("adds the keep-all notice when a save or import switches it on", async () => {
+    enableOffline();
+    spyOn(offlineStore, "saveOffline").mockResolvedValue({
+      keepAllEnabled: true,
+    });
+    spyOn(offlineStore, "listOffline").mockResolvedValue([]);
+    spyOn(offlineStore, "importOffline").mockResolvedValue({
+      history: [],
+      keepAllEnabled: true,
+      updated: 2,
+    });
+    const notice =
+      "New issues will be kept on this device. Change this on Shelf.";
+    const { unmount } = render(<SaveOfflineButton slug="alpha" />);
+    fireEvent.click(screen.getByRole("button", { name: "Save offline" }));
+    expect(
+      await screen.findByText(`Article saved offline. ${notice}`)
+    ).toBeTruthy();
+    unmount();
+
+    render(<ShelfOffline trailingSlash />);
+    fireEvent.change(screen.getByLabelText("Import .howardism"), {
+      target: { files: [new File(["bundle"], "shelf.howardism")] },
+    });
+    expect(
+      await screen.findByText(`2 offline articles updated. ${notice}`)
+    ).toBeTruthy();
+  });
+
+  it("removes an offline article and shows progress and a Data Saver pause", async () => {
+    enableOffline();
+    const list = spyOn(offlineStore, "listOffline").mockResolvedValue([
+      { slug: "alpha", archived: false },
+    ]);
+    spyOn(offlineStore, "getOfflinePolicy").mockResolvedValue({
+      keepAll: true,
+    });
+    const remove = spyOn(offlineStore, "removeOffline").mockResolvedValue();
+    globalThis.fetch = mock(() =>
+      Promise.resolve(Response.json([]))
+    ) as unknown as typeof fetch;
+    render(<ShelfOffline trailingSlash />);
+    await screen.findByRole("link", { name: "alpha" });
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(OFFLINE_PROGRESS, { detail: { done: 25, total: 100 } })
+      );
+    });
+    expect(screen.getByText("25%")).toBeTruthy();
+    expect(screen.getByRole("progressbar").getAttribute("max")).toBe("100");
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(OFFLINE_EVENT, {
+          detail: { paused: true, updated: 0 },
+        })
+      );
+    });
+    expect(screen.queryByText("25%")).toBeNull();
+    expect(screen.getByText("Paused: Data Saver is on.")).toBeTruthy();
+
+    list.mockResolvedValue([]);
+    fireEvent.click(screen.getByRole("button", { name: "Remove alpha" }));
+    await waitFor(() => expect(remove).toHaveBeenCalledWith(["alpha"]));
+    expect(
+      await screen.findByText("No articles saved offline yet.")
+    ).toBeTruthy();
   });
 
   it.each([

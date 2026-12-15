@@ -21,6 +21,8 @@ const OFFLINE_SIGNATURE_UNSUPPORTED =
   "This browser cannot verify offline signatures. Try a current browser.";
 const IMPORT_FAILED =
   "Could not import this offline bundle. Try again or download a fresh copy.";
+const KEEP_ALL_NOTICE =
+  "New issues will be kept on this device. Change this on Shelf.";
 const OFFLINE_WORKER_REQUIRED =
   "Offline reader is unavailable on this page. Reload while online and try again.";
 
@@ -113,10 +115,17 @@ function notifyOfflineChange(): void {
   window.dispatchEvent(new Event(OFFLINE_EVENT));
 }
 
+function withKeepAllNotice(message: string, enabled: boolean | undefined) {
+  return enabled ? `${message} ${KEEP_ALL_NOTICE}` : message;
+}
+
 export async function importOfflineBundle(blob: Blob): Promise<string> {
-  const { history, updated } = await importOffline(blob);
+  const { history, keepAllEnabled, updated } = await importOffline(blob);
   notifyOfflineChange();
-  const message = offlineUpdateMessage(updated);
+  const message = withKeepAllNotice(
+    offlineUpdateMessage(updated),
+    keepAllEnabled
+  );
   try {
     mergeReadingHistory(history);
     return message;
@@ -151,15 +160,17 @@ export function SaveOfflineButton(target: SaveTarget & { label?: string }) {
     setMessage("");
     try {
       requestOfflinePersistence();
-      if ("slug" in target) {
-        await saveOffline(target.slug);
-      } else {
-        await saveOfflineMany(target.slugs);
-      }
-      setMessage(
+      const result =
         "slug" in target
-          ? "Article saved offline."
-          : "This release is saved offline."
+          ? await saveOffline(target.slug)
+          : await saveOfflineMany(target.slugs);
+      setMessage(
+        withKeepAllNotice(
+          "slug" in target
+            ? "Article saved offline."
+            : "This release is saved offline.",
+          result.keepAllEnabled
+        )
       );
       notifyOfflineChange();
     } catch (error) {
