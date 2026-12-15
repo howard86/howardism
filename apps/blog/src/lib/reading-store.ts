@@ -9,7 +9,6 @@
 
 import type { ResumePosition } from "@howardism/article-contract/offline";
 import {
-  ReadingEntrySchema,
   ResumePositionSchema,
   SavedEntrySchema,
 } from "@howardism/article-contract/offline";
@@ -234,14 +233,25 @@ export function mergeReadingHistory(history: unknown): void {
 }
 
 /**
- * Rows from the history list that pass the bundle schema, for export.
- * Anything else was already dropped by `getHistory`.
+ * History for export, with one entry per slug even if local storage has duplicates.
  */
 export function getHistoryForExport(): ReadingEntry[] {
-  return getHistory().flatMap((entry) => {
-    const parsed = ReadingEntrySchema.safeParse(entry);
-    return parsed.success ? [parsed.data] : [];
-  });
+  const entries = new Map<string, ReadingEntry>();
+  for (const entry of getHistory()) {
+    const current = entries.get(entry.slug);
+    if (!current) {
+      entries.set(entry.slug, entry);
+      continue;
+    }
+    const latest = entry.lastReadAt > current.lastReadAt ? entry : current;
+    entries.set(entry.slug, {
+      ...latest,
+      firstReadAt: Math.min(entry.firstReadAt, current.firstReadAt),
+    });
+  }
+  return [...entries.values()].sort(
+    (left, right) => right.lastReadAt - left.lastReadAt
+  );
 }
 
 /** The saved list as the bundle schema accepts it, newest first. */
@@ -319,9 +329,9 @@ export function mergeSavedList(saved: unknown): number {
   const merged = [...local.values()].sort(
     (left, right) => right.savedAt - left.savedAt
   );
+  localStorage.setItem(SAVED_KEY, JSON.stringify(merged));
   savedCache = merged;
   savedSlugSetCache = new Set(merged.map((entry) => entry.slug));
-  localStorage.setItem(SAVED_KEY, JSON.stringify(merged));
   notifyReadingStore();
   return added;
 }

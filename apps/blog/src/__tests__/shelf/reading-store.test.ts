@@ -348,7 +348,10 @@ describe("reading-store export and merge", () => {
     );
     localStorage.setItem(
       HISTORY_KEY,
-      JSON.stringify([{ slug: "alpha", pct: 0.5, lastReadAt: 9 }])
+      JSON.stringify([
+        { slug: "alpha", pct: 0.2, lastReadAt: 4 },
+        { slug: "alpha", pct: 0.5, lastReadAt: 9 },
+      ])
     );
     localStorage.setItem(
       perSlugKey("alpha"),
@@ -357,7 +360,7 @@ describe("reading-store export and merge", () => {
     localStorage.setItem(perSlugKey("beta"), "not json");
     expect(getSavedForExport()).toEqual([{ slug: "alpha", savedAt: 5 }]);
     expect(getHistoryForExport()).toEqual([
-      { slug: "alpha", pct: 0.5, lastReadAt: 9, firstReadAt: 9 },
+      { slug: "alpha", pct: 0.5, lastReadAt: 9, firstReadAt: 4 },
     ]);
     expect(getProgressForExport()).toEqual({
       alpha: { headingId: "intro", pct: 0.5 },
@@ -417,5 +420,23 @@ describe("reading-store export and merge", () => {
       alpha: { headingId: "local", pct: 0.3 },
       beta: { headingId: "intro", pct: 0.5 },
     });
+  });
+
+  it("can retry a saved-list import after a failed storage write", () => {
+    const saved = [{ slug: "alpha", savedAt: 10 }];
+    const write = spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage is full", "QuotaExceededError");
+    });
+    try {
+      expect(() => mergeSavedList(saved)).toThrow("Storage is full");
+      expect(getSaved()).toEqual([]);
+      expect(isSaved("alpha")).toBe(false);
+    } finally {
+      write.mockRestore();
+    }
+    expect(mergeSavedList(saved)).toBe(1);
+    resetReadingStoreCache();
+    expect(getSaved()).toEqual(saved);
+    expect(isSaved("alpha")).toBe(true);
   });
 });
