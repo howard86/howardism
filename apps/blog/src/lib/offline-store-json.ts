@@ -1,4 +1,8 @@
-import type { SignedManifest } from "@howardism/article-contract/offline";
+import type {
+  BundleFields,
+  SignedManifest,
+} from "@howardism/article-contract/offline";
+import { parseBundleFields } from "@howardism/article-contract/offline";
 
 const punctuation = /^[{}[\],:]/u;
 const whitespace = /^[ \t\n\r]+/u;
@@ -168,31 +172,31 @@ export async function readBundle(
   blob: Blob,
   readManifests: (manifests: SignedManifest[]) => Promise<void>,
   readObject: (hash: string, base64: string) => Promise<void>
-): Promise<unknown> {
+): Promise<BundleFields> {
   const json = new BundleJson(
     blob
       .stream()
       .pipeThrough(new DecompressionStream("gzip"))
       .pipeThrough(new TextDecoderStream("utf-8", { fatal: true }))
   );
-  let history: unknown;
-  let fields = 0;
+  const values: Record<string, unknown> = {};
+  let version: unknown;
+  let manifestsSeen = false;
+  let objectsSeen = false;
   try {
     await json.entries(async (key) => {
-      fields += 1;
       switch (key) {
-        case "history":
-          history = await json.value();
-          break;
         case "manifests": {
           const manifests = await json.value();
           if (!Array.isArray(manifests) || manifests.length === 0) {
             throw new Error("Invalid reader bundle manifests");
           }
+          manifestsSeen = true;
           await readManifests(manifests);
           break;
         }
         case "objects":
+          objectsSeen = true;
           await json.entries(async (hash) => {
             const raw = await json.token();
             if (!raw?.startsWith('"')) {
@@ -203,31 +207,56 @@ export async function readBundle(
           });
           break;
         case "version":
-          if ((await json.value()) !== 1) {
+          version = await json.value();
+          if (version !== 1 && version !== 2) {
             throw new Error("Unsupported reader bundle version");
           }
+          break;
+        case "app":
+        case "createdAt":
+        case "history":
+        case "progress":
+        case "saved":
+        case "slugs":
+          values[key] = await json.value();
           break;
         default:
           throw new Error("Unknown reader bundle field");
       }
     });
-    if (fields !== 4 || (await json.token()) !== undefined) {
+    if (
+      version === undefined ||
+      !(manifestsSeen && objectsSeen) ||
+      (await json.token()) !== undefined
+    ) {
       throw new Error("Invalid reader bundle");
     }
-    return history;
+    return parseBundleFields(version, values);
   } finally {
     await json.close().catch(() => undefined);
   }
 }
 
 export function writeBundle(
-  history: unknown,
+  fields: BundleFields,
   manifests: SignedManifest[],
-  objects: Iterable<Promise<[string, string]>>
+  objects: Iterable<Promise<[string, string]>>,
+  app = "howardism"
 ): Promise<Blob> {
   async function* chunks() {
-    const historyJson = JSON.stringify(history === undefined ? null : history);
-    yield `{"version":1,"history":${historyJson},"manifests":${JSON.stringify(manifests)},"objects":{`;
+    const jsonFields = [
+      `"version":2`,
+      `"createdAt":${JSON.stringify(new Date().toISOString())}`,
+      `"app":${JSON.stringify(app)}`,
+    ];
+    for (const key of ["history", "saved", "progress", "slugs"] as const) {
+      const value = fields[key];
+      if (value !== undefined) {
+        jsonFields.push(`${JSON.stringify(key)}:${JSON.stringify(value)}`);
+      }
+    }
+    jsonFields.push(`"manifests":${JSON.stringify(manifests)}`);
+    yield `{${jsonFields.join(",")},"objects":{`;
     let separator = "";
     for await (const [hash, base64] of objects) {
       yield `${separator}"${hash}":"${base64}"`;

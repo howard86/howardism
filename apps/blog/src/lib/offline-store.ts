@@ -3,6 +3,7 @@ import {
   MOC_BY_DOMAIN_PAGE,
 } from "@howardism/article-contract";
 import type {
+  BundleExtras,
   OfflineFile,
   SignedManifest,
 } from "@howardism/article-contract/offline";
@@ -32,6 +33,7 @@ interface Catalog {
   files: OfflineFile[];
   globals: OfflineFile[];
   publicKey: string;
+  scope: string;
   signed: SignedManifest;
   site: boolean;
   time: number;
@@ -215,6 +217,7 @@ async function catalog(signed: SignedManifest): Promise<Catalog> {
     files: manifest.files,
     globals: [],
     publicKey: offlineKeys[manifest.kid],
+    scope: manifest.scope,
     signed,
     site: manifest.scope === "site",
     time: Date.parse(manifest.createdAt),
@@ -902,16 +905,60 @@ export async function listOffline({
     .sort((left, right) => left.slug.localeCompare(right.slug));
 }
 
-export function exportOffline(history: unknown): Promise<Blob> {
+export interface ExportOptions {
+  /** Reader state to carry; the caller gathers it, nothing is added here. */
+  extras?: BundleExtras;
+  /** Offline articles to include; defaults to every saved offline article. */
+  slugs?: string[];
+}
+
+function exportArticles(store: Store, slugs?: string[]) {
+  if (!slugs) {
+    return store.articles;
+  }
+  const wanted = new Set(slugs);
+  return new Map([...store.articles].filter(([slug]) => wanted.has(slug)));
+}
+
+function sharedLocked<Result>(
+  run: (store: Store) => Promise<Result>
+): Promise<Result> {
   return navigator.locks.request(cacheName, { mode: "shared" }, async () => {
     const cache = await caches.open(cacheName);
-    const store = new Store(cache, await readState(cache));
-    return exportSnapshot(store, history);
+    return run(new Store(cache, await readState(cache)));
   });
 }
 
-function exportSnapshot(store: Store, history: unknown) {
-  const groups = store.selected();
+export function exportOffline({
+  extras = {},
+  slugs,
+}: ExportOptions = {}): Promise<Blob> {
+  return sharedLocked((store) =>
+    Promise.resolve(exportSnapshot(store, extras, slugs))
+  );
+}
+
+/** Bytes of the objects an export would carry, counting each hash once. */
+export function estimateExport(slugs?: string[]): Promise<number> {
+  return sharedLocked((store) => {
+    const sizes = new Map<string, number>();
+    for (const { files } of selection(
+      exportArticles(store, slugs),
+      store.catalogs
+    )) {
+      for (const { bytes, sha256: hash } of files) {
+        sizes.set(hash, bytes);
+      }
+    }
+    return Promise.resolve(
+      [...sizes.values()].reduce((total, bytes) => total + bytes, 0)
+    );
+  });
+}
+
+function exportSnapshot(store: Store, extras: BundleExtras, slugs?: string[]) {
+  const articles = exportArticles(store, slugs);
+  const groups = selection(articles, store.catalogs);
   const manifests = groups.map(({ source }) => source.signed);
   const site = store.site();
   if (site && !manifests.includes(site.signed)) {
@@ -932,7 +979,11 @@ function exportSnapshot(store: Store, history: unknown) {
       }
     }
   }
-  return writeBundle(history, manifests, objects());
+  return writeBundle(
+    { ...extras, slugs: [...articles.keys()] },
+    manifests,
+    objects()
+  );
 }
 
 async function exportObject(
@@ -968,7 +1019,11 @@ function decodeObject(base64: string) {
   return Uint8Array.from(decoded, (char) => char.charCodeAt(0));
 }
 
-async function readImport(store: Store, blob: Blob) {
+/**
+ * Verifies a bundle end to end. With a store the verified objects are staged
+ * in the cache; without one nothing is written.
+ */
+async function readImport(blob: Blob, store?: Store) {
   const catalogs = new Map<string, Catalog>();
   const lengths = new Map<string, number>();
   const received = new Set<string>();
@@ -1002,39 +1057,49 @@ async function readImport(store: Store, blob: Blob) {
     ) {
       throw new Error(`Invalid offline object: ${hash}`);
     }
-    const key = url(objectPath + hash);
-    const cached = await store.cache.match(key);
-    if (cached) {
-      await cached.body?.cancel();
-    } else {
-      await store.put(hash, bytes);
+    if (store) {
+      const cached = await store.cache.match(url(objectPath + hash));
+      if (cached) {
+        await cached.body?.cancel();
+      } else {
+        await store.put(hash, bytes);
+      }
     }
     received.add(hash);
   }
 
-  const history = await readBundle(blob, register, (hash, base64) => {
-    if (catalogs.size > 0) {
-      return write(hash, base64);
+  const { slugs, ...extras } = await readBundle(
+    blob,
+    register,
+    (hash, base64) => {
+      if (catalogs.size > 0) {
+        return write(hash, base64);
+      }
+      deferred.add(hash);
+      return Promise.resolve();
     }
-    deferred.add(hash);
-    return Promise.resolve();
-  });
+  );
   if (deferred.size) {
     await readBundle(blob, () => Promise.resolve(), write);
   }
   return {
     catalogs,
-    candidates: importedArticles(catalogs, received),
-    history,
+    candidates: importedArticles(catalogs, received, slugs),
+    extras,
   };
 }
 
-function completeArticles(source: Catalog, received: Set<string>) {
+function completeArticles(
+  source: Catalog,
+  received: Set<string>,
+  wanted?: ReadonlySet<string>
+) {
   const complete: string[] = [];
   const includes = (file: OfflineFile) => received.has(file.sha256);
   if (source.globals.every(includes)) {
     for (const [slug, files] of source.articles) {
       if (
+        (!wanted || wanted.has(slug)) &&
         files.every(includes) &&
         (source.assets.get(slug) ?? []).every(includes)
       ) {
@@ -1047,12 +1112,14 @@ function completeArticles(source: Catalog, received: Set<string>) {
 
 function importedArticles(
   catalogs: Map<string, Catalog>,
-  received: Set<string>
+  received: Set<string>,
+  slugs?: string[]
 ) {
+  const wanted = slugs && new Set(slugs);
   const covered = new Set<string>();
   const candidates = new Map<string, Catalog>();
   for (const source of catalogs.values()) {
-    const complete = completeArticles(source, received);
+    const complete = completeArticles(source, received, wanted);
     for (const file of selectedFiles(source, complete)) {
       covered.add(file.sha256);
     }
@@ -1062,6 +1129,9 @@ function importedArticles(
         candidates.set(slug, source);
       }
     }
+  }
+  if (wanted && candidates.size !== wanted.size) {
+    throw new Error("Invalid reader bundle article selection");
   }
   for (const hash of received) {
     if (!covered.has(hash)) {
@@ -1123,23 +1193,133 @@ function reconcileArchived(store: Store, online: Catalog) {
   }
 }
 
-export function importOffline(
-  blob: Blob
-): Promise<{ history: unknown; keepAllEnabled?: true; updated: number }> {
-  return locked(async (store) => {
-    const { candidates, catalogs, history } = await readImport(store, blob);
-    const previousSite = store.site();
-    const online = adoptSite(store, catalogs);
-    const { selected, updated } = selectImported(store, candidates, online);
-    if (online && online !== previousSite) {
-      reconcileArchived(store, online);
+export interface OfflineBundleSummary {
+  archived: string[];
+  articles: { new: string[]; skipped: string[]; updated: string[] };
+  bytes: number;
+  history: number;
+  progress: number;
+  restored: string[];
+  saved: number;
+  scopes: string[];
+  willEnableKeepAll: boolean;
+}
+
+export type ImportedOffline = BundleExtras & SaveResult & { updated: number };
+
+function classifyImported(store: Store, candidates: Map<string, Catalog>) {
+  const articles: OfflineBundleSummary["articles"] = {
+    new: [],
+    skipped: [],
+    updated: [],
+  };
+  for (const [slug, source] of candidates) {
+    const current = store.articles.get(slug);
+    const previous = current && store.source(current.source);
+    if (!current) {
+      articles.new.push(slug);
+    } else if (
+      previous &&
+      (compare(source, previous) <= 0 ||
+        !changedArticle(slug, previous, source))
+    ) {
+      articles.skipped.push(slug);
+    } else {
+      articles.updated.push(slug);
     }
-    if (selected || online !== previousSite) {
-      const result = store.articles.size > 0 ? enableKeepAll(store) : {};
+  }
+  for (const group of Object.values(articles)) {
+    group.sort();
+  }
+  return articles;
+}
+
+function mergeImported(
+  store: Store,
+  catalogs: Map<string, Catalog>,
+  candidates: Map<string, Catalog>,
+  allowKeepAll: boolean
+) {
+  const previousSite = store.site();
+  const online = adoptSite(store, catalogs);
+  const { selected, updated } = selectImported(store, candidates, online);
+  if (online && online !== previousSite) {
+    reconcileArchived(store, online);
+  }
+  const changed = selected || online !== previousSite;
+  const policyChange =
+    changed && allowKeepAll && store.articles.size > 0
+      ? enableKeepAll(store)
+      : {};
+  return { changed, policyChange, updated };
+}
+
+function describeImport(
+  store: Store,
+  catalogs: Map<string, Catalog>,
+  candidates: Map<string, Catalog>
+) {
+  const articles = classifyImported(store, candidates);
+  const before = new Map(store.articles);
+  const { policyChange } = mergeImported(store, catalogs, candidates, true);
+  const archived: string[] = [];
+  const restored: string[] = [];
+  for (const [slug, article] of store.articles) {
+    const previous = before.get(slug);
+    if (previous && previous.archived !== article.archived) {
+      (article.archived ? archived : restored).push(slug);
+    }
+  }
+  return {
+    archived: archived.sort(),
+    articles,
+    restored: restored.sort(),
+    willEnableKeepAll: policyChange.keepAllEnabled === true,
+  };
+}
+
+/**
+ * Fully verifies a bundle (signatures, hashes, lengths, completeness and the
+ * schema of its reader state) and reports what importing it would do, without
+ * writing any object or state. The cache lock is only taken, shared, to read
+ * the current state after the bytes are verified.
+ */
+export async function inspectOffline(
+  blob: Blob
+): Promise<OfflineBundleSummary> {
+  const { candidates, catalogs, extras } = await readImport(blob);
+  const changes = await sharedLocked((store) =>
+    Promise.resolve(describeImport(store, catalogs, candidates))
+  );
+  return {
+    ...changes,
+    bytes: blob.size,
+    history: extras.history?.length ?? 0,
+    progress: Object.keys(extras.progress ?? {}).length,
+    saved: extras.saved?.length ?? 0,
+    scopes: [...new Set([...catalogs.values()].map(({ scope }) => scope))].sort(
+      (left, right) => left.localeCompare(right, "en", { numeric: true })
+    ),
+  };
+}
+
+export function importOffline(
+  blob: Blob,
+  { allowKeepAll = true } = {}
+): Promise<ImportedOffline> {
+  return locked(async (store) => {
+    const { candidates, catalogs, extras } = await readImport(blob, store);
+    const { changed, policyChange, updated } = mergeImported(
+      store,
+      catalogs,
+      candidates,
+      allowKeepAll
+    );
+    if (changed) {
       await store.commit();
-      return { history, updated, ...result };
+      return { ...extras, updated, ...policyChange };
     }
     await store.rollback();
-    return { history, updated };
+    return { ...extras, updated };
   });
 }

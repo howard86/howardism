@@ -7,12 +7,19 @@
  * `@howardism/article-contract`.
  */
 
+import type { ResumePosition } from "@howardism/article-contract/offline";
+import {
+  ResumePositionSchema,
+  SavedEntrySchema,
+} from "@howardism/article-contract/offline";
+
 /** Per-slug resume-progress key prefix (shared with the resume chip). */
 const PER_SLUG_PREFIX = "howardism:reading:";
 /** History index key. Distinct from the per-slug prefix (no trailing colon). */
 const HISTORY_KEY = "howardism:reading-history";
 /** Save-for-later index key. Uncapped, newest-saved first. */
 const SAVED_KEY = "howardism:reading-saved";
+const CLEAR_KEY = "howardism:reading-cleared";
 /** Below this scroll fraction a read isn't worth remembering. */
 const MIN_RECORD_PCT = 0.25;
 /** Most-recent reads to keep; older reads are evicted LRU-style. */
@@ -88,6 +95,11 @@ function isSavedEntry(value: unknown): value is SavedEntry {
   return typeof entry.slug === "string" && typeof entry.savedAt === "number";
 }
 
+function parseSavedEntry(value: unknown): SavedEntry | undefined {
+  const parsed = SavedEntrySchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
 /**
  * Module-level caches of the parsed history and saved list: a listing page's
  * SaveButton column checks `isSaved` once per row, and a scroll handler calls
@@ -104,6 +116,8 @@ const EMPTY_SAVED_SLUGS: ReadonlySet<string> = new Set();
 let historyCache: readonly ReadingEntry[] | null = null;
 let savedCache: readonly SavedEntry[] | null = null;
 let savedSlugSetCache: ReadonlySet<string> | null = null;
+let readingDataClearVersion = 0;
+let clearMarker: string | null = null;
 const listeners = new Set<() => void>();
 
 function notifyReadingStore(): void {
@@ -123,9 +137,27 @@ export function getServerReadingSnapshot(): null {
   return null;
 }
 
+export function getReadingDataClearVersion(): string {
+  try {
+    const marker = localStorage.getItem(CLEAR_KEY);
+    if (marker !== clearMarker) {
+      clearMarker = marker;
+      historyCache = null;
+      savedCache = null;
+      savedSlugSetCache = null;
+    }
+  } catch {
+    // The local version still records clears when storage is unavailable.
+  }
+  return `${readingDataClearVersion}:${clearMarker ?? ""}`;
+}
+
 function handleStorage({ key, storageArea }: StorageEvent): void {
   if (
-    (key !== null && key !== HISTORY_KEY && key !== SAVED_KEY) ||
+    (key !== null &&
+      key !== HISTORY_KEY &&
+      key !== SAVED_KEY &&
+      key !== CLEAR_KEY) ||
     (storageArea && storageArea !== window.localStorage)
   ) {
     return;
@@ -219,6 +251,135 @@ export function mergeReadingHistory(history: unknown): void {
   localStorage.setItem(HISTORY_KEY, JSON.stringify(merged));
   historyCache = merged;
   notifyReadingStore();
+}
+
+/**
+ * History for export, with one entry per slug even if local storage has duplicates.
+ */
+export function getHistoryForExport(): ReadingEntry[] {
+  const entries = new Map<string, ReadingEntry>();
+  for (const entry of getHistory()) {
+    const current = entries.get(entry.slug);
+    if (!current) {
+      entries.set(entry.slug, entry);
+      continue;
+    }
+    const latest = entry.lastReadAt > current.lastReadAt ? entry : current;
+    entries.set(entry.slug, {
+      ...latest,
+      firstReadAt: Math.min(entry.firstReadAt, current.firstReadAt),
+    });
+  }
+  return [...entries.values()].sort(
+    (left, right) => right.lastReadAt - left.lastReadAt
+  );
+}
+
+/** The saved list as the bundle schema accepts it, newest first. */
+export function getSavedForExport(): SavedEntry[] {
+  const seen = new Set<string>();
+  return getSaved().flatMap((entry) => {
+    const parsed = parseSavedEntry(entry);
+    if (!parsed || seen.has(parsed.slug)) {
+      return [];
+    }
+    seen.add(parsed.slug);
+    return [parsed];
+  });
+}
+
+/** Per-slug resume positions written by the article reader, keyed by slug. */
+export function getProgressForExport(): Record<string, ResumePosition> {
+  const progress: Record<string, ResumePosition> = {};
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(PER_SLUG_PREFIX)) {
+        continue;
+      }
+      const slug = key.slice(PER_SLUG_PREFIX.length);
+      const position = ResumePositionSchema.safeParse(
+        parseStoredJson(localStorage.getItem(key))
+      );
+      if (ARTICLE_SLUG.test(slug) && position.success) {
+        progress[slug] = position.data;
+      }
+    }
+  } catch {
+    // ignore storage errors (private mode)
+  }
+  return progress;
+}
+
+/** A corrupt row is skipped rather than ending the export loop. */
+function parseStoredJson(raw: string | null): unknown {
+  try {
+    return JSON.parse(raw ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Merge an imported saved list: union by slug, keeping the newest `savedAt`.
+ * Returns how many articles were newly saved.
+ */
+export function mergeSavedList(saved: unknown): number {
+  if (!Array.isArray(saved)) {
+    return 0;
+  }
+  const local = new Map(getSaved().map((entry) => [entry.slug, entry]));
+  const futureLimit = Date.now() + IMPORT_CLOCK_SKEW_MS;
+  let added = 0;
+  let changed = false;
+  for (const value of saved) {
+    const imported = parseSavedEntry(value);
+    if (!imported || imported.savedAt > futureLimit) {
+      continue;
+    }
+    const current = local.get(imported.slug);
+    if (!current || imported.savedAt > current.savedAt) {
+      local.set(imported.slug, imported);
+      changed = true;
+      added += Number(!current);
+    }
+  }
+  if (!changed) {
+    return 0;
+  }
+  const merged = [...local.values()].sort(
+    (left, right) => right.savedAt - left.savedAt
+  );
+  localStorage.setItem(SAVED_KEY, JSON.stringify(merged));
+  savedCache = merged;
+  savedSlugSetCache = new Set(merged.map((entry) => entry.slug));
+  notifyReadingStore();
+  return added;
+}
+
+/**
+ * Merge imported resume positions. A position carries no timestamp, so the
+ * local one always wins; only slugs without a local position are added.
+ * Returns how many were added.
+ */
+export function mergeReadingProgress(progress: unknown): number {
+  if (typeof progress !== "object" || progress === null) {
+    return 0;
+  }
+  const local = getProgressForExport();
+  let added = 0;
+  for (const [slug, value] of Object.entries(progress)) {
+    const position = ResumePositionSchema.safeParse(value);
+    if (
+      !(ARTICLE_SLUG.test(slug) && position.success) ||
+      Object.hasOwn(local, slug)
+    ) {
+      continue;
+    }
+    localStorage.setItem(perSlugKey(slug), JSON.stringify(position.data));
+    added += 1;
+  }
+  return added;
 }
 
 /**
@@ -358,6 +519,7 @@ export function toggleSave(slug: string): boolean {
  * Storage errors are silently ignored.
  */
 export function clearReadingData(): void {
+  readingDataClearVersion += 1;
   historyCache = EMPTY_HISTORY;
   savedCache = EMPTY_SAVED;
   savedSlugSetCache = EMPTY_SAVED_SLUGS;
@@ -377,6 +539,13 @@ export function clearReadingData(): void {
     }
   } catch {
     // ignore storage errors (quota / private mode)
+  }
+  try {
+    const marker = `${Date.now()}:${Math.random()}`;
+    localStorage.setItem(CLEAR_KEY, marker);
+    clearMarker = marker;
+  } catch {
+    // Other tabs cannot observe the clear when storage is unavailable.
   }
   notifyReadingStore();
 }

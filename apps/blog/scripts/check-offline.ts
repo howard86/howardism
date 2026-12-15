@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseReleaseHistory } from "@howardism/article-contract/manifests/release-history";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { chromium } from "playwright-core";
 import { OFFLINE_EVENT } from "../src/lib/offline-worker";
 import { buildWorker } from "./build-worker";
@@ -14,6 +14,16 @@ const trailingSlash = /\/$/u;
 const issueBundle = /^issue-[1-9]\d*\.howardism$/u;
 const importStatus = /^\d+ offline articles? updated\./u;
 const savedStatus = /^Article saved offline\./u;
+const zeroUpdated = /^0 offline articles updated\./u;
+const fileInput = 'input[type="file"]';
+
+async function chooseBundle(scope: Page | Locator, file: string) {
+  await scope.locator(fileInput).setInputFiles(file);
+  await scope
+    .getByRole("group", { name: "Import preview" })
+    .waitFor({ timeout: 240_000 });
+  await scope.getByRole("button", { name: "Import", exact: true }).click();
+}
 
 async function mergeIssue(page: Page) {
   const directory = join(out, "offline");
@@ -31,13 +41,10 @@ async function mergeIssue(page: Page) {
   if (!issue) {
     return;
   }
-  const input = page.locator('input[type="file"][accept=".howardism"]');
-  await input.setInputFiles(join(directory, issue));
+  await chooseBundle(page, join(directory, issue));
   await page.getByText(importStatus).first().waitFor({ timeout: 120_000 });
-  await input.setInputFiles(join(directory, issue));
-  await page
-    .getByText("0 offline articles updated.", { exact: true })
-    .waitFor({ timeout: 120_000 });
+  await chooseBundle(page, join(directory, issue));
+  await page.getByText(zeroUpdated).waitFor({ timeout: 120_000 });
 }
 
 async function catalogCount() {
@@ -60,9 +67,7 @@ async function waitForShelfCount(page: Page, expected: number) {
 async function importSite(page: Page) {
   const count = await catalogCount();
   const region = page.getByRole("region", { name: "Offline reading" });
-  await region
-    .locator('input[type="file"]')
-    .setInputFiles(join(out, "offline/howardism-full.howardism"));
+  await chooseBundle(region, join(out, "offline/howardism-full.howardism"));
   await region
     .getByText(new RegExp(`^${count} offline articles updated\\.`, "u"))
     .waitFor({ timeout: 240_000 });
@@ -189,9 +194,7 @@ try {
     await reader.goto(new URL("/shelf/", server.url).href);
     await reader.waitForFunction(() => !!navigator.serviceWorker.controller);
     await destination.setOffline(true);
-    await reader
-      .locator('input[type="file"][accept=".howardism"]')
-      .setInputFiles(bundle);
+    await chooseBundle(reader, bundle);
     await reader
       .getByText(new RegExp(`^${total} offline articles updated\\.`, "u"))
       .waitFor();
