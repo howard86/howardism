@@ -1,6 +1,7 @@
 "use client";
 
 import type { EditionManifest } from "@howardism/article-contract/manifests/edition";
+import Link from "next/link";
 import { offlineKeys } from "@/lib/offline-keys";
 
 import { retryEditionManifest, useEditionManifest } from "./edition-manifest";
@@ -80,17 +81,20 @@ export function ArchiveDownload({
   full = false,
   local = false,
   base = DOWNLOAD_BASE,
+  showImport = false,
 }: {
   no: number;
   full?: boolean;
   local?: boolean;
   base?: string;
+  showImport?: boolean;
 }) {
   const signed = Object.keys(offlineKeys).length > 0;
   const manifest = useEditionManifest(Boolean(base) && signed);
   if (!signed || (base && !manifest)) {
     return null;
   }
+  const issueName = `issue-${no}.howardism`;
   const options = full
     ? [
         {
@@ -102,7 +106,7 @@ export function ArchiveDownload({
     : [
         {
           label: `Download issue ${no}`,
-          name: `issue-${no}.howardism`,
+          name: issueName,
           unavailable: "Issue bundle unavailable.",
         },
         {
@@ -132,6 +136,8 @@ export function ArchiveDownload({
   const checksums = items.flatMap(({ asset, href }) =>
     href && asset ? [asset] : []
   );
+  const canImport =
+    showImport && items.some(({ href, name }) => href && name === issueName);
   return (
     <div className={full ? "min-w-0" : "mt-2 min-w-0"}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
@@ -173,6 +179,11 @@ export function ArchiveDownload({
           );
         })}
       </div>
+      {canImport ? (
+        <Link className={DOWNLOAD_CLASS} href="/shelf#offline-reading">
+          Import issue {no} on Shelf
+        </Link>
+      ) : null}
       {checksums.length > 0 && (
         <details className="text-muted-foreground max-w-[65ch] font-mono text-xs leading-relaxed">
           <summary className="hover:text-foreground cursor-pointer py-2 transition-colors">

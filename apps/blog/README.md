@@ -21,11 +21,11 @@ The Pages workflow enables offline reading when `OFFLINE_PUBLIC_KEYS` is configu
 )
 ```
 
-For rotation, add the new key ID and base64 SPKI public key to the existing JSON map and deploy it before switching the private key and `OFFLINE_KID`. Keep earlier public keys while readers need to import old bundles. Removing a key withdraws trust in its signed content.
+For rotation, add the new key ID and base64 SPKI public key to the existing JSON map and deploy it before switching the private key and `OFFLINE_KID`. Keep earlier public keys that you still trust in `NEXT_PUBLIC_OFFLINE_KEYS` (the `OFFLINE_PUBLIC_KEYS` variable) so older issue bundles keep importing. To revoke a key, remove its `kid` from the map. Bundles signed with that key will fail to import.
 
 The Pages job publishes signed `.howardism` downloads as versioned GitHub Release assets before deploying the corresponding site. **Export shelf** includes reading history by default, including article identifiers, reading times and progress. Clear **Include reading history** to omit those records. The selected articles can still reveal your interests. Share an official archive download to avoid sharing your personal selection.
 
-Use **Save offline** on an article or issue to save the currently available articles in this browser. Visits alone only affect reading history. A saved count tells you which articles you have, regardless of revision.
+Use **Save offline** on an article or issue to save the currently available articles in this browser. Visits alone only affect reading history. Issue counts cover currently public articles, regardless of saved revision.
 
 On `/archive`, choose an issue bundle for its new and revised articles, or the full `.howardism` archive for the current collection. Open `/shelf` → **Offline reading** → **Import .howardism** to merge a bundle with your saved articles. Newer saved copies take precedence. The Markdown ZIP contains the public MDX collection, available translations and referenced images as of that issue. Unzip it separately.
 

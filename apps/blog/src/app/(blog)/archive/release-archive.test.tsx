@@ -27,6 +27,8 @@ import { buildReleaseArchive } from "./release-archive";
 
 const TRAILING_SLASH = /\/$/u;
 const MDX_SCOPE = /contains the full public MDX collection/u;
+const KEPT_RULES =
+  /Shelf marks removed articles as archived once it has a newer site catalog that omits them/u;
 const SAVED_REVISION = /regardless of the saved revision/u;
 const originalKeys = { ...offlineKeys };
 const originalWorker = Object.getOwnPropertyDescriptor(
@@ -202,6 +204,13 @@ describe("release archive", () => {
     expect(screen.getByText("Which format should I choose?")).toBeTruthy();
     expect(screen.getByText(MDX_SCOPE)).toBeTruthy();
     expect(screen.getByText(SAVED_REVISION)).toBeTruthy();
+    expect(screen.getByText(KEPT_RULES)).toBeTruthy();
+  });
+
+  it("omits older-issue import links until their downloads are available", () => {
+    offlineKeys["archive-test"] = "test-key";
+    const html = renderToStaticMarkup(archive().children);
+    expect(html).not.toContain('href="/shelf#offline-reading"');
   });
 
   it("explains unsigned availability without instructions or a Shelf import link", () => {
@@ -216,6 +225,7 @@ describe("release archive", () => {
     expect(screen.queryByText("Read offline")).toBeNull();
     expect(screen.queryByText(MDX_SCOPE)).toBeNull();
     expect(screen.queryByText(SAVED_REVISION)).toBeNull();
+    expect(screen.queryByText(KEPT_RULES)).toBeNull();
   });
 
   it("renders an empty state without issues", () => {

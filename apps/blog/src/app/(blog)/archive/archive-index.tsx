@@ -104,7 +104,7 @@ function ReleaseContents({
             ` This issue recorded ${resolvedCount} resolved ${resolvedCount === 1 ? "question" : "questions"}.`}
         </p>
       )}
-      <ArchiveDownload local={latest} no={no} />
+      <ArchiveDownload local={latest} no={no} showImport={!latest} />
       <ReleaseArticles entities={entities} slugs={added} title="New articles" />
       <ReleaseArticles
         entities={entities}
@@ -128,6 +128,11 @@ function ArchiveInstructions({ no }: { no: number }) {
       <p className="text-muted-foreground mt-2 max-w-[65ch] text-base leading-relaxed">
         Download the full archive, then import the .howardism file on your
         shelf.
+      </p>
+      <p className="text-muted-foreground mt-2 max-w-[65ch] text-sm leading-relaxed">
+        After importing an older issue, check the Offline reading list on Shelf
+        for its articles. Newer saved copies are kept. Shelf marks removed
+        articles as archived once it has a newer site catalog that omits them.
       </p>
       <ArchiveDownloadStatus />
       <div className="mt-4 flex flex-wrap items-start gap-x-6 gap-y-2">
@@ -156,7 +161,7 @@ function ArchiveInstructions({ no }: { no: number }) {
           files.
         </p>
         <p className="mt-2">
-          Saved counts include copies on this device regardless of the saved
+          Saved counts cover currently public articles, regardless of the saved
           revision.
         </p>
       </details>

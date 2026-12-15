@@ -93,7 +93,9 @@ test("counts saved articles per issue and shares the remote download request", a
     </>
   );
 
-  const summary = await screen.findByText("Issue 4 · 1/3 saved offline");
+  const summary = await screen.findByText(
+    "Issue 4 · 1/3 currently public articles saved offline"
+  );
   const details = summary.closest("details");
   expect(details?.open).toBe(false);
   fireEvent.click(summary);
@@ -109,7 +111,9 @@ test("counts saved articles per issue and shares the remote download request", a
   expect(screen.getByRole("link", { name: "gamma" }).getAttribute("href")).toBe(
     "/articles/gamma"
   );
-  expect(screen.getByText("Issue 3 · 1/1 saved offline")).toBeTruthy();
+  expect(
+    screen.getByText("Issue 3 · 1/1 currently public articles saved offline")
+  ).toBeTruthy();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
   expect(fetchManifest).toHaveBeenCalledWith("/edition.json", {
     cache: "no-cache",
@@ -124,7 +128,11 @@ test("counts saved articles per issue and shares the remote download request", a
   act(() => {
     window.dispatchEvent(new Event(OFFLINE_EVENT));
   });
-  expect(await screen.findByText("Issue 4 · 3/3 saved offline")).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "Issue 4 · 3/3 currently public articles saved offline"
+    )
+  ).toBeTruthy();
   expect(screen.queryByLabelText("Missing articles for Issue 4")).toBeNull();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
 });
@@ -151,7 +159,11 @@ test("shows one download failure and retries without waiting for saved counts", 
   const archive = within(container);
 
   expect(archive.getAllByText("Loading archive downloads…")).toHaveLength(1);
-  expect(await archive.findByText("Issue 4 · 1/3 saved offline")).toBeTruthy();
+  expect(
+    await archive.findByText(
+      "Issue 4 · 1/3 currently public articles saved offline"
+    )
+  ).toBeTruthy();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
   initial.resolve(new Response(null, { status: 503 }));
   expect(
@@ -175,7 +187,9 @@ test("shows one download failure and retries without waiting for saved counts", 
   expect(archive.getByText("Issue downloads unavailable.")).toBeTruthy();
   expect(archive.getByText("Public MDX ZIP unavailable.")).toBeTruthy();
   expect(archive.queryByRole("status")).toBeNull();
-  expect(archive.getByText("Issue 4 · 1/3 saved offline")).toBeTruthy();
+  expect(
+    archive.getByText("Issue 4 · 1/3 currently public articles saved offline")
+  ).toBeTruthy();
 });
 
 test("retries a failed manifest on return to the archive without retrying for new rows", async () => {
@@ -252,7 +266,7 @@ test("shows sizes and optional checksums only for validated download URLs", asyn
   const { container } = render(
     <>
       <ArchiveDownload base={DOWNLOAD_BASE} local no={4} />
-      <ArchiveDownload base={DOWNLOAD_BASE} no={3} />
+      <ArchiveDownload base={DOWNLOAD_BASE} no={3} showImport />
     </>
   );
 
@@ -280,6 +294,54 @@ test("shows sizes and optional checksums only for validated download URLs", asyn
   expect(screen.queryByText(invalid)).toBeNull();
 });
 
+test("offers Shelf import for a downloadable older issue with no current articles", async () => {
+  const url = `${DOWNLOAD_BASE}/content-3/issue-3.howardism`;
+  spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      ...manifest,
+      releases: [
+        manifest.releases[0],
+        {
+          ...manifest.releases[1],
+          new: [],
+          downloads: [
+            {
+              bytes: 10,
+              name: "issue-3.howardism",
+              sha256: "c".repeat(64),
+              url,
+            },
+          ],
+        },
+      ],
+    })
+  );
+
+  render(
+    <>
+      <ArchiveDownload base={DOWNLOAD_BASE} local no={4} />
+      <ArchiveDownload base={DOWNLOAD_BASE} no={3} showImport />
+      <ArchiveDownload base={DOWNLOAD_BASE} no={2} showImport />
+    </>
+  );
+
+  const importLink = await screen.findByRole("link", {
+    name: "Import issue 3 on Shelf",
+  });
+  expect(importLink.getAttribute("href")).toBe("/shelf#offline-reading");
+  expect(
+    screen.getByRole("link", { name: "Download issue 3" }).getAttribute("href")
+  ).toBe(url);
+  expect(screen.getByRole("link", { name: "Download issue 4" })).toBeTruthy();
+  expect(
+    screen.queryByRole("link", { name: "Import issue 4 on Shelf" })
+  ).toBeNull();
+  expect(screen.getByText("Issue downloads unavailable.")).toBeTruthy();
+  expect(
+    screen.queryByRole("link", { name: "Import issue 2 on Shelf" })
+  ).toBeNull();
+});
+
 test("shows saved articles on a signed local export without an edition manifest", async () => {
   const fetchManifest = spyOn(globalThis, "fetch");
   spyOn(offlineStore, "listOffline").mockResolvedValue([
@@ -292,11 +354,15 @@ test("shows saved articles on a signed local export without an edition manifest"
       <ArchiveDownloadStatus base="" />
       <ArchiveDownload base="" full local no={4} />
       <ArchiveDownload base="" local no={4} />
-      <ArchiveDownload base="" no={3} />
+      <ArchiveDownload base="" no={3} showImport />
     </>
   );
 
-  expect(await screen.findByText("Issue 4 · 1/3 saved offline")).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "Issue 4 · 1/3 currently public articles saved offline"
+    )
+  ).toBeTruthy();
   expect(
     screen.getByRole("link", { name: "Download issue 4" }).getAttribute("href")
   ).toBe("/offline/issue-4.howardism");
@@ -306,6 +372,9 @@ test("shows saved articles on a signed local export without an edition manifest"
       .getAttribute("href")
   ).toBe("/offline/howardism-full.howardism");
   expect(screen.getByText("Issue downloads unavailable.")).toBeTruthy();
+  expect(
+    screen.queryByRole("link", { name: "Import issue 3 on Shelf" })
+  ).toBeNull();
   expect(screen.queryByText("SHA-256 checksums")).toBeNull();
   expect(fetchManifest).not.toHaveBeenCalled();
 });
@@ -332,7 +401,11 @@ test("recovers from an offline-store read failure on the next offline event", as
   act(() => {
     window.dispatchEvent(new Event(OFFLINE_EVENT));
   });
-  expect(await screen.findByText("Issue 4 · 0/3 saved offline")).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "Issue 4 · 0/3 currently public articles saved offline"
+    )
+  ).toBeTruthy();
 });
 
 test.each([
@@ -361,7 +434,11 @@ test.each([
       return Promise.resolve();
     });
 
-    expect(await screen.findByText("Issue 4 · 0/3 saved offline")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Issue 4 · 0/3 currently public articles saved offline"
+      )
+    ).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Download issue 4" })).toBeNull();
     act(() => {
       window.dispatchEvent(new Event(event));
