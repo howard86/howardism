@@ -338,7 +338,9 @@ it("counts a saved map after sync adds the canonical page to a redirect-only bun
   );
   index = await sign(resources);
   await saveOffline(mapSlug);
-  expect(await listOffline()).toEqual([{ slug: mapSlug, archived: false }]);
+  expect(await listOffline()).toEqual([
+    { slug: mapSlug, archived: false, redirectOnly: true },
+  ]);
   expect(await listOffline({ canonicalMaps: true })).toEqual([]);
 
   resources.set(mapHtml, "Map body");
@@ -349,6 +351,7 @@ it("counts a saved map after sync adds the canonical page to a redirect-only bun
   entries.clear();
   forceOffline = true;
   await importOffline(bundle);
+  expect(await listOffline()).toEqual([{ slug: mapSlug, archived: false }]);
   expect(await listOffline({ canonicalMaps: true })).toEqual([
     { slug: mapSlug, archived: false },
   ]);

@@ -2,7 +2,7 @@
 
 import { Button } from "@ui-sdk/react/button";
 import Link from "next/link";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, MouseEvent } from "react";
 import { useCallback, useState, useSyncExternalStore } from "react";
 
 import {
@@ -1123,10 +1123,11 @@ function OfflineArticles({
   const clearQuery = useCallback(() => setQuery(""), []);
   const search = query.trim().toLowerCase();
   const allGroups = groupByIssue(
-    entries.map(({ archived, slug }) => {
+    entries.map(({ archived, redirectOnly, slug }) => {
       const article = metadata?.get(slug);
       return {
         archived: archived || article?.archived,
+        redirectOnly,
         slug,
         title: article?.title ?? slug,
       };
@@ -1219,11 +1220,14 @@ function IssueGroup({
   const [removeFailed, setRemoveFailed] = useState(false);
   const heading = no === null ? "Other" : `Issue ${no} · ${saved}/${total}`;
   const headingId = `offline-group-${no ?? "other"}`;
-  const askConfirm = useCallback(() => setTargets(slugs), [slugs]);
-  const cancelConfirm = useCallback(() => {
-    setTargets(null);
-    setRemoveFailed(false);
-  }, []);
+  const toggleConfirm = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      event.currentTarget.focus();
+      setTargets(targets ? null : slugs);
+      setRemoveFailed(false);
+    },
+    [slugs, targets]
+  );
   const removeIssue = useCallback(async () => {
     if (!targets) {
       return;
@@ -1251,39 +1255,31 @@ function IssueGroup({
         {no === null ? null : (
           <div className="flex flex-wrap items-center gap-1">
             {targets ? (
-              <>
-                <span className="text-sm" role="status">
-                  {`Remove ${targets.length} ${targets.length === 1 ? "article" : "articles"} from this device?`}{" "}
-                  Shared articles will also be removed from other issues.
-                </span>
-                <button
-                  aria-label={`Confirm remove Issue ${no}`}
-                  className={REMOVE_CLASS}
-                  disabled={pending}
-                  onClick={removeIssue}
-                  type="button"
-                >
-                  Remove
-                </button>
-                <button
-                  className={REMOVE_CLASS}
-                  disabled={pending}
-                  onClick={cancelConfirm}
-                  type="button"
-                >
-                  Cancel
-                </button>
-              </>
-            ) : (
+              <span className="text-sm" role="status">
+                {`Remove ${targets.length} ${targets.length === 1 ? "article" : "articles"} from this device?`}{" "}
+                Shared articles will also be removed from other issues.
+              </span>
+            ) : null}
+            <button
+              aria-label={targets ? undefined : `Remove Issue ${no}`}
+              className={REMOVE_CLASS}
+              disabled={pending}
+              onClick={toggleConfirm}
+              type="button"
+            >
+              {targets ? "Cancel" : "Remove issue"}
+            </button>
+            {targets ? (
               <button
-                aria-label={`Remove Issue ${no}`}
+                aria-label={`Confirm remove Issue ${no}`}
                 className={REMOVE_CLASS}
-                onClick={askConfirm}
+                disabled={pending}
+                onClick={removeIssue}
                 type="button"
               >
-                Remove issue
+                Remove
               </button>
-            )}
+            ) : null}
           </div>
         )}
       </div>

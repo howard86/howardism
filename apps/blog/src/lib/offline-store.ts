@@ -888,20 +888,23 @@ export function offlineResponse(
 
 export async function listOffline({
   canonicalMaps = false,
-} = {}): Promise<{ slug: string; archived: boolean }[]> {
+} = {}): Promise<{ slug: string; archived: boolean; redirectOnly?: true }[]> {
   const { catalogs, state } = await readState(await caches.open(cacheName));
   return Object.entries(state.articles)
-    .filter(([slug, { source }]) => {
+    .flatMap(([slug, { archived, source }]) => {
+      const entry = { archived, slug };
       const domain = DOMAIN_PAGE_BY_MOC.get(slug);
-      return (
-        !(canonicalMaps && domain) ||
+      if (
+        !domain ||
         catalogs
           .get(source)
           ?.articles.get(slug)
           ?.some(({ path }) => path === `${domain}/index.html`)
-      );
+      ) {
+        return [entry];
+      }
+      return canonicalMaps ? [] : [{ ...entry, redirectOnly: true as const }];
     })
-    .map(([slug, { archived }]) => ({ archived, slug }))
     .sort((left, right) => left.slug.localeCompare(right.slug));
 }
 

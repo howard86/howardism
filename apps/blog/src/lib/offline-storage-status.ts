@@ -15,7 +15,7 @@ interface OfflineIssueGroup<T> {
   articles: T[];
   /** Issue number, or null for articles outside every known issue. */
   no: number | null;
-  /** Articles of this issue that are on this device. */
+  /** Articles of this issue that can open offline. */
   saved: number;
   total: number;
 }
@@ -39,7 +39,7 @@ export function formatBytes(bytes: number): string {
 /**
  * Include each saved article in every issue that published or revised it.
  */
-export function groupByIssue<T extends { slug: string }>(
+export function groupByIssue<T extends { redirectOnly?: true; slug: string }>(
   articles: readonly T[],
   manifest: ReadonlyMap<string, ShelfManifestEntry> | undefined
 ): OfflineIssueGroup<T>[] {
@@ -71,7 +71,7 @@ export function groupByIssue<T extends { slug: string }>(
     .map(([no, group]) => ({
       articles: group,
       no,
-      saved: group.length,
+      saved: group.filter(({ redirectOnly }) => !redirectOnly).length,
       total: totals.get(no) ?? group.length,
     }));
   if (other.length > 0) {

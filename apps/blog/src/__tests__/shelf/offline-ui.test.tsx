@@ -1002,16 +1002,16 @@ describe("offline reading UI", () => {
   });
 
   describe("storage and issue groups", () => {
-    function mockFetch() {
+    function mockFetch(
+      entries = [
+        { slug: "alpha", issues: [2, 1], title: "Alpha" },
+        { slug: "beta", issues: [1], title: "Beta" },
+        { slug: "gamma", issues: [2], title: "Gamma" },
+      ]
+    ) {
       const fetchShell = mock((input: RequestInfo | URL) =>
         String(input) === "/shelf/manifest.json"
-          ? Promise.resolve(
-              Response.json([
-                { slug: "alpha", issues: [2, 1], title: "Alpha" },
-                { slug: "beta", issues: [1], title: "Beta" },
-                { slug: "gamma", issues: [2], title: "Gamma" },
-              ])
-            )
+          ? Promise.resolve(Response.json(entries))
           : Promise.reject(new Error("Network unavailable"))
       );
       globalThis.fetch = fetchShell as unknown as typeof fetch;
@@ -1117,13 +1117,22 @@ describe("offline reading UI", () => {
         { target: { value: "" } }
       );
 
-      fireEvent.click(screen.getByRole("button", { name: "Remove Issue 2" }));
+      const removeIssue = screen.getByRole("button", {
+        name: "Remove Issue 2",
+      });
+      removeIssue.focus();
+      fireEvent.click(removeIssue);
       expect(
         screen.getByText("Remove 2 articles from this device?", {
           exact: false,
         })
       ).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      const cancel = screen.getByRole("button", { name: "Cancel" });
+      expect(document.activeElement).toBe(cancel);
+      fireEvent.click(cancel);
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Remove Issue 2" })
+      );
       expect(remove).not.toHaveBeenCalled();
 
       list.mockResolvedValue([{ slug: "stray", archived: true }]);
@@ -1139,6 +1148,29 @@ describe("offline reading UI", () => {
           screen.queryByRole("heading", { name: "Issue 1 · 1/2" })
         ).toBeNull()
       );
+    });
+
+    it("keeps redirect-only maps removable without counting them as available offline", async () => {
+      enableOffline();
+      const slug = "moc-agent-systems";
+      mockFetch([{ slug, issues: [1], title: "Agent systems" }]);
+      const list = spyOn(offlineStore, "listOffline").mockResolvedValue([
+        { slug, archived: false, redirectOnly: true },
+      ]);
+      const remove = spyOn(offlineStore, "removeOffline").mockResolvedValue();
+      render(<ShelfOffline trailingSlash />);
+
+      await screen.findByRole("heading", { name: "Issue 1 · 0/1" });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Remove Agent systems" })
+      );
+      await waitFor(() => expect(remove).toHaveBeenCalledWith([slug]));
+
+      list.mockResolvedValue([{ slug, archived: false }]);
+      act(() => {
+        window.dispatchEvent(new Event(OFFLINE_EVENT));
+      });
+      await screen.findByRole("heading", { name: "Issue 1 · 1/1" });
     });
 
     it("keeps confirmed targets through a sync and offers a retry if removal fails", async () => {
