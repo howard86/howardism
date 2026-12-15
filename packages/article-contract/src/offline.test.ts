@@ -2,12 +2,27 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { test } from "node:test";
 import type { OfflineManifest, SignedManifest } from "./offline";
-import { SignedManifestSchema, sha256, verifyManifest } from "./offline";
+import {
+  parseBundleFields,
+  ReadingEntrySchema,
+  ReadingHistorySchema,
+  ReadingProgressSchema,
+  SavedListSchema,
+  SignedManifestSchema,
+  sha256,
+  verifyManifest,
+} from "./offline";
 
 const INVALID_SIGNATURE = /Invalid offline manifest signature/u;
 const UNKNOWN_KEY = /Unknown offline signing key: reader/u;
 const INHERITED_KEY = /Unknown offline signing key: toString/u;
 const UNSAFE_PATH = /Unsafe offline file path/u;
+const UNKNOWN_FIELD = /Unknown reader bundle field/u;
+const INVALID_BUNDLE = /Invalid reader bundle/u;
+const INVALID_HISTORY = /Invalid reader bundle history/u;
+const INVALID_SAVED = /Invalid reader bundle saved list/u;
+const INVALID_PROGRESS = /Invalid reader bundle progress/u;
+const INVALID_METADATA = /Invalid reader bundle metadata/u;
 const INVALID_SPKI = /Invalid Ed25519 SPKI public key/u;
 
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
@@ -177,4 +192,92 @@ test("uses strict Ed25519 fallback only for WebCrypto NotSupportedError", async 
       Reflect.deleteProperty(crypto.subtle, "importKey");
     }
   }
+});
+
+const entry = { firstReadAt: 1, lastReadAt: 2, pct: 0.5, slug: "one" };
+
+test("accepts valid reader state and rejects invalid history entries", () => {
+  assert.equal(ReadingHistorySchema.safeParse([entry]).success, true);
+  for (const bad of [
+    { ...entry, firstReadAt: 3 },
+    { ...entry, pct: 1.5 },
+    { ...entry, slug: "Bad Slug" },
+    { ...entry, lastReadAt: 1.5 },
+    { ...entry, lastReadAt: Number.MAX_SAFE_INTEGER },
+    { ...entry, extra: true },
+  ]) {
+    assert.equal(ReadingEntrySchema.safeParse(bad).success, false);
+  }
+  assert.equal(ReadingHistorySchema.safeParse([entry, entry]).success, false);
+});
+
+test("checks the saved list and per-slug progress shapes", () => {
+  assert.equal(
+    SavedListSchema.safeParse([{ savedAt: 1, slug: "one" }]).success,
+    true
+  );
+  assert.equal(
+    SavedListSchema.safeParse([{ savedAt: -1, slug: "one" }]).success,
+    false
+  );
+  assert.equal(
+    ReadingProgressSchema.safeParse({ one: { headingId: "intro", pct: 0.4 } })
+      .success,
+    true
+  );
+  for (const bad of [
+    { "Bad Slug": { headingId: "intro", pct: 0.4 } },
+    { one: { headingId: "", pct: 0.4 } },
+    { one: { headingId: "intro", pct: 2 } },
+    { one: { headingId: "intro", pct: 0.4, extra: 1 } },
+  ]) {
+    assert.equal(ReadingProgressSchema.safeParse(bad).success, false);
+  }
+});
+
+test("parses version 1 and version 2 bundle fields", () => {
+  assert.deepEqual(parseBundleFields(1, { history: [entry] }), {
+    history: [entry],
+  });
+  assert.deepEqual(parseBundleFields(1, { history: [] }), {});
+  const v2 = { app: "howardism", createdAt: "2026-12-12T00:00:00.000Z" };
+  assert.deepEqual(parseBundleFields(2, v2), {});
+  assert.deepEqual(
+    parseBundleFields(2, {
+      ...v2,
+      history: [entry],
+      progress: { one: { headingId: "intro", pct: 0.4 } },
+      saved: [{ savedAt: 1, slug: "one" }],
+    }),
+    {
+      history: [entry],
+      progress: { one: { headingId: "intro", pct: 0.4 } },
+      saved: [{ savedAt: 1, slug: "one" }],
+    }
+  );
+});
+
+test("rejects unknown and invalid bundle fields with specific errors", () => {
+  const v2 = { app: "howardism", createdAt: "2026-12-12T00:00:00.000Z" };
+  assert.throws(
+    () => parseBundleFields(1, { history: [], saved: [] }),
+    UNKNOWN_FIELD
+  );
+  assert.throws(() => parseBundleFields(1, {}), INVALID_BUNDLE);
+  assert.throws(
+    () => parseBundleFields(2, { ...v2, history: [{ ...entry, pct: 2 }] }),
+    INVALID_HISTORY
+  );
+  assert.throws(
+    () => parseBundleFields(2, { ...v2, saved: [{ slug: "one" }] }),
+    INVALID_SAVED
+  );
+  assert.throws(
+    () => parseBundleFields(2, { ...v2, progress: { one: {} } }),
+    INVALID_PROGRESS
+  );
+  assert.throws(
+    () => parseBundleFields(2, { app: "howardism" }),
+    INVALID_METADATA
+  );
 });
