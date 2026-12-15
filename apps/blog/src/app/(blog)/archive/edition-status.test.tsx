@@ -93,9 +93,7 @@ test("counts saved articles per issue and shares the remote download request", a
     </>
   );
 
-  const summary = await screen.findByText(
-    "Issue 4 · 1/3 currently public articles on this device"
-  );
+  const summary = await screen.findByText("Issue 4 · 1/3 on this device");
   const details = summary.closest("details");
   expect(details?.open).toBe(false);
   fireEvent.click(summary);
@@ -111,9 +109,7 @@ test("counts saved articles per issue and shares the remote download request", a
   expect(screen.getByRole("link", { name: "gamma" }).getAttribute("href")).toBe(
     "/articles/gamma"
   );
-  expect(
-    screen.getByText("Issue 3 · 1/1 currently public articles on this device")
-  ).toBeTruthy();
+  expect(screen.getByText("Issue 3 · On this device")).toBeTruthy();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
   expect(fetchManifest).toHaveBeenCalledWith("/edition.json", {
     cache: "no-cache",
@@ -128,11 +124,7 @@ test("counts saved articles per issue and shares the remote download request", a
   act(() => {
     window.dispatchEvent(new Event(OFFLINE_EVENT));
   });
-  expect(
-    await screen.findByText(
-      "Issue 4 · 3/3 currently public articles on this device"
-    )
-  ).toBeTruthy();
+  expect(await screen.findByText("Issue 4 · On this device")).toBeTruthy();
   expect(screen.queryByLabelText("Missing articles for Issue 4")).toBeNull();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
 });
@@ -159,11 +151,7 @@ test("shows one download failure and retries without waiting for saved counts", 
   const archive = within(container);
 
   expect(archive.getAllByText("Loading archive downloads…")).toHaveLength(1);
-  expect(
-    await archive.findByText(
-      "Issue 4 · 1/3 currently public articles on this device"
-    )
-  ).toBeTruthy();
+  expect(await archive.findByText("Issue 4 · 1/3 on this device")).toBeTruthy();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
   initial.resolve(new Response(null, { status: 503 }));
   expect(
@@ -187,9 +175,7 @@ test("shows one download failure and retries without waiting for saved counts", 
   expect(archive.getByText("Issue downloads unavailable.")).toBeTruthy();
   expect(archive.getByText("Public MDX ZIP unavailable.")).toBeTruthy();
   expect(archive.queryByRole("status")).toBeNull();
-  expect(
-    archive.getByText("Issue 4 · 1/3 currently public articles on this device")
-  ).toBeTruthy();
+  expect(archive.getByText("Issue 4 · 1/3 on this device")).toBeTruthy();
 });
 
 test("retries a failed manifest on return to the archive without retrying for new rows", async () => {
@@ -358,11 +344,7 @@ test("shows saved articles on a signed local export without an edition manifest"
     </>
   );
 
-  expect(
-    await screen.findByText(
-      "Issue 4 · 1/3 currently public articles on this device"
-    )
-  ).toBeTruthy();
+  expect(await screen.findByText("Issue 4 · 1/3 on this device")).toBeTruthy();
   expect(
     screen.getByRole("link", { name: "Download issue 4" }).getAttribute("href")
   ).toBe("/offline/issue-4.howardism");
@@ -401,11 +383,7 @@ test("recovers from an offline-store read failure on the next offline event", as
   act(() => {
     window.dispatchEvent(new Event(OFFLINE_EVENT));
   });
-  expect(
-    await screen.findByText(
-      "Issue 4 · 0/3 currently public articles on this device"
-    )
-  ).toBeTruthy();
+  expect(await screen.findByText("Issue 4 · 0/3 on this device")).toBeTruthy();
 });
 
 test.each([
@@ -435,9 +413,7 @@ test.each([
     });
 
     expect(
-      await screen.findByText(
-        "Issue 4 · 0/3 currently public articles on this device"
-      )
+      await screen.findByText("Issue 4 · 0/3 on this device")
     ).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Download issue 4" })).toBeNull();
     act(() => {
