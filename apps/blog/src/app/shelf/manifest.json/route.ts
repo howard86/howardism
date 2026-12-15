@@ -1,9 +1,13 @@
-import { getReleaseArchive } from "@/app/(blog)/archive/archive-data";
-import type { ArchiveRelease } from "@/app/(blog)/archive/release-archive";
+import { articleVisibility } from "@howardism/article-contract";
+import type { ReleaseEntry } from "@howardism/article-contract/manifests/release-history";
 import { DOMAIN_META } from "@/app/(blog)/articles/domain-meta";
 import { kindMetaFor } from "@/app/(blog)/articles/kind-meta";
 import type { ArticleEntity, Normalise } from "@/app/(blog)/articles/service";
-import { getArticles, isHiddenArticle } from "@/app/(blog)/articles/service";
+import {
+  getArticles,
+  getReleaseHistory,
+  isHiddenArticle,
+} from "@/app/(blog)/articles/service";
 import { pagesArticleRoute } from "@/config/article-redirects";
 import { isPagesExport } from "@/config/deploy-target";
 import type { ShelfManifestEntry } from "@/lib/shelf-rows";
@@ -19,11 +23,11 @@ export const dynamic = "force-static";
 export function buildManifestEntries(
   articles: Normalise<ArticleEntity>,
   pages = isPagesExport,
-  releases: readonly Pick<ArchiveRelease, "added" | "no" | "revised">[] = []
+  releases: readonly Pick<ReleaseEntry, "new" | "no" | "revised">[] = []
 ): ShelfManifestEntry[] {
   const issuesBySlug = new Map<string, number[]>();
-  for (const { added, no, revised } of releases) {
-    for (const slug of [...added, ...revised]) {
+  for (const { new: added, no, revised } of releases) {
+    for (const slug of new Set([...added, ...revised])) {
       const issues = issuesBySlug.get(slug);
       if (issues) {
         issues.push(no);
@@ -44,7 +48,10 @@ export function buildManifestEntries(
       title: meta.title,
       label: meta.domain ? DOMAIN_META[meta.domain].label : meta.tag,
       href: `/articles/${id}`,
-      issues: issuesBySlug.get(id),
+      issues:
+        !pages || articleVisibility(meta) === "public"
+          ? issuesBySlug.get(id)
+          : undefined,
       archived:
         isHiddenArticle(meta, pages) || (pages && !pagesArticleRoute(id, "en")),
       domain: meta.domain,
@@ -59,7 +66,7 @@ export function buildManifestEntries(
 export async function GET() {
   const [articles, { releases }] = await Promise.all([
     getArticles(),
-    getReleaseArchive(),
+    getReleaseHistory(),
   ]);
   const manifest = buildManifestEntries(articles, isPagesExport, releases);
 

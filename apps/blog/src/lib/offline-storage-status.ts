@@ -39,31 +39,38 @@ export function formatBytes(bytes: number): string {
 /**
  * Include each saved article in every issue that published or revised it.
  */
-export function groupByIssue<T extends { redirectOnly?: true; slug: string }>(
+export function groupByIssue<
+  T extends { issue?: number; redirectOnly?: true; slug: string },
+>(
   articles: readonly T[],
   manifest: ReadonlyMap<string, ShelfManifestEntry> | undefined
 ): OfflineIssueGroup<T>[] {
-  const totals = new Map<number, number>();
-  for (const { issues } of manifest?.values() ?? []) {
+  const currentMembers = new Map<number, Set<string>>();
+  for (const { archived, issues, slug } of manifest?.values() ?? []) {
+    if (archived) {
+      continue;
+    }
     for (const no of issues ?? []) {
-      totals.set(no, (totals.get(no) ?? 0) + 1);
+      const members = currentMembers.get(no) ?? new Set<string>();
+      members.add(slug);
+      currentMembers.set(no, members);
     }
   }
   const byIssue = new Map<number, T[]>();
   const other: T[] = [];
   for (const article of articles) {
-    const issues = manifest?.get(article.slug)?.issues;
-    if (!issues?.length) {
+    const issues = new Set(manifest?.get(article.slug)?.issues);
+    if (article.issue !== undefined) {
+      issues.add(article.issue);
+    }
+    if (issues.size === 0) {
       other.push(article);
       continue;
     }
     for (const no of issues) {
-      const group = byIssue.get(no);
-      if (group) {
-        group.push(article);
-      } else {
-        byIssue.set(no, [article]);
-      }
+      const group = byIssue.get(no) ?? [];
+      group.push(article);
+      byIssue.set(no, group);
     }
   }
   const groups: OfflineIssueGroup<T>[] = [...byIssue]
@@ -72,13 +79,17 @@ export function groupByIssue<T extends { redirectOnly?: true; slug: string }>(
       articles: group,
       no,
       saved: group.filter(({ redirectOnly }) => !redirectOnly).length,
-      total: totals.get(no) ?? group.length,
+      // Include historical members in the total while they are on this device.
+      total: new Set([
+        ...(currentMembers.get(no) ?? []),
+        ...group.map(({ slug }) => slug),
+      ]).size,
     }));
   if (other.length > 0) {
     groups.push({
       articles: other,
       no: null,
-      saved: other.length,
+      saved: other.filter(({ redirectOnly }) => !redirectOnly).length,
       total: other.length,
     });
   }

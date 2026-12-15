@@ -3,7 +3,7 @@
 import { Button } from "@ui-sdk/react/button";
 import Link from "next/link";
 import type { ChangeEvent, MouseEvent } from "react";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 
 import {
   importOfflineBundle,
@@ -908,6 +908,11 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
   );
   const storage = useStorageStatus(cryptoSupported === true);
   const [keepAllStatus, setKeepAllStatus] = useState("");
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focusOfflineHeading = useCallback(
+    () => headingRef.current?.focus(),
+    []
+  );
 
   const changeKeepAll = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
@@ -936,11 +941,18 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
       className="border-foreground mt-9 scroll-mt-20 border-t pt-6"
       id="offline-reading"
     >
-      <h2 className="font-display text-foreground text-2xl font-medium">
+      <h2
+        className="font-display text-foreground text-2xl font-medium"
+        ref={headingRef}
+        tabIndex={-1}
+      >
         Offline reading
       </h2>
       {entries && entries.length > 0 ? (
-        <StorageSummary count={entries.length} storage={storage} />
+        <StorageSummary
+          count={entries.filter(({ redirectOnly }) => !redirectOnly).length}
+          storage={storage}
+        />
       ) : null}
       <div className="mt-3">
         <label className="flex w-fit cursor-pointer items-center gap-2 py-2 text-sm font-medium">
@@ -1036,7 +1048,11 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
         </p>
       )}
       {entries && entries.length > 0 && (
-        <OfflineArticles entries={entries} trailingSlash={trailingSlash} />
+        <OfflineArticles
+          entries={entries}
+          focusOfflineHeading={focusOfflineHeading}
+          trailingSlash={trailingSlash}
+        />
       )}
     </section>
   );
@@ -1109,9 +1125,11 @@ async function removeArticle(slug: string): Promise<void> {
 
 function OfflineArticles({
   entries,
+  focusOfflineHeading,
   trailingSlash,
 }: {
   entries: OfflineEntries;
+  focusOfflineHeading: () => void;
   trailingSlash: boolean;
 }) {
   const manifest = useShelfManifest(true);
@@ -1123,10 +1141,11 @@ function OfflineArticles({
   const clearQuery = useCallback(() => setQuery(""), []);
   const search = query.trim().toLowerCase();
   const allGroups = groupByIssue(
-    entries.map(({ archived, redirectOnly, slug }) => {
+    entries.map(({ archived, issue, redirectOnly, slug }) => {
       const article = metadata?.get(slug);
       return {
         archived: archived || article?.archived,
+        issue,
         redirectOnly,
         slug,
         title: article?.title ?? slug,
@@ -1184,6 +1203,7 @@ function OfflineArticles({
         groups.map(({ articles, no, saved, shown, total }) => (
           <IssueGroup
             articles={shown}
+            focusOfflineHeading={focusOfflineHeading}
             grouped={grouped}
             key={no ?? "other"}
             no={no}
@@ -1200,6 +1220,7 @@ function OfflineArticles({
 
 function IssueGroup({
   articles,
+  focusOfflineHeading,
   grouped,
   no,
   saved,
@@ -1208,6 +1229,7 @@ function IssueGroup({
   trailingSlash,
 }: {
   articles: { archived?: boolean; slug: string; title: string }[];
+  focusOfflineHeading: () => void;
   grouped: boolean;
   no: number | null;
   saved: number;
@@ -1228,22 +1250,30 @@ function IssueGroup({
     },
     [slugs, targets]
   );
-  const removeIssue = useCallback(async () => {
-    if (!targets) {
-      return;
-    }
-    setPending(true);
-    setRemoveFailed(false);
-    try {
-      await removeOffline(targets);
-      setTargets(null);
-    } catch {
-      setRemoveFailed(true);
-    } finally {
-      window.dispatchEvent(new Event(OFFLINE_EVENT));
-      setPending(false);
-    }
-  }, [targets]);
+  const removeIssue = useCallback(
+    async (event: MouseEvent<HTMLButtonElement>) => {
+      if (!targets || pending) {
+        return;
+      }
+      const confirm = event.currentTarget;
+      confirm.focus();
+      setPending(true);
+      setRemoveFailed(false);
+      try {
+        await removeOffline(targets);
+        if (document.activeElement === confirm) {
+          focusOfflineHeading();
+        }
+        setTargets(null);
+      } catch {
+        setRemoveFailed(true);
+      } finally {
+        window.dispatchEvent(new Event(OFFLINE_EVENT));
+        setPending(false);
+      }
+    },
+    [focusOfflineHeading, pending, targets]
+  );
   return (
     <section aria-labelledby={grouped ? headingId : undefined} className="mt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1271,9 +1301,9 @@ function IssueGroup({
             </button>
             {targets ? (
               <button
+                aria-disabled={pending}
                 aria-label={`Confirm remove Issue ${no}`}
-                className={REMOVE_CLASS}
-                disabled={pending}
+                className={`${REMOVE_CLASS} aria-disabled:cursor-not-allowed`}
                 onClick={removeIssue}
                 type="button"
               >

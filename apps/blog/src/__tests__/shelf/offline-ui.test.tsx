@@ -14,6 +14,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 
 import { ArchiveDownload } from "@/app/(blog)/archive/archives-links";
@@ -1003,7 +1004,12 @@ describe("offline reading UI", () => {
 
   describe("storage and issue groups", () => {
     function mockFetch(
-      entries = [
+      entries: {
+        archived?: boolean;
+        issues: number[];
+        slug: string;
+        title: string;
+      }[] = [
         { slug: "alpha", issues: [2, 1], title: "Alpha" },
         { slug: "beta", issues: [1], title: "Beta" },
         { slug: "gamma", issues: [2], title: "Gamma" },
@@ -1150,6 +1156,41 @@ describe("offline reading UI", () => {
       );
     });
 
+    it("removes archived articles by issue even when the Shelf catalog omits them", async () => {
+      enableOffline();
+      mockFetch([
+        { slug: "alpha", archived: true, issues: [1], title: "Alpha" },
+        { slug: "unsaved", archived: true, issues: [1], title: "Unsaved" },
+      ]);
+      const list = spyOn(offlineStore, "listOffline").mockResolvedValue([
+        { slug: "alpha", archived: true },
+        { slug: "older-article", archived: true, issue: 1 },
+      ]);
+      const remove = spyOn(offlineStore, "removeOffline").mockImplementation(
+        () => {
+          list.mockResolvedValue([]);
+          return Promise.resolve();
+        }
+      );
+      render(<ShelfOffline trailingSlash />);
+
+      const heading = await screen.findByRole("heading", {
+        name: "Issue 1 · 2/2",
+      });
+      const issue = within(heading.closest("section") as HTMLElement);
+      expect(await issue.findByRole("link", { name: "Alpha" })).toBeTruthy();
+      expect(issue.getByRole("link", { name: "older-article" })).toBeTruthy();
+      fireEvent.click(issue.getByRole("button", { name: "Remove Issue 1" }));
+      fireEvent.click(
+        issue.getByRole("button", { name: "Confirm remove Issue 1" })
+      );
+      await screen.findByText("No articles saved offline yet.");
+      expect(remove).toHaveBeenCalledWith(["alpha", "older-article"]);
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { name: "Offline reading" })
+      );
+    });
+
     it("keeps redirect-only maps removable without counting them as available offline", async () => {
       enableOffline();
       const slug = "moc-agent-systems";
@@ -1161,6 +1202,7 @@ describe("offline reading UI", () => {
       render(<ShelfOffline trailingSlash />);
 
       await screen.findByRole("heading", { name: "Issue 1 · 0/1" });
+      expect(screen.getByText("0 articles")).toBeTruthy();
       fireEvent.click(
         screen.getByRole("button", { name: "Remove Agent systems" })
       );
@@ -1171,6 +1213,7 @@ describe("offline reading UI", () => {
         window.dispatchEvent(new Event(OFFLINE_EVENT));
       });
       await screen.findByRole("heading", { name: "Issue 1 · 1/1" });
+      expect(screen.getByText("1 article")).toBeTruthy();
     });
 
     it("keeps confirmed targets through a sync and offers a retry if removal fails", async () => {

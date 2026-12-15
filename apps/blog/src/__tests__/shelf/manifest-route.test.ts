@@ -60,23 +60,31 @@ describe("buildManifestEntries", () => {
     ).toEqual([false, false]);
   });
 
-  it("ships new and revised issue membership with the cached Shelf manifest", () => {
+  it("keeps issue membership for archived and retired articles", () => {
     const articles: Normalise<ArticleEntity> = {
-      ids: ["alpha", "beta", "stray"],
+      ids: ["alpha", "wiki-changelog", "unlisted", "stray"],
       entities: {
-        alpha: entity({}, "alpha"),
-        beta: entity({}, "beta"),
+        alpha: entity({ archived: true }, "alpha"),
+        "wiki-changelog": entity({}, "wiki-changelog"),
+        unlisted: entity({ visibility: "unlisted" }, "unlisted"),
         stray: entity({}, "stray"),
       },
     };
     const entries = buildManifestEntries(articles, true, [
-      { no: 2, added: ["beta"], revised: ["alpha"] },
-      { no: 1, added: ["alpha"], revised: [] },
+      { no: 1, new: ["alpha", "unlisted"], revised: [] },
+      {
+        no: 2,
+        new: ["wiki-changelog"],
+        revised: ["alpha", "wiki-changelog"],
+      },
     ]);
-    expect(entries.map(({ issues }) => issues)).toEqual([
-      [2, 1],
-      [2],
-      undefined,
+    expect(
+      entries.map(({ archived, issues }) => ({ archived, issues }))
+    ).toEqual([
+      { archived: true, issues: [1, 2] },
+      { archived: true, issues: [2] },
+      { archived: true, issues: undefined },
+      { archived: false, issues: undefined },
     ]);
   });
 });
