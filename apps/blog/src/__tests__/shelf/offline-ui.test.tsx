@@ -712,7 +712,7 @@ describe("offline reading UI", () => {
         expect(exported).toHaveBeenCalledWith({ extras: { history } });
         if (timing === "after preparation") {
           bundle.resolve(bundleFile);
-          await screen.findByRole("button", { name: "Share", exact: true });
+          await screen.findByRole("button", { name: "Share" });
         }
         fireEvent.click(
           screen.getByRole("button", { name: "Clear reading data" })
@@ -726,9 +726,7 @@ describe("offline reading UI", () => {
             }).disabled
           ).toBe(false);
         });
-        expect(
-          screen.queryByRole("button", { name: "Share", exact: true })
-        ).toBeNull();
+        expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
       } finally {
         Reflect.deleteProperty(navigator, "share");
         Reflect.deleteProperty(navigator, "canShare");
@@ -809,9 +807,7 @@ describe("offline reading UI", () => {
     expect(preview).toBeTruthy();
     expect(imported).not.toHaveBeenCalled();
     expect(controller?.postMessage).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Import", exact: true })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
     expect(
       await screen.findByText(
         `2 offline articles updated. ${notice} No reading history included.`
