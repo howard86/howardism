@@ -1,3 +1,10 @@
+# [v2.61.0](https://github.com/howard86/howardism/compare/v2.60.0...v2.61.0) (2026-12-15)
+
+## ✨ New Features
+
+- [`1f754e54`](https://github.com/howard86/howardism/commit/1f754e54) feat(offline): keep every issue on this device after the first save
+- [`bad006b8`](https://github.com/howard86/howardism/commit/bad006b8) feat(shelf): add keep-all toggle, sync progress and article removal
+
 # [v2.60.0](https://github.com/howard86/howardism/compare/v2.59.0...v2.60.0) (2026-12-14)
 
 ## ✨ New Features
