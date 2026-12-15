@@ -6,11 +6,11 @@ import type { Page } from "playwright-core";
 import { chromium } from "playwright-core";
 import { OFFLINE_EVENT } from "../src/lib/offline-worker";
 import { buildWorker } from "./build-worker";
+import { serveExport } from "./serve-export";
 
 const out = join(import.meta.dir, "../out");
 const articleHref = /href="(?<article>\/articles\/[^"?#/]+)\/?"/gu;
 const trailingSlash = /\/$/u;
-const extension = /\.[^/]+$/u;
 const issueBundle = /^issue-[1-9]\d*\.howardism$/u;
 const importStatus = /^\d+ offline articles? updated\./u;
 const savedStatus = /^Article saved offline\./u;
@@ -125,26 +125,13 @@ async function saveAndSync(page: Page, url: URL, count: number) {
 
 const { path, href } = await linkedArticles();
 let retiredWorker: Blob | undefined;
-const server = Bun.serve({
-  hostname: "127.0.0.1",
-  port: 0,
-  async fetch(request) {
-    const pathname = decodeURIComponent(new URL(request.url).pathname);
-    if (pathname === "/sw.js" && retiredWorker) {
-      return new Response(retiredWorker, {
-        headers: { "Content-Type": "text/javascript" },
-      });
-    }
-    if (pathname.includes("..")) {
-      return new Response(null, { status: 400 });
-    }
-    const file = Bun.file(
-      join(out, pathname, extension.test(pathname) ? "" : "index.html")
-    );
-    return (await file.exists())
-      ? new Response(file)
-      : new Response(null, { status: 404 });
-  },
+const server = serveExport(out, {
+  override: (pathname) =>
+    pathname === "/sw.js" && retiredWorker
+      ? new Response(retiredWorker, {
+          headers: { "Content-Type": "text/javascript" },
+        })
+      : undefined,
 });
 
 try {
