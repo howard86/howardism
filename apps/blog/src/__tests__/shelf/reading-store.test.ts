@@ -424,15 +424,36 @@ describe("reading-store export and merge", () => {
 
   it("can retry a saved-list import after a failed storage write", () => {
     const saved = [{ slug: "alpha", savedAt: 10 }];
-    const write = spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("Storage is full", "QuotaExceededError");
+    // Swap the global rather than spying on Storage.prototype: under happy-dom a
+    // restored prototype spy can leave later spies in the file without effect.
+    const storage = window.localStorage;
+    const descriptor = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "localStorage"
+    );
+    const full = new Proxy(storage, {
+      get(target, key) {
+        if (key === "setItem") {
+          return () => {
+            throw new DOMException("Storage is full", "QuotaExceededError");
+          };
+        }
+        const value = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get: () => full,
     });
     try {
       expect(() => mergeSavedList(saved)).toThrow("Storage is full");
       expect(getSaved()).toEqual([]);
       expect(isSaved("alpha")).toBe(false);
     } finally {
-      write.mockRestore();
+      if (descriptor) {
+        Object.defineProperty(globalThis, "localStorage", descriptor);
+      }
     }
     expect(mergeSavedList(saved)).toBe(1);
     resetReadingStoreCache();
