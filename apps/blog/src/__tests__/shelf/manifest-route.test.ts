@@ -59,4 +59,24 @@ describe("buildManifestEntries", () => {
       buildManifestEntries(articles, false).map(({ archived }) => archived)
     ).toEqual([false, false]);
   });
+
+  it("ships new and revised issue membership with the cached Shelf manifest", () => {
+    const articles: Normalise<ArticleEntity> = {
+      ids: ["alpha", "beta", "stray"],
+      entities: {
+        alpha: entity({}, "alpha"),
+        beta: entity({}, "beta"),
+        stray: entity({}, "stray"),
+      },
+    };
+    const entries = buildManifestEntries(articles, true, [
+      { no: 2, added: ["beta"], revised: ["alpha"] },
+      { no: 1, added: ["alpha"], revised: [] },
+    ]);
+    expect(entries.map(({ issues }) => issues)).toEqual([
+      [2, 1],
+      [2],
+      undefined,
+    ]);
+  });
 });

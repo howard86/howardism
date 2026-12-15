@@ -11,9 +11,17 @@ import {
   OFFLINE_CRYPTO_REQUIRED,
   offlineImportError,
   offlineUpdateMessage,
-  requestOfflinePersistence,
   useOfflineCryptoSupport,
 } from "@/components/offline-actions";
+import type { StorageStatus } from "@/lib/offline-storage-status";
+import {
+  dismissStorageBanner,
+  formatBytes as formatStorageBytes,
+  groupByIssue,
+  requestOfflinePersistence,
+  useStorageBannerDismissed,
+  useStorageStatus,
+} from "@/lib/offline-storage-status";
 import type {
   OfflineBundleSummary,
   OfflineProgress,
@@ -676,7 +684,10 @@ function ExportPanel({
   }, [prepared, shareFile]);
 
   return (
-    <div className="border-border border-t pt-5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-8">
+    <div
+      className="border-border scroll-mt-20 border-t pt-5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-8"
+      id="shelf-export"
+    >
       <h3 className="font-display text-xl">Take a copy with you</h3>
       <p className="text-muted-foreground mt-2 max-w-[60ch] text-sm leading-relaxed">
         Export your offline articles as a .howardism file for another browser.
@@ -895,6 +906,7 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
     () => snapshot,
     () => INITIAL
   );
+  const storage = useStorageStatus(cryptoSupported === true);
   const [keepAllStatus, setKeepAllStatus] = useState("");
 
   const changeKeepAll = useCallback(
@@ -927,23 +939,10 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
       <h2 className="font-display text-foreground text-2xl font-medium">
         Offline reading
       </h2>
-      <div className="mt-4 grid gap-6 sm:grid-cols-2 sm:gap-10">
-        <ImportPanel
-          disabled={cryptoSupported !== true || busy || launchFailed}
-          launchFailed={launchFailed}
-          preview={preview}
-          status={
-            cryptoSupported === false ? OFFLINE_CRYPTO_REQUIRED : importStatus
-          }
-        />
-        <ExportPanel
-          busy={busy}
-          entries={entries}
-          estimate={estimate}
-          supported={cryptoSupported === true}
-        />
-      </div>
-      <div className="border-border mt-6 border-t pt-4">
+      {entries && entries.length > 0 ? (
+        <StorageSummary count={entries.length} storage={storage} />
+      ) : null}
+      <div className="mt-3">
         <label className="flex w-fit cursor-pointer items-center gap-2 py-2 text-sm font-medium">
           <input
             aria-describedby="shelf-keep-all-description"
@@ -996,6 +995,22 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
       >
         {syncMessage}
       </p>
+      <div className="mt-4 grid gap-6 sm:grid-cols-2 sm:gap-10">
+        <ImportPanel
+          disabled={cryptoSupported !== true || busy || launchFailed}
+          launchFailed={launchFailed}
+          preview={preview}
+          status={
+            cryptoSupported === false ? OFFLINE_CRYPTO_REQUIRED : importStatus
+          }
+        />
+        <ExportPanel
+          busy={busy}
+          entries={entries}
+          estimate={estimate}
+          supported={cryptoSupported === true}
+        />
+      </div>
       {failed ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <p className="text-muted-foreground text-sm" role="status">
@@ -1027,6 +1042,63 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
   );
 }
 
+function StorageSummary({
+  count,
+  storage,
+}: {
+  count: number;
+  storage: StorageStatus;
+}) {
+  const dismissed = useStorageBannerDismissed();
+  return (
+    <>
+      <div className="mt-4">
+        <p className="text-foreground text-base font-medium" role="status">
+          {summaryText(count, storage.usage)}
+        </p>
+        {storage.persisted === null ? null : (
+          <p className="text-muted-foreground mt-1 text-sm" role="status">
+            {storage.persisted
+              ? "Protected from automatic clearing"
+              : "The browser may clear this"}
+          </p>
+        )}
+      </div>
+      {storage.persisted === false && !dismissed ? (
+        <div className="border-border mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border p-4">
+          <p className="max-w-[60ch] text-sm leading-relaxed" role="status">
+            This browser may clear offline articles to free up space. Export a
+            backup to keep a copy.
+          </p>
+          <a
+            className="text-foreground inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+            href="#shelf-export"
+          >
+            Export a backup
+          </a>
+          <button
+            className="text-muted-foreground hover:text-foreground min-h-11 cursor-pointer px-2 text-sm underline"
+            onClick={dismissStorageBanner}
+            type="button"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function summaryText(count: number, usage: number | null): string {
+  const articles = `${count} ${count === 1 ? "article" : "articles"}`;
+  return usage === null
+    ? articles
+    : `${articles} · Site storage ${formatStorageBytes(usage)}`;
+}
+
+const REMOVE_CLASS =
+  "text-muted-foreground hover:text-foreground min-h-11 shrink-0 cursor-pointer px-2 text-sm underline disabled:cursor-not-allowed";
+
 async function removeArticle(slug: string): Promise<void> {
   try {
     await removeOffline([slug]);
@@ -1043,32 +1115,38 @@ function OfflineArticles({
   trailingSlash: boolean;
 }) {
   const manifest = useShelfManifest(true);
+  const metadata = manifest.status === "ready" ? manifest.entries : undefined;
   const [query, setQuery] = useState("");
   const changeQuery = useCallback((event: ChangeEvent<HTMLInputElement>) => {
     setQuery(event.currentTarget.value);
   }, []);
   const clearQuery = useCallback(() => setQuery(""), []);
   const search = query.trim().toLowerCase();
-  const articles = entries
-    .map(({ archived, slug }) => {
-      const article =
-        manifest.status === "ready" ? manifest.entries.get(slug) : undefined;
+  const allGroups = groupByIssue(
+    entries.map(({ archived, slug }) => {
+      const article = metadata?.get(slug);
       return {
         archived: archived || article?.archived,
         slug,
         title: article?.title ?? slug,
       };
-    })
-    .filter(({ title, slug }) =>
-      `${title} ${slug}`.toLowerCase().includes(search)
-    );
+    }),
+    metadata
+  );
+  // Without issue data every article is "Other"; a lone heading adds nothing.
+  const grouped = allGroups.some(({ no }) => no !== null);
+  const groups = allGroups
+    .map((group) => ({
+      ...group,
+      shown: group.articles.filter(({ title, slug }) =>
+        `${title} ${slug}`.toLowerCase().includes(search)
+      ),
+    }))
+    .filter(({ shown }) => shown.length > 0);
   return (
     <div className="border-border mt-7 border-t pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-display text-xl">
-          {entries.length} {entries.length === 1 ? "article" : "articles"} on
-          this device
-        </h3>
+        <h3 className="font-display text-xl">On this device</h3>
         <input
           aria-label="Search offline articles"
           className="border-muted-foreground placeholder:text-muted-foreground min-h-11 w-full rounded-full border bg-transparent px-4 py-2 text-base sm:w-72"
@@ -1090,7 +1168,7 @@ function OfflineArticles({
           </button>
         </p>
       )}
-      {articles.length === 0 ? (
+      {groups.length === 0 ? (
         <p className="mt-3 text-sm" role="status">
           No matching offline articles.{" "}
           <button
@@ -1102,28 +1180,139 @@ function OfflineArticles({
           </button>
         </p>
       ) : (
-        <ul className="mt-3">
-          {articles.map(({ archived, slug, title }) => {
-            const href = `/articles/${encodeURIComponent(slug)}${trailingSlash ? "/" : ""}`;
-            return (
-              <li
-                className="border-border flex items-baseline gap-3 border-t"
-                key={slug}
-              >
-                <a
-                  className="font-display text-foreground min-w-0 grow py-3 text-base wrap-anywhere transition-colors hover:underline"
-                  href={href}
-                >
-                  {title}
-                </a>
-                {archived ? <ArchivedBadge /> : null}
-                <RemoveButton slug={slug} title={title} />
-              </li>
-            );
-          })}
-        </ul>
+        groups.map(({ articles, no, saved, shown, total }) => (
+          <IssueGroup
+            articles={shown}
+            grouped={grouped}
+            key={no ?? "other"}
+            no={no}
+            saved={saved}
+            slugs={articles.map(({ slug }) => slug)}
+            total={total}
+            trailingSlash={trailingSlash}
+          />
+        ))
       )}
     </div>
+  );
+}
+
+function IssueGroup({
+  articles,
+  grouped,
+  no,
+  saved,
+  slugs,
+  total,
+  trailingSlash,
+}: {
+  articles: { archived?: boolean; slug: string; title: string }[];
+  grouped: boolean;
+  no: number | null;
+  saved: number;
+  slugs: string[];
+  total: number;
+  trailingSlash: boolean;
+}) {
+  const [pending, setPending] = useState(false);
+  const [targets, setTargets] = useState<string[] | null>(null);
+  const [removeFailed, setRemoveFailed] = useState(false);
+  const heading = no === null ? "Other" : `Issue ${no} · ${saved}/${total}`;
+  const headingId = `offline-group-${no ?? "other"}`;
+  const askConfirm = useCallback(() => setTargets(slugs), [slugs]);
+  const cancelConfirm = useCallback(() => {
+    setTargets(null);
+    setRemoveFailed(false);
+  }, []);
+  const removeIssue = useCallback(async () => {
+    if (!targets) {
+      return;
+    }
+    setPending(true);
+    setRemoveFailed(false);
+    try {
+      await removeOffline(targets);
+      setTargets(null);
+    } catch {
+      setRemoveFailed(true);
+    } finally {
+      window.dispatchEvent(new Event(OFFLINE_EVENT));
+      setPending(false);
+    }
+  }, [targets]);
+  return (
+    <section aria-labelledby={grouped ? headingId : undefined} className="mt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {grouped ? (
+          <h4 className="font-display text-lg" id={headingId}>
+            {heading}
+          </h4>
+        ) : null}
+        {no === null ? null : (
+          <div className="flex flex-wrap items-center gap-1">
+            {targets ? (
+              <>
+                <span className="text-sm" role="status">
+                  {`Remove ${targets.length} ${targets.length === 1 ? "article" : "articles"} from this device?`}{" "}
+                  Shared articles will also be removed from other issues.
+                </span>
+                <button
+                  aria-label={`Confirm remove Issue ${no}`}
+                  className={REMOVE_CLASS}
+                  disabled={pending}
+                  onClick={removeIssue}
+                  type="button"
+                >
+                  Remove
+                </button>
+                <button
+                  className={REMOVE_CLASS}
+                  disabled={pending}
+                  onClick={cancelConfirm}
+                  type="button"
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button
+                aria-label={`Remove Issue ${no}`}
+                className={REMOVE_CLASS}
+                onClick={askConfirm}
+                type="button"
+              >
+                Remove issue
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {removeFailed ? (
+        <p className="mt-2 text-sm" role="alert">
+          Could not remove these articles. Try again.
+        </p>
+      ) : null}
+      <ul className="mt-1">
+        {articles.map(({ archived, slug, title }) => {
+          const href = `/articles/${encodeURIComponent(slug)}${trailingSlash ? "/" : ""}`;
+          return (
+            <li
+              className="border-border flex items-baseline gap-3 border-t"
+              key={slug}
+            >
+              <a
+                className="font-display text-foreground min-w-0 grow py-3 text-base wrap-anywhere transition-colors hover:underline"
+                href={href}
+              >
+                {title}
+              </a>
+              {archived ? <ArchivedBadge /> : null}
+              <RemoveButton slug={slug} title={title} />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

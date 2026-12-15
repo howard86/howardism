@@ -94,7 +94,7 @@ test("counts saved articles per issue and shares the remote download request", a
   );
 
   const summary = await screen.findByText(
-    "Issue 4 · 1/3 currently public articles saved offline"
+    "Issue 4 · 1/3 currently public articles on this device"
   );
   const details = summary.closest("details");
   expect(details?.open).toBe(false);
@@ -112,7 +112,7 @@ test("counts saved articles per issue and shares the remote download request", a
     "/articles/gamma"
   );
   expect(
-    screen.getByText("Issue 3 · 1/1 currently public articles saved offline")
+    screen.getByText("Issue 3 · 1/1 currently public articles on this device")
   ).toBeTruthy();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
   expect(fetchManifest).toHaveBeenCalledWith("/edition.json", {
@@ -130,7 +130,7 @@ test("counts saved articles per issue and shares the remote download request", a
   });
   expect(
     await screen.findByText(
-      "Issue 4 · 3/3 currently public articles saved offline"
+      "Issue 4 · 3/3 currently public articles on this device"
     )
   ).toBeTruthy();
   expect(screen.queryByLabelText("Missing articles for Issue 4")).toBeNull();
@@ -161,7 +161,7 @@ test("shows one download failure and retries without waiting for saved counts", 
   expect(archive.getAllByText("Loading archive downloads…")).toHaveLength(1);
   expect(
     await archive.findByText(
-      "Issue 4 · 1/3 currently public articles saved offline"
+      "Issue 4 · 1/3 currently public articles on this device"
     )
   ).toBeTruthy();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
@@ -188,7 +188,7 @@ test("shows one download failure and retries without waiting for saved counts", 
   expect(archive.getByText("Public MDX ZIP unavailable.")).toBeTruthy();
   expect(archive.queryByRole("status")).toBeNull();
   expect(
-    archive.getByText("Issue 4 · 1/3 currently public articles saved offline")
+    archive.getByText("Issue 4 · 1/3 currently public articles on this device")
   ).toBeTruthy();
 });
 
@@ -360,7 +360,7 @@ test("shows saved articles on a signed local export without an edition manifest"
 
   expect(
     await screen.findByText(
-      "Issue 4 · 1/3 currently public articles saved offline"
+      "Issue 4 · 1/3 currently public articles on this device"
     )
   ).toBeTruthy();
   expect(
@@ -403,7 +403,7 @@ test("recovers from an offline-store read failure on the next offline event", as
   });
   expect(
     await screen.findByText(
-      "Issue 4 · 0/3 currently public articles saved offline"
+      "Issue 4 · 0/3 currently public articles on this device"
     )
   ).toBeTruthy();
 });
@@ -436,7 +436,7 @@ test.each([
 
     expect(
       await screen.findByText(
-        "Issue 4 · 0/3 currently public articles saved offline"
+        "Issue 4 · 0/3 currently public articles on this device"
       )
     ).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Download issue 4" })).toBeNull();

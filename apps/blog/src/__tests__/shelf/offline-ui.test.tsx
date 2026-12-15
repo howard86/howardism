@@ -17,7 +17,6 @@ import {
 } from "@testing-library/react";
 
 import { ArchiveDownload } from "@/app/(blog)/archive/archives-links";
-import { resetEditionManifestCache } from "@/app/(blog)/archive/edition-manifest";
 import { ClearReadingData } from "@/app/(blog)/shelf/clear-reading-data";
 import { ShelfOffline, shelfFilename } from "@/app/(blog)/shelf/shelf-offline";
 import {
@@ -26,6 +25,7 @@ import {
   SaveOfflineButton,
 } from "@/components/offline-actions";
 import { offlineKeys } from "@/lib/offline-keys";
+import { resetStorageStatus } from "@/lib/offline-storage-status";
 import * as offlineStore from "@/lib/offline-store";
 import {
   OFFLINE_EVENT,
@@ -119,7 +119,7 @@ afterEach(() => {
   localStorage.clear();
   resetReadingStoreCache();
   resetShelfManifestCache();
-  resetEditionManifestCache();
+  resetStorageStatus();
 });
 
 describe("offline reading UI", () => {
@@ -319,12 +319,15 @@ describe("offline reading UI", () => {
       { slug: "beta", archived: false, title: "Second article" },
     ];
     spyOn(offlineStore, "listOffline").mockResolvedValue(entries);
-    spyOn(globalThis, "fetch").mockResolvedValue(Response.json(entries));
+    globalThis.fetch = mock(() =>
+      Promise.resolve(Response.json(entries))
+    ) as unknown as typeof fetch;
     render(<ShelfOffline trailingSlash />);
-    expect(await screen.findByText("2 articles on this device")).toBeTruthy();
+    expect(await screen.findByText("2 articles")).toBeTruthy();
     expect(
       await screen.findByRole("link", { name: "First article" })
     ).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Other" })).toBeNull();
     const input = screen.getByRole("searchbox", {
       name: "Search offline articles",
     });
@@ -996,5 +999,223 @@ describe("offline reading UI", () => {
     expect(
       screen.queryByText("attacker-controlled", { exact: false })
     ).toBeNull();
+  });
+
+  describe("storage and issue groups", () => {
+    function mockFetch() {
+      const fetchShell = mock((input: RequestInfo | URL) =>
+        String(input) === "/shelf/manifest.json"
+          ? Promise.resolve(
+              Response.json([
+                { slug: "alpha", issues: [2, 1], title: "Alpha" },
+                { slug: "beta", issues: [1], title: "Beta" },
+                { slug: "gamma", issues: [2], title: "Gamma" },
+              ])
+            )
+          : Promise.reject(new Error("Network unavailable"))
+      );
+      globalThis.fetch = fetchShell as unknown as typeof fetch;
+      return fetchShell;
+    }
+
+    function mockStorage(persisted: boolean, usage = 1_500_000) {
+      Object.defineProperty(navigator, "storage", {
+        configurable: true,
+        value: {
+          estimate: () => Promise.resolve({ usage }),
+          persisted: () => Promise.resolve(persisted),
+        },
+      });
+    }
+
+    it("shows count, site storage and protection, and the banner dismisses for the session", async () => {
+      enableOffline();
+      mockFetch();
+      mockStorage(false);
+      spyOn(offlineStore, "listOffline").mockResolvedValue([
+        { slug: "alpha", archived: false },
+        { slug: "gamma", archived: false },
+      ]);
+      const { unmount } = render(<ShelfOffline trailingSlash />);
+
+      expect(
+        await screen.findByText("2 articles · Site storage 1.5 MB")
+      ).toBeTruthy();
+      expect(
+        await screen.findByText("The browser may clear this")
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          "This browser may clear offline articles to free up space. Export a backup to keep a copy."
+        )
+      ).toBeTruthy();
+      expect(
+        screen
+          .getByRole("link", { name: "Export a backup" })
+          .getAttribute("href")
+      ).toBe("#shelf-export");
+
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(screen.queryByText("Export a backup")).toBeNull();
+      expect(sessionStorage.getItem("howardism:offline-banner-dismissed")).toBe(
+        "1"
+      );
+      unmount();
+
+      render(<ShelfOffline trailingSlash />);
+      await screen.findByText("The browser may clear this");
+      expect(screen.queryByText("Export a backup")).toBeNull();
+    });
+
+    it("reports protected storage without the banner", async () => {
+      enableOffline();
+      mockFetch();
+      mockStorage(true);
+      spyOn(offlineStore, "listOffline").mockResolvedValue([
+        { slug: "alpha", archived: false },
+      ]);
+      render(<ShelfOffline trailingSlash />);
+
+      expect(
+        await screen.findByText("Protected from automatic clearing")
+      ).toBeTruthy();
+      expect(screen.queryByText("Export a backup")).toBeNull();
+    });
+
+    it("groups new and revised articles using only the offline Shelf manifest", async () => {
+      enableOffline();
+      const fetchShell = mockFetch();
+      mockStorage(true);
+      const list = spyOn(offlineStore, "listOffline").mockResolvedValue([
+        { slug: "alpha", archived: false },
+        { slug: "gamma", archived: false },
+        { slug: "stray", archived: true },
+      ]);
+      const remove = spyOn(offlineStore, "removeOffline").mockResolvedValue();
+      render(<ShelfOffline trailingSlash />);
+
+      expect(
+        await screen.findByRole("heading", { name: "Issue 2 · 2/2" })
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("heading", { name: "Issue 1 · 1/2" })
+      ).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Other" })).toBeTruthy();
+      expect(screen.getByText("archived")).toBeTruthy();
+      expect(fetchShell).toHaveBeenCalledTimes(1);
+
+      fireEvent.change(
+        screen.getByRole("searchbox", { name: "Search offline articles" }),
+        { target: { value: "stray" } }
+      );
+      expect(
+        screen.queryByRole("heading", { name: "Issue 1 · 1/2" })
+      ).toBeNull();
+      expect(screen.getByRole("heading", { name: "Other" })).toBeTruthy();
+      fireEvent.change(
+        screen.getByRole("searchbox", { name: "Search offline articles" }),
+        { target: { value: "" } }
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Remove Issue 2" }));
+      expect(
+        screen.getByText("Remove 2 articles from this device?", {
+          exact: false,
+        })
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(remove).not.toHaveBeenCalled();
+
+      list.mockResolvedValue([{ slug: "stray", archived: true }]);
+      fireEvent.click(screen.getByRole("button", { name: "Remove Issue 2" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Confirm remove Issue 2" })
+      );
+      await waitFor(() =>
+        expect(remove).toHaveBeenCalledWith(["alpha", "gamma"])
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("heading", { name: "Issue 1 · 1/2" })
+        ).toBeNull()
+      );
+    });
+
+    it("keeps confirmed targets through a sync and offers a retry if removal fails", async () => {
+      enableOffline();
+      mockFetch();
+      const list = spyOn(offlineStore, "listOffline").mockResolvedValue([
+        { slug: "alpha", archived: false },
+      ]);
+      const remove = spyOn(offlineStore, "removeOffline").mockRejectedValueOnce(
+        new Error("Storage unavailable")
+      );
+      remove.mockImplementation(() => {
+        list.mockResolvedValue([{ slug: "gamma", archived: false }]);
+        return Promise.resolve();
+      });
+      render(<ShelfOffline trailingSlash />);
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Remove Issue 2" })
+      );
+      list.mockResolvedValue([
+        { slug: "alpha", archived: false },
+        { slug: "gamma", archived: false },
+      ]);
+      act(() => {
+        window.dispatchEvent(new Event(OFFLINE_EVENT));
+      });
+      await screen.findByRole("heading", { name: "Issue 2 · 2/2" });
+      expect(
+        screen.getByText("Remove 1 article from this device?", { exact: false })
+      ).toBeTruthy();
+
+      const confirm = screen.getByRole("button", {
+        name: "Confirm remove Issue 2",
+      });
+      fireEvent.click(confirm);
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "Could not remove these articles. Try again."
+      );
+      fireEvent.click(confirm);
+
+      await screen.findByRole("heading", { name: "Issue 2 · 1/2" });
+      expect(remove.mock.calls).toEqual([[["alpha"]], [["alpha"]]]);
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByRole("link", { name: "Gamma" })).toBeTruthy();
+    });
+
+    it("updates the storage warning when persistence is granted after a save", async () => {
+      enableOffline();
+      mockFetch();
+      const permission = Promise.withResolvers<boolean>();
+      let granted = false;
+      Object.defineProperty(navigator, "storage", {
+        configurable: true,
+        value: {
+          persist: () => permission.promise,
+          persisted: () => Promise.resolve(granted),
+        },
+      });
+      spyOn(offlineStore, "saveOffline").mockResolvedValue({});
+      spyOn(offlineStore, "listOffline").mockResolvedValue([
+        { slug: "alpha", archived: false },
+      ]);
+      render(
+        <>
+          <SaveOfflineButton slug="alpha" />
+          <ShelfOffline trailingSlash />
+        </>
+      );
+      await screen.findByText("The browser may clear this");
+      fireEvent.click(screen.getByRole("button", { name: "Save offline" }));
+      await screen.findByText("Article saved offline.");
+
+      granted = true;
+      permission.resolve(true);
+      await screen.findByText("Protected from automatic clearing");
+      expect(screen.queryByText("Export a backup")).toBeNull();
+    });
   });
 });

@@ -10,6 +10,8 @@ export interface ShelfManifestEntry {
   domain?: WikiDomain;
   /** Link to the top of the article. */
   href: string;
+  /** Issues that published or revised this article, if known. */
+  issues?: readonly number[];
   /** Kind letter for the row marker (C / E / S / I). */
   kindPrefix: string;
   /** Domain display name, or the article kind when it has no domain. */

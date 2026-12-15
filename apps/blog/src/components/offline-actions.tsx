@@ -4,6 +4,7 @@ import { Button } from "@ui-sdk/react/button";
 import { useCallback, useState, useSyncExternalStore } from "react";
 
 import { offlineKeys } from "@/lib/offline-keys";
+import { requestOfflinePersistence } from "@/lib/offline-storage-status";
 import {
   importOffline,
   saveOffline,
@@ -67,10 +68,6 @@ function subscribeToController(listener: () => void): () => void {
   const workers = navigator.serviceWorker;
   workers?.addEventListener("controllerchange", listener);
   return () => workers?.removeEventListener("controllerchange", listener);
-}
-
-export function requestOfflinePersistence(): void {
-  navigator.storage?.persist?.().catch(() => undefined);
 }
 
 export function offlineUpdateMessage(updated: number): string {
