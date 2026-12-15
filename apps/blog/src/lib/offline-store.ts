@@ -41,13 +41,41 @@ interface Article {
   source: string;
 }
 
+interface Policy {
+  // Slugs the reader removed while keep-all was on; sync must not re-add them.
+  excluded: string[];
+  // Set once the reader picks a side, so a later save never overrides it.
+  explicit: boolean;
+  keepAll: boolean;
+}
+
 interface State {
   articles: Record<string, Article>;
   live?: string | null;
   // The newest known site catalog can come from an import or a live fetch.
   online: string | null;
+  // The worker cannot read localStorage, so the setting lives in this state.
+  policy?: Policy;
   recovery?: string[];
   sources: Record<string, SignedManifest>;
+}
+
+export interface OfflineProgress {
+  done: number;
+  total: number;
+}
+
+interface TransferOptions {
+  onProgress?: (progress: OfflineProgress) => void;
+}
+
+export interface SyncReport {
+  paused: boolean;
+  updated: number;
+}
+
+interface SaveResult {
+  keepAllEnabled?: true;
 }
 
 interface Routes {
@@ -58,13 +86,16 @@ interface Routes {
 
 interface VerifiedState {
   catalogs: Map<string, Catalog>;
+  policy: Policy;
   recovery: string[];
   routes: Routes;
   state: State;
 }
 
+const progressIntervalMs = 250;
 const empty: VerifiedState = {
   catalogs: new Map(),
+  policy: { excluded: [], explicit: false, keepAll: false },
   recovery: [],
   routes: routesFor([]),
   state: { articles: {}, online: null, sources: {} },
@@ -297,6 +328,19 @@ function routesFor(groups: ReturnType<typeof selection>) {
   return { bySource, conflicts, latest };
 }
 
+function validatePolicy(policy: unknown): Policy {
+  const value = (
+    typeof policy === "object" && policy !== null ? policy : {}
+  ) as Partial<Record<keyof Policy, unknown>>;
+  return {
+    excluded: Array.isArray(value.excluded)
+      ? [...new Set(value.excluded.filter((slug) => typeof slug === "string"))]
+      : [],
+    explicit: value.explicit === true,
+    keepAll: value.keepAll === true,
+  };
+}
+
 async function validateState(state: State): Promise<VerifiedState> {
   const results = await Promise.allSettled(
     Object.values(state.sources).map((signed) => catalog(signed))
@@ -315,13 +359,21 @@ async function validateState(state: State): Promise<VerifiedState> {
   const online =
     state.online && catalogs.get(state.online)?.site ? state.online : null;
   const live = state.live && catalogs.get(state.live)?.site ? state.live : null;
+  const policy = validatePolicy(state.policy);
   return {
     catalogs,
+    policy,
     recovery: [
       ...new Set([...(state.recovery ?? []), ...Object.keys(state.articles)]),
     ].filter((slug) => !articles.has(slug)),
     routes: routesFor(selection(articles, catalogs)),
-    state: { ...state, articles: Object.fromEntries(articles), live, online },
+    state: {
+      ...state,
+      articles: Object.fromEntries(articles),
+      live,
+      online,
+      policy,
+    },
   };
 }
 
@@ -329,6 +381,7 @@ class Store {
   readonly articles: Map<string, Article>;
   readonly cache: Cache;
   readonly catalogs: Map<string, Catalog>;
+  readonly policy: Policy;
   readonly recovery: string[];
   readonly written = new Set<string>();
   live: string | null;
@@ -338,6 +391,10 @@ class Store {
     this.cache = cache;
     this.articles = new Map(Object.entries(original.state.articles));
     this.catalogs = new Map(original.catalogs);
+    this.policy = {
+      ...original.policy,
+      excluded: [...original.policy.excluded],
+    };
     this.recovery = original.recovery;
     this.live = original.state.live ?? null;
     this.online = original.state.online;
@@ -379,6 +436,7 @@ class Store {
       articles: Object.fromEntries(this.articles),
       live: this.live,
       online: this.online,
+      policy: this.policy,
       recovery,
       sources: Object.fromEntries(sources),
     };
@@ -398,7 +456,13 @@ class Store {
     snapshot = {
       keys: JSON.stringify(offlineKeys),
       revision,
-      verified: { catalogs, recovery, routes, state },
+      verified: {
+        catalogs,
+        policy: this.policy,
+        recovery,
+        routes,
+        state,
+      },
     };
     this.written.clear();
     const prefix = url(objectPath);
@@ -430,7 +494,8 @@ class Store {
   async applyOnline(
     source: Catalog,
     slugs: Iterable<string>,
-    refreshing: boolean
+    refreshing: boolean,
+    options: TransferOptions = {}
   ) {
     const selected: string[] = [];
     let updated = 0;
@@ -453,7 +518,7 @@ class Store {
       }
     }
     if (selected.length) {
-      await downloadFiles(this, selectedFiles(source, selected));
+      await downloadFiles(this, selectedFiles(source, selected), options);
     }
     const site = this.site();
     if (site) {
@@ -522,13 +587,46 @@ async function deleteObjects(cache: Cache, paths: string[]) {
   await Array.fromAsync(batches());
 }
 
-async function downloadFiles(store: Store, files: Iterable<OfflineFile>) {
+async function missingBytes(store: Store, files: Iterable<OfflineFile>) {
+  const prefix = url(objectPath);
+  const present = new Set(
+    (await store.cache.keys()).map((request) => request.url)
+  );
+  let total = 0;
+  for (const { bytes, sha256: hash } of files) {
+    if (!present.has(prefix + hash)) {
+      total += bytes;
+    }
+  }
+  return total;
+}
+
+async function downloadFiles(
+  store: Store,
+  files: Iterable<OfflineFile>,
+  { onProgress }: TransferOptions = {}
+) {
   const unique = new Map<string, OfflineFile>();
   for (const file of files) {
     unique.set(file.sha256, file);
   }
   const queue = unique.values();
   const transfer = new AbortController();
+  const total = onProgress ? await missingBytes(store, unique.values()) : 0;
+  let done = 0;
+  let reported = 0;
+  function report(size: number) {
+    done += size;
+    const now = performance.now();
+    if (
+      onProgress &&
+      total > 0 &&
+      (done >= total || now - reported >= progressIntervalMs)
+    ) {
+      reported = now;
+      onProgress({ done: Math.min(done, total), total });
+    }
+  }
   async function download(file: OfflineFile) {
     transfer.signal.throwIfAborted();
     const key = url(objectPath + file.sha256);
@@ -557,6 +655,7 @@ async function downloadFiles(store: Store, files: Iterable<OfflineFile>) {
       throw new Error(`Invalid offline file: ${file.path}`);
     }
     await store.put(file.sha256, bytes);
+    report(file.bytes);
   }
   async function worker() {
     function* transfers() {
@@ -580,31 +679,112 @@ async function downloadFiles(store: Store, files: Iterable<OfflineFile>) {
   }
 }
 
-export function syncOffline(): Promise<number> {
-  return locked(async (store) =>
-    store.applyOnline(
-      await fetchSite(store, true),
-      [...store.articles.keys(), ...store.recovery],
-      true
-    )
-  );
+function saveDataOn() {
+  const { connection } = navigator as Navigator & {
+    connection?: { saveData?: boolean };
+  };
+  return connection?.saveData === true;
 }
 
-export function saveOffline(slug: string): Promise<void> {
-  return saveOfflineMany([slug]);
+export function syncOfflineWithReport(
+  options: TransferOptions = {}
+): Promise<SyncReport> {
+  return locked(async (store) => {
+    const site = await fetchSite(store, true);
+    const slugs = new Set([...store.articles.keys(), ...store.recovery]);
+    let paused = false;
+    if (store.policy.keepAll) {
+      const excluded = new Set(store.policy.excluded);
+      const fresh = [...site.articles.keys()].filter(
+        (slug) => !(slugs.has(slug) || excluded.has(slug))
+      );
+      if (saveDataOn()) {
+        paused = fresh.length > 0;
+      } else {
+        for (const slug of fresh) {
+          slugs.add(slug);
+        }
+      }
+    }
+    return {
+      paused,
+      updated: await store.applyOnline(site, slugs, true, options),
+    };
+  });
 }
 
-export async function saveOfflineMany(slugs: string[]): Promise<void> {
-  if (slugs.length) {
-    await locked(async (store) => {
-      const site = await fetchSite(store, false);
-      if (site) {
-        await store.applyOnline(site, new Set(slugs), false);
-      } else if (!slugs.every((slug) => store.articles.has(slug))) {
+export async function syncOffline(options: TransferOptions = {}) {
+  return (await syncOfflineWithReport(options)).updated;
+}
+
+function enableKeepAll(store: Store): SaveResult {
+  const { policy } = store;
+  if (policy.explicit || policy.keepAll) {
+    return {};
+  }
+  policy.keepAll = true;
+  return { keepAllEnabled: true };
+}
+
+export function saveOffline(
+  slug: string,
+  options: TransferOptions = {}
+): Promise<SaveResult> {
+  return saveOfflineMany([slug], options);
+}
+
+export async function saveOfflineMany(
+  slugs: string[],
+  options: TransferOptions = {}
+): Promise<SaveResult> {
+  if (slugs.length === 0) {
+    return {};
+  }
+  return await locked(async (store) => {
+    const site = await fetchSite(store, false);
+    if (!site) {
+      if (!slugs.every((slug) => store.articles.has(slug))) {
         throw new Error("Offline index is unavailable");
       }
-    });
-  }
+      return {};
+    }
+    // A save written in the same commit keeps the setting off if it fails.
+    const result = enableKeepAll(store);
+    store.policy.excluded = store.policy.excluded.filter(
+      (slug) => !slugs.includes(slug)
+    );
+    await store.applyOnline(site, new Set(slugs), false, options);
+    return result;
+  });
+}
+
+export async function getOfflinePolicy(): Promise<{ keepAll: boolean }> {
+  const { policy } = await readState(await caches.open(cacheName));
+  return { keepAll: policy.keepAll };
+}
+
+export function setKeepAll(on: boolean): Promise<void> {
+  return locked(async (store) => {
+    store.policy.explicit = true;
+    store.policy.keepAll = on;
+    await store.commit();
+  });
+}
+
+export function removeOffline(slugs: string[]): Promise<void> {
+  return locked(async (store) => {
+    let changed = false;
+    for (const slug of slugs) {
+      changed = store.articles.delete(slug) || changed;
+      if (store.policy.keepAll && !store.policy.excluded.includes(slug)) {
+        store.policy.excluded.push(slug);
+        changed = true;
+      }
+    }
+    if (changed) {
+      await store.commit();
+    }
+  });
 }
 
 export function offlineResponse(
@@ -876,7 +1056,7 @@ function reconcileArchived(store: Store, online: Catalog) {
 
 export function importOffline(
   blob: Blob
-): Promise<{ history: unknown; updated: number }> {
+): Promise<{ history: unknown; keepAllEnabled?: true; updated: number }> {
   return locked(async (store) => {
     const { candidates, catalogs, history } = await readImport(store, blob);
     const previousSite = store.site();
@@ -886,10 +1066,11 @@ export function importOffline(
       reconcileArchived(store, online);
     }
     if (selected || online !== previousSite) {
+      const result = store.articles.size > 0 ? enableKeepAll(store) : {};
       await store.commit();
-    } else {
-      await store.rollback();
+      return { history, updated, ...result };
     }
+    await store.rollback();
     return { history, updated };
   });
 }

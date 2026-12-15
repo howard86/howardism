@@ -10,6 +10,7 @@ const PASSTHROUGH_PATH =
   /^\/(?:\.|api(?:\/|$)|rss(?:\/|$)|offline(?:\/|$)|_next(?:\/|$)|assets(?:\/|$))/u;
 
 export const OFFLINE_EVENT = "howardism:offline";
+export const OFFLINE_PROGRESS = "howardism:offline-progress";
 export const OFFLINE_WORKER_PATH = "/sw.js";
 
 export interface OfflineWorkerMessage {
@@ -17,8 +18,15 @@ export interface OfflineWorkerMessage {
 }
 
 export interface OfflineWorkerUpdate {
+  paused?: boolean;
   type: typeof OFFLINE_EVENT;
   updated: number;
+}
+
+export interface OfflineWorkerProgress {
+  done: number;
+  total: number;
+  type: typeof OFFLINE_PROGRESS;
 }
 
 interface OfflineRequest {

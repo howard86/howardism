@@ -11,7 +11,8 @@ const articleHref = /href="(?<article>\/articles\/[^"?#/]+)\/?"/gu;
 const trailingSlash = /\/$/u;
 const extension = /\.[^/]+$/u;
 const issueBundle = /^issue-[1-9]\d*\.howardism$/u;
-const importStatus = /^\d+ offline articles? updated\.$/u;
+const importStatus = /^\d+ offline articles? updated\./u;
+const savedStatus = /^Article saved offline\./u;
 
 async function mergeIssue(page: Page) {
   const directory = join(out, "offline");
@@ -38,22 +39,39 @@ async function mergeIssue(page: Page) {
     .waitFor({ timeout: 120_000 });
 }
 
-async function importSite(page: Page) {
+async function catalogCount() {
   const entries: { archived: boolean }[] = await Bun.file(
     join(out, "shelf/manifest.json")
   ).json();
-  const count = entries.filter((entry) => !entry.archived).length;
+  return entries.filter((entry) => !entry.archived).length;
+}
+
+async function waitForShelfCount(page: Page, expected: number) {
+  await page.waitForFunction(
+    (count) =>
+      document.querySelectorAll('section[aria-label="Offline reading"] li')
+        .length === count,
+    expected,
+    { timeout: 240_000 }
+  );
+}
+
+async function keepAllSync(page: Page) {
+  const count = await catalogCount();
+  await page.goto(new URL("/shelf/", server.url).href);
+  await page.reload();
+  await waitForShelfCount(page, count);
+  console.log(`Verified ${count} offline Shelf entries after keep-all sync`);
+  return count;
+}
+
+async function importSite(page: Page) {
+  const count = await catalogCount();
   const region = page.getByRole("region", { name: "Offline reading" });
   await region
     .locator('input[type="file"]')
     .setInputFiles(join(out, "offline/howardism-full.howardism"));
-  await page.waitForFunction(
-    (expected) =>
-      document.querySelectorAll('section[aria-label="Offline reading"] li')
-        .length === expected,
-    count,
-    { timeout: 240_000 }
-  );
+  await waitForShelfCount(page, count);
   console.log(`Verified ${count} offline Shelf entries after site import`);
 }
 
@@ -92,10 +110,7 @@ async function save(page: Page, url: URL) {
     .getByRole("button", { name: "Save offline", exact: true })
     .first()
     .click();
-  await page
-    .getByText("Article saved offline.", { exact: true })
-    .first()
-    .waitFor();
+  await page.getByText(savedStatus).first().waitFor();
 }
 
 const { path, href } = await linkedArticles();
@@ -146,6 +161,8 @@ try {
       .waitFor();
     await save(page, new URL(href, server.url));
     await save(page, new URL(path, server.url));
+    // The first save keeps every issue, so the whole catalog lands offline.
+    const total = await keepAllSync(page);
     page.on("request", (request) => {
       const route = new URL(request.url()).pathname;
       if (route.startsWith(`${href}/`)) {
@@ -180,7 +197,7 @@ try {
       .locator('input[type="file"][accept=".howardism"]')
       .setInputFiles(bundle);
     await reader
-      .getByText("2 offline articles updated.", { exact: true })
+      .getByText(new RegExp(`^${total} offline articles updated\\.`, "u"))
       .waitFor();
     const imported = await reader.goto(new URL(href, server.url).href);
     assert.ok(imported?.fromServiceWorker() && imported.ok());
