@@ -109,7 +109,7 @@ test("counts saved articles per issue and shares the remote download request", a
   expect(screen.getByRole("link", { name: "gamma" }).getAttribute("href")).toBe(
     "/articles/gamma"
   );
-  expect(screen.getByText("Issue 3 · 1/1 saved offline")).toBeTruthy();
+  expect(screen.getByText("Issue 3 · On this device")).toBeTruthy();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
   expect(fetchManifest).toHaveBeenCalledWith("/edition.json", {
     cache: "no-cache",
@@ -124,7 +124,7 @@ test("counts saved articles per issue and shares the remote download request", a
   act(() => {
     window.dispatchEvent(new Event(OFFLINE_EVENT));
   });
-  expect(await screen.findByText("Issue 4 · 3/3 saved offline")).toBeTruthy();
+  expect(await screen.findByText("Issue 4 · On this device")).toBeTruthy();
   expect(screen.queryByLabelText("Missing articles for Issue 4")).toBeNull();
   expect(fetchManifest).toHaveBeenCalledTimes(1);
 });

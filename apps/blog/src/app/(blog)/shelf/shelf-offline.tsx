@@ -266,6 +266,16 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
             or another shelf. Articles stay on this device. Newer copies are
             kept.
           </p>
+          <p className="text-muted-foreground mt-2 max-w-[60ch] text-sm leading-relaxed">
+            Older issues:{" "}
+            <Link
+              className="text-foreground underline underline-offset-4"
+              href="/archive#downloads"
+            >
+              download them from the archive
+            </Link>
+            , then import here.
+          </p>
           <label className="bg-foreground text-background hover:bg-muted-foreground focus-within:outline-ring has-disabled:bg-muted-foreground relative mt-4 inline-flex min-h-11 cursor-pointer items-center rounded-full px-5 py-2 text-sm font-medium focus-within:outline-2 focus-within:outline-offset-4 has-disabled:cursor-not-allowed">
             Import .howardism
             <input

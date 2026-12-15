@@ -81,7 +81,7 @@ export function EditionStatus({
   const missing = slugs.filter((slug) => !saved.has(slug));
   const count = `Issue ${no} · ${slugs.length - missing.length}/${slugs.length} saved offline`;
   if (missing.length === 0) {
-    return <p className={STATUS_CLASS}>{count}</p>;
+    return <p className={STATUS_CLASS}>Issue {no} · On this device</p>;
   }
 
   return (
