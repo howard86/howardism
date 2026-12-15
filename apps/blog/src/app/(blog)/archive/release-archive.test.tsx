@@ -28,7 +28,7 @@ import { buildReleaseArchive } from "./release-archive";
 const TRAILING_SLASH = /\/$/u;
 const MDX_SCOPE = /contains the full public MDX collection/u;
 const KEPT_RULES =
-  /A newer copy already on this device is kept, and articles no longer on the site are kept and marked archived/u;
+  /Shelf marks removed articles as archived once it has a newer site catalog that omits them/u;
 const SAVED_REVISION = /regardless of the saved revision/u;
 const originalKeys = { ...offlineKeys };
 const originalWorker = Object.getOwnPropertyDescriptor(
@@ -207,17 +207,10 @@ describe("release archive", () => {
     expect(screen.getByText(KEPT_RULES)).toBeTruthy();
   });
 
-  it("pairs each older issue download with an import link to Shelf and omits it for the latest issue", () => {
+  it("omits older-issue import links until their downloads are available", () => {
     offlineKeys["archive-test"] = "test-key";
-    spyOn(offlineStore, "listOffline").mockResolvedValue([]);
-    const { container } = render(archive().children);
-    const link = (no: number) =>
-      container
-        .querySelector(`[data-release-number="${no}"]`)
-        ?.querySelector<HTMLAnchorElement>('a[href="/shelf#offline-reading"]');
-
-    expect(link(1)?.textContent).toBe("Import issue 1 on Shelf");
-    expect(link(4)).toBeNull();
+    const html = renderToStaticMarkup(archive().children);
+    expect(html).not.toContain('href="/shelf#offline-reading"');
   });
 
   it("explains unsigned availability without instructions or a Shelf import link", () => {

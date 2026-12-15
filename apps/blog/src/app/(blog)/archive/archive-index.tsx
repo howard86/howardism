@@ -76,24 +76,6 @@ function ReleaseSummary({ release }: { release: ArchiveRelease }) {
   );
 }
 
-function ImportOlderIssue({ no }: { no: number }) {
-  if (Object.keys(offlineKeys).length === 0) {
-    return null;
-  }
-  return (
-    <p className="text-muted-foreground text-sm leading-relaxed">
-      Older issue: download it above, then{" "}
-      <Link
-        className="text-foreground inline-flex min-h-11 items-center py-2 font-medium underline underline-offset-4 hover:decoration-2"
-        href="/shelf#offline-reading"
-      >
-        Import issue {no} on Shelf
-      </Link>
-      .
-    </p>
-  );
-}
-
 function ReleaseContents({
   entities,
   latest = false,
@@ -122,8 +104,7 @@ function ReleaseContents({
             ` This issue recorded ${resolvedCount} resolved ${resolvedCount === 1 ? "question" : "questions"}.`}
         </p>
       )}
-      <ArchiveDownload local={latest} no={no} />
-      {latest || slugs.length === 0 ? null : <ImportOlderIssue no={no} />}
+      <ArchiveDownload local={latest} no={no} showImport={!latest} />
       <ReleaseArticles entities={entities} slugs={added} title="New articles" />
       <ReleaseArticles
         entities={entities}
@@ -149,9 +130,9 @@ function ArchiveInstructions({ no }: { no: number }) {
         shelf.
       </p>
       <p className="text-muted-foreground mt-2 max-w-[65ch] text-sm leading-relaxed">
-        Older issues are manual: download the issue, import it on Shelf, then
-        check its status here. A newer copy already on this device is kept, and
-        articles no longer on the site are kept and marked archived.
+        After importing an older issue, check the Offline reading list on Shelf
+        for its articles. Newer saved copies are kept. Shelf marks removed
+        articles as archived once it has a newer site catalog that omits them.
       </p>
       <ArchiveDownloadStatus />
       <div className="mt-4 flex flex-wrap items-start gap-x-6 gap-y-2">
@@ -180,7 +161,7 @@ function ArchiveInstructions({ no }: { no: number }) {
           files.
         </p>
         <p className="mt-2">
-          Saved counts include copies on this device regardless of the saved
+          Saved counts cover currently public articles, regardless of the saved
           revision.
         </p>
       </details>
