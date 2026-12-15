@@ -23,6 +23,7 @@ const INVALID_HISTORY = /Invalid reader bundle history/u;
 const INVALID_SAVED = /Invalid reader bundle saved list/u;
 const INVALID_PROGRESS = /Invalid reader bundle progress/u;
 const INVALID_METADATA = /Invalid reader bundle metadata/u;
+const INVALID_SELECTION = /Invalid reader bundle article selection/u;
 const INVALID_SPKI = /Invalid Ed25519 SPKI public key/u;
 
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
@@ -279,5 +280,23 @@ test("rejects unknown and invalid bundle fields with specific errors", () => {
   assert.throws(
     () => parseBundleFields(2, { app: "howardism" }),
     INVALID_METADATA
+  );
+});
+
+test("accepts only unique article slugs in a version 2 selection", () => {
+  const v2 = { app: "howardism", createdAt: "2026-12-12T00:00:00.000Z" };
+  assert.deepEqual(parseBundleFields(2, { ...v2, slugs: [] }), { slugs: [] });
+  assert.deepEqual(parseBundleFields(2, { ...v2, slugs: ["one"] }), {
+    slugs: ["one"],
+  });
+  for (const slugs of [null, ["Bad Slug"], ["one", "one"]]) {
+    assert.throws(
+      () => parseBundleFields(2, { ...v2, slugs }),
+      INVALID_SELECTION
+    );
+  }
+  assert.throws(
+    () => parseBundleFields(1, { history: [], slugs: ["one"] }),
+    UNKNOWN_FIELD
   );
 });

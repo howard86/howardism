@@ -16,9 +16,11 @@ import type {
 import { sha256 } from "@howardism/article-contract/offline";
 import { offlineKeys } from "./offline-keys";
 import {
+  estimateExport,
   exportOffline,
   getOfflinePolicy,
   importOffline,
+  inspectOffline,
   listOffline,
   offlineResponse,
   removeOffline,
@@ -29,6 +31,7 @@ import {
   syncOfflineWithReport,
 } from "./offline-store";
 import { offlineRequest, respondOffline } from "./offline-worker";
+import { resetReadingStoreCache } from "./reading-store";
 
 const origin = "https://reader.example";
 const kid = "offline-store-test";
@@ -50,6 +53,9 @@ const mapRedirect = `/articles/${mapSlug}/index.html`;
 const encoder = new TextEncoder();
 const firstDate = "2026-10-01T00:00:00.000Z";
 const laterDate = "2026-11-01T00:00:00.000Z";
+const readEntry = { firstReadAt: 1, lastReadAt: 2, pct: 0.5, slug: "first" };
+const savedEntry = { savedAt: 3, slug: "second" };
+const position = { headingId: "intro", pct: 0.4 };
 const files = [
   [english, "English"],
   [chinese, "中文"],
@@ -180,6 +186,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  localStorage.clear();
+  resetReadingStoreCache();
   network.mockRestore();
   for (const [name, descriptor] of previousGlobals) {
     if (descriptor) {
@@ -270,7 +278,7 @@ async function monthBundle(createdAt = firstDate): Promise<ReaderBundle> {
     ])
   );
   return {
-    history: ["first"],
+    history: [readEntry],
     manifests: [await sign(subset, createdAt, "month:2026-10")],
     objects: Object.fromEntries(results),
     version: 1,
@@ -287,8 +295,9 @@ it("round trips a complete signed subset with both locales and just its images",
   expect(await (await offlineResponse(flight))?.text()).toBe("RSC");
   expect(await offlineResponse(otherImage)).toBeUndefined();
   expect(await offlineResponse(`${english}?query=cache`)).toBeUndefined();
-  const history = { recent: ["first", 'a"b\\c'] };
-  const exported = await exportOffline(history);
+  const history = [readEntry];
+  localStorage.setItem("howardism:reading-history", JSON.stringify(history));
+  const exported = await exportOffline({ extras: { history: [readEntry] } });
   const bundle = await unpacking(exported);
   expect(bundle.manifests).toEqual([index]);
   expect(Object.keys(bundle.objects)).toHaveLength(selected("first").length);
@@ -308,9 +317,15 @@ it("imports the same monthly bundle twice without network or duplicate objects",
   await manualOnly();
   const { history, manifests, objects, version } = await monthBundle();
   const bundle = await packing({ history, objects, manifests, version });
-  expect(await importOffline(bundle)).toEqual({ history, updated: 1 });
+  expect(await importOffline(bundle)).toEqual({
+    history: [readEntry],
+    updated: 1,
+  });
   const stored = entries.size;
-  expect(await importOffline(bundle)).toEqual({ history, updated: 0 });
+  expect(await importOffline(bundle)).toEqual({
+    history: [readEntry],
+    updated: 0,
+  });
   expect(entries.size).toBe(stored);
   expect(requests).toHaveLength(0);
 });
@@ -330,7 +345,7 @@ it("counts a saved map after sync adds the canonical page to a redirect-only bun
   resources.set(mapFlight, "Map route payload");
   index = await sign(resources, laterDate);
   expect(await syncOffline()).toBe(1);
-  const bundle = await exportOffline([]);
+  const bundle = await exportOffline();
   entries.clear();
   forceOffline = true;
   await importOffline(bundle);
@@ -397,10 +412,9 @@ it("archives disappeared articles, keeps their bytes and preserves the archive o
     { archived: false, slug: "second" },
   ]);
   expect(await (await offlineResponse(english))?.text()).toBe("English");
-  const exported = await exportOffline(null);
+  const exported = await exportOffline();
   entries.clear();
   expect(await importOffline(exported)).toEqual({
-    history: null,
     keepAllEnabled: true,
     updated: 2,
   });
@@ -434,13 +448,13 @@ it("imports a verified older article without network even with a known newer sit
   expect(await syncOffline()).toBe(0);
   requests.length = 0;
   expect(await importOffline(stale)).toEqual({
-    history: ["first"],
+    history: [readEntry],
     updated: 1,
   });
   expect(requests).toHaveLength(0);
   expect(await (await offlineResponse(english))?.text()).toBe("English");
   expect(await importOffline(stale)).toEqual({
-    history: ["first"],
+    history: [readEntry],
     updated: 0,
   });
   expect(requests).toHaveLength(0);
@@ -463,7 +477,7 @@ it("imports an older article offline and updates it on the next online sync", as
   forceOffline = true;
   requests.length = 0;
   expect(await importOffline(stale)).toEqual({
-    history: ["first"],
+    history: [readEntry],
     updated: 1,
   });
   expect(requests).toHaveLength(0);
@@ -476,7 +490,7 @@ it("imports an older article offline and updates it on the next online sync", as
   forceOffline = true;
   requests.length = 0;
   expect(await importOffline(stale)).toEqual({
-    history: ["first"],
+    history: [readEntry],
     updated: 0,
   });
   expect(requests).toHaveLength(0);
@@ -495,7 +509,7 @@ it("downloads from the live catalog after importing a newer site manifest", asyn
 
   await saveOffline("second");
   expect(await (await offlineResponse(second))?.text()).toBe("Second");
-  const { manifests } = await unpacking(await exportOffline([]));
+  const { manifests } = await unpacking(await exportOffline());
   expect(manifests).toEqual([index, newer]);
 
   index = newer;
@@ -610,7 +624,7 @@ it.each(["index", "object"])(
     await saveOffline("first");
     resources.set(english, "Updated English");
     index = await sign(resources, laterDate);
-    const bundle = await exportOffline([]);
+    const bundle = await exportOffline();
     const deadline = new AbortController();
     const started = Promise.withResolvers<void>();
     const timeout = spyOn(AbortSignal, "timeout").mockReturnValue(
@@ -643,7 +657,7 @@ it.each(["index", "object"])(
     try {
       const refresh = syncOffline();
       await started.promise;
-      const exported = exportOffline([]);
+      const exported = exportOffline();
       const imported = importOffline(bundle);
       deadline.abort(new DOMException("Network deadline", "TimeoutError"));
       await expect(refresh).rejects.toThrow("Network deadline");
@@ -651,7 +665,7 @@ it.each(["index", "object"])(
       expect((await unpacking(await exported)).objects).toEqual(
         (await unpacking(bundle)).objects
       );
-      expect(await imported).toEqual({ history: [], updated: 0 });
+      expect(await imported).toEqual({ updated: 0 });
     } finally {
       timeout.mockRestore();
     }
@@ -665,9 +679,7 @@ it("hides retired signatures immediately and recovers saved slugs from a newly s
   expect(await offlineResponse(english)).toBeUndefined();
   expect(await offlineResponse(script)).toBeUndefined();
   expect(await listOffline()).toEqual([]);
-  await expect(exportOffline(null)).rejects.toThrow(
-    "No signed offline manifest"
-  );
+  await expect(exportOffline()).rejects.toThrow("No signed offline manifest");
   forceOffline = true;
   await expect(syncOffline()).rejects.toThrow("Network unavailable");
   forceOffline = false;
@@ -699,10 +711,9 @@ it("refreshes current articles while preserving archived shared assets across ex
   resources.set(second, "Updated second");
   index = await sign(resources, "2026-12-01T00:00:00.000Z");
   expect(await syncOffline()).toBe(1);
-  const exported = await exportOffline(null);
+  const exported = await exportOffline();
   entries.clear();
   expect(await importOffline(exported)).toEqual({
-    history: null,
     keepAllEnabled: true,
     updated: 2,
   });
@@ -736,7 +747,7 @@ it("prunes replaced objects and keeps an imported article after a failed refresh
   await syncOffline();
   resources.set(chinese, "Incorrect Chinese");
   expect(await importOffline(stale)).toEqual({
-    history: ["first"],
+    history: [readEntry],
     updated: 1,
   });
   const importedSize = entries.size;
@@ -756,10 +767,11 @@ it("prunes replaced objects and keeps an imported article after a failed refresh
 });
 
 it("requires a verified manifest for history-only bundles", async () => {
-  const history = ["first"];
-  await expect(exportOffline(history)).rejects.toThrow(
-    "No signed offline manifest"
-  );
+  const history = [readEntry];
+  localStorage.setItem("howardism:reading-history", JSON.stringify(history));
+  await expect(
+    exportOffline({ extras: { history: [readEntry] } })
+  ).rejects.toThrow("No signed offline manifest");
   await expect(
     importOffline(
       await packing({ history, manifests: [], objects: {}, version: 1 })
@@ -767,7 +779,7 @@ it("requires a verified manifest for history-only bundles", async () => {
   ).rejects.toThrow("Invalid reader bundle manifests");
   index = await sign(resources);
   await syncOffline();
-  const blob = await exportOffline(history);
+  const blob = await exportOffline({ extras: { history: [readEntry] } });
   expect((await unpacking(blob)).manifests).toEqual([index]);
   expect(await importOffline(blob)).toEqual({ history, updated: 0 });
 });
@@ -795,6 +807,213 @@ it("selects one article and its shared files from a 10,000-entry signed index", 
   console.log(
     `10,000 files: save ${saveMs.toFixed(1)} ms, unchanged sync ${syncMs.toFixed(1)} ms`
   );
+});
+
+function decoded(blob: Blob): Promise<Record<string, unknown>> {
+  return new Response(
+    blob.stream().pipeThrough(new DecompressionStream("gzip"))
+  ).json();
+}
+
+async function v2Bundle(extra: Record<string, unknown>) {
+  const { manifests, objects } = await monthBundle();
+  return new Response(
+    new Blob([
+      JSON.stringify({
+        app: "howardism",
+        createdAt: firstDate,
+        manifests,
+        objects,
+        version: 2,
+        ...extra,
+      }),
+    ])
+      .stream()
+      .pipeThrough(new CompressionStream("gzip"))
+  ).blob();
+}
+
+function textBytes(list: readonly (readonly [string, string])[]) {
+  return list.reduce(
+    (total, [, text]) => total + encoder.encode(text).length,
+    0
+  );
+}
+
+it("round trips v2 reading state and omits what was not requested", async () => {
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+  localStorage.setItem(
+    "howardism:reading-history",
+    JSON.stringify([readEntry])
+  );
+  localStorage.setItem("howardism:reading-saved", JSON.stringify([savedEntry]));
+  localStorage.setItem("howardism:reading:first", JSON.stringify(position));
+
+  const plain = await decoded(await exportOffline());
+  expect(plain.version).toBe(2);
+  expect(plain.app).toBe("howardism");
+  expect(typeof plain.createdAt).toBe("string");
+  for (const key of ["history", "saved", "progress"]) {
+    expect(key in plain).toBe(false);
+  }
+
+  const full = await exportOffline({
+    extras: {
+      history: [readEntry],
+      progress: { first: position },
+      saved: [savedEntry],
+    },
+  });
+  entries.clear();
+  expect(await importOffline(full)).toEqual({
+    history: [readEntry],
+    keepAllEnabled: true,
+    progress: { first: position },
+    saved: [savedEntry],
+    updated: 2,
+  });
+});
+
+it("exports only the requested articles and estimates each hash once", async () => {
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+  const subset = await exportOffline({ slugs: ["second"] });
+  const bundle = await decoded(subset);
+  const hashes = Object.keys(bundle.objects as Record<string, string>);
+  expect(hashes).toHaveLength(selected("second").length);
+  expect(hashes).not.toContain((await fileFor(english, "English")).sha256);
+  entries.clear();
+  expect(await importOffline(subset)).toEqual({
+    keepAllEnabled: true,
+    updated: 1,
+  });
+  expect(await listOffline()).toEqual([{ archived: false, slug: "second" }]);
+
+  entries.clear();
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+  expect(await estimateExport()).toBe(textBytes(files));
+  expect(await estimateExport(["second"])).toBe(textBytes(selected("second")));
+});
+
+it("keeps the export selection when two articles share all their objects", async () => {
+  resources = new Map([
+    [english, "Same content"],
+    [second, "Same content"],
+    [script, "Shared script"],
+  ]);
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+
+  const subset = await exportOffline({ slugs: ["second"] });
+  expect((await decoded(subset)).slugs).toEqual(["second"]);
+  entries.clear();
+  expect((await inspectOffline(subset)).articles.new).toEqual(["second"]);
+  expect(await importOffline(subset)).toEqual({
+    keepAllEnabled: true,
+    updated: 1,
+  });
+  expect(await listOffline()).toEqual([{ archived: false, slug: "second" }]);
+});
+
+it("rejects a selection that names an article without complete objects", async () => {
+  const bundle = await v2Bundle({ slugs: ["second"] });
+  await expect(inspectOffline(bundle)).rejects.toThrow(
+    "Invalid reader bundle article selection"
+  );
+  await expect(importOffline(bundle)).rejects.toThrow(
+    "Invalid reader bundle article selection"
+  );
+  expect(entries.size).toBe(0);
+});
+
+it("previews and applies archive-status changes from manifest-only imports", async () => {
+  index = await sign(resources);
+  await saveOffline("first");
+  const archived = await v2Bundle({
+    manifests: [await sign([[second, "Second"]], laterDate)],
+    objects: {},
+    slugs: [],
+  });
+  expect(await inspectOffline(archived)).toMatchObject({
+    archived: ["first"],
+    articles: { new: [], skipped: [], updated: [] },
+    restored: [],
+  });
+  expect(await listOffline()).toEqual([{ archived: false, slug: "first" }]);
+  await importOffline(archived);
+  expect(await listOffline()).toEqual([{ archived: true, slug: "first" }]);
+
+  const restored = await v2Bundle({
+    manifests: [await sign(resources, "2026-12-01T00:00:00.000Z")],
+    objects: {},
+  });
+  expect(await inspectOffline(restored)).toMatchObject({
+    archived: [],
+    restored: ["first"],
+  });
+  expect(await listOffline()).toEqual([{ archived: true, slug: "first" }]);
+  await importOffline(restored);
+  expect(await listOffline()).toEqual([{ archived: false, slug: "first" }]);
+});
+
+it("inspects a bundle without writing and reports what an import would do", async () => {
+  const bundle = await v2Bundle({
+    history: [readEntry],
+    progress: { first: position },
+    saved: [savedEntry],
+  });
+  const summary = await inspectOffline(bundle);
+  expect(summary).toMatchObject({
+    articles: { new: ["first"], skipped: [], updated: [] },
+    history: 1,
+    progress: 1,
+    saved: 1,
+    scopes: ["month:2026-10"],
+  });
+  expect(summary.bytes).toBe(bundle.size);
+  expect(entries.size).toBe(0);
+  expect(await listOffline()).toEqual([]);
+
+  await importOffline(bundle);
+  const again = await inspectOffline(bundle);
+  expect(again.articles).toEqual({ new: [], skipped: ["first"], updated: [] });
+});
+
+it("rejects a tampered object when inspecting and leaves the cache untouched", async () => {
+  const original = await monthBundle();
+  const hash = (await fileFor(english, "English")).sha256;
+  await expect(
+    inspectOffline(
+      await packing({
+        ...original,
+        objects: { ...original.objects, [hash]: "dGFtcGVyIQ==" },
+      })
+    )
+  ).rejects.toThrow("Invalid offline object");
+  expect(entries.size).toBe(0);
+});
+
+it("still imports a v1 bundle and rejects invalid v2 fields", async () => {
+  expect(await importOffline(await packing(await monthBundle()))).toEqual({
+    history: [readEntry],
+    keepAllEnabled: true,
+    updated: 1,
+  });
+  await expect(importOffline(await v2Bundle({ extra: true }))).rejects.toThrow(
+    "Unknown reader bundle field"
+  );
+  await expect(
+    importOffline(
+      await v2Bundle({ history: [{ ...readEntry, lastReadAt: 0 }] })
+    )
+  ).rejects.toThrow("Invalid reader bundle history");
+  await expect(
+    inspectOffline(
+      await v2Bundle({ saved: [{ slug: "Bad Slug", savedAt: 1 }] })
+    )
+  ).rejects.toThrow("Invalid reader bundle saved list");
 });
 
 function storedState(): Record<string, unknown> {
@@ -854,13 +1073,13 @@ it("turns keep-all on after the first import that commits", async () => {
   expect(await importOffline(bundle)).toMatchObject({ keepAllEnabled: true });
   expect(await getOfflinePolicy()).toEqual({ keepAll: true });
   expect(await importOffline(bundle)).toEqual({
-    history: ["first"],
+    history: [readEntry],
     updated: 0,
   });
   await setKeepAll(false);
   const newer = await packing(await monthBundle(laterDate));
   expect(await importOffline(newer)).toEqual({
-    history: ["first"],
+    history: [readEntry],
     updated: 0,
   });
   expect(await getOfflinePolicy()).toEqual({ keepAll: false });

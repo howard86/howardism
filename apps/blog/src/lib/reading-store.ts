@@ -115,6 +115,7 @@ const EMPTY_SAVED_SLUGS: ReadonlySet<string> = new Set();
 let historyCache: readonly ReadingEntry[] | null = null;
 let savedCache: readonly SavedEntry[] | null = null;
 let savedSlugSetCache: ReadonlySet<string> | null = null;
+let readingDataClearVersion = 0;
 const listeners = new Set<() => void>();
 
 function notifyReadingStore(): void {
@@ -132,6 +133,10 @@ export function subscribeReadingStore(listener: () => void): () => void {
 
 export function getServerReadingSnapshot(): null {
   return null;
+}
+
+export function getReadingDataClearVersion(): number {
+  return readingDataClearVersion;
 }
 
 function handleStorage({ key, storageArea }: StorageEvent): void {
@@ -498,6 +503,7 @@ export function toggleSave(slug: string): boolean {
  * Storage errors are silently ignored.
  */
 export function clearReadingData(): void {
+  readingDataClearVersion += 1;
   historyCache = EMPTY_HISTORY;
   savedCache = EMPTY_SAVED;
   savedSlugSetCache = EMPTY_SAVED_SLUGS;

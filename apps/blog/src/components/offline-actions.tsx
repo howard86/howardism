@@ -14,7 +14,12 @@ import {
   OFFLINE_WORKER_PATH,
   requestKeepAllSync,
 } from "@/lib/offline-worker";
-import { mergeReadingHistory } from "@/lib/reading-store";
+import {
+  getHistory,
+  mergeReadingHistory,
+  mergeReadingProgress,
+  mergeSavedList,
+} from "@/lib/reading-store";
 
 export const OFFLINE_ACTION_CLASS =
   "border-muted-foreground text-foreground enabled:hover:bg-foreground enabled:hover:text-background inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-4 py-2 font-body text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:border-dashed disabled:text-muted-foreground";
@@ -100,6 +105,18 @@ export function offlineImportError(error: unknown): string {
   ) {
     return "Damaged or incomplete article data. Download a fresh bundle and try again.";
   }
+  if (error.message === "Invalid reader bundle history") {
+    return "This file's reading history is invalid.";
+  }
+  if (error.message === "Invalid reader bundle saved list") {
+    return "This file's saved list is invalid.";
+  }
+  if (error.message === "Invalid reader bundle progress") {
+    return "This file's reading positions are invalid.";
+  }
+  if (error.message === "Invalid reader bundle metadata") {
+    return "This file's details are invalid. Choose a .howardism file downloaded from Howardism or exported from Shelf.";
+  }
   if (error.message === "Unsupported reader bundle version") {
     return "Unsupported bundle version. Open the current Howardism site or download a current bundle.";
   }
@@ -126,18 +143,44 @@ function withKeepAllNotice(message: string, enabled: boolean | undefined) {
   return enabled ? `${message} ${KEEP_ALL_NOTICE}` : message;
 }
 
+function count(total: number, singular: string, plural: string) {
+  return `${total} ${total === 1 ? singular : plural}`;
+}
+
+function newHistorySlugs(before: Set<string>) {
+  return getHistory().filter(({ slug }) => !before.has(slug)).length;
+}
+
 export async function importOfflineBundle(blob: Blob): Promise<string> {
-  const { history, keepAllEnabled, updated } = await importOffline(blob);
+  const { history, keepAllEnabled, progress, saved, updated } =
+    await importOffline(blob);
   notifyOfflineChange(keepAllEnabled);
-  const message = withKeepAllNotice(
-    offlineUpdateMessage(updated),
-    keepAllEnabled
-  );
+  const message = [
+    withKeepAllNotice(offlineUpdateMessage(updated), keepAllEnabled),
+  ];
   try {
-    mergeReadingHistory(history);
-    return message;
+    if (history?.length) {
+      const before = new Set(getHistory().map(({ slug }) => slug));
+      mergeReadingHistory(history);
+      message.push(
+        `Added ${count(newHistorySlugs(before), "reading history entry", "reading history entries")}.`
+      );
+    } else {
+      message.push("No reading history included.");
+    }
+    if (saved) {
+      message.push(
+        `Added ${count(mergeSavedList(saved), "saved article", "saved articles")}.`
+      );
+    }
+    if (progress) {
+      message.push(
+        `Added ${count(mergeReadingProgress(progress), "reading position", "reading positions")}.`
+      );
+    }
+    return message.join(" ");
   } catch {
-    return `${message} Reading history could not be saved.`;
+    return `${message[0]} Reading state could not be saved.`;
   }
 }
 

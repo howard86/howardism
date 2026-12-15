@@ -56,7 +56,12 @@ export interface BundleExtras {
   saved?: SavedEntry[];
 }
 
-export interface ReaderBundleV2 extends BundleExtras {
+export interface BundleFields extends BundleExtras {
+  /** When present, only these articles should be restored. */
+  slugs?: string[];
+}
+
+export interface ReaderBundleV2 extends BundleFields {
   app: string;
   createdAt: string;
   manifests: SignedManifest[];
@@ -109,6 +114,12 @@ function isSafePath(path: string): boolean {
 }
 
 const slugSchema = z.string().regex(SLUG);
+const bundleSlugsSchema = z
+  .array(slugSchema)
+  .refine(
+    (slugs) => new Set(slugs).size === slugs.length,
+    "Duplicate article slugs"
+  );
 const timeSchema = z.int().min(0).max(MAX_TIME_MS);
 const fractionSchema = z.number().min(0).max(1);
 
@@ -225,12 +236,12 @@ function legacyHistory(history: unknown): BundleExtras {
 /**
  * Validates the non-streamed fields of a reader bundle once its version is
  * known. Version 1 is exactly history/manifests/objects/version; version 2
- * adds a required createdAt and app plus optional history, saved and progress.
+ * adds required metadata, optional reading state and an optional article selection.
  */
 export function parseBundleFields(
   version: unknown,
   values: Record<string, unknown>
-): BundleExtras {
+): BundleFields {
   if (version === 1) {
     for (const key of Object.keys(values)) {
       if (!V1_FIELDS.has(key)) {
@@ -244,7 +255,7 @@ export function parseBundleFields(
   }
   parseField(BundleCreatedAtSchema, values.createdAt, "metadata");
   parseField(BundleAppSchema, values.app, "metadata");
-  const extras: BundleExtras = {};
+  const extras: BundleFields = {};
   if ("history" in values) {
     extras.history = parseField(
       ReadingHistorySchema,
@@ -260,6 +271,13 @@ export function parseBundleFields(
       ReadingProgressSchema,
       values.progress,
       "progress"
+    );
+  }
+  if ("slugs" in values) {
+    extras.slugs = parseField(
+      bundleSlugsSchema,
+      values.slugs,
+      "article selection"
     );
   }
   return extras;

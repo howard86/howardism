@@ -1,5 +1,5 @@
 import type {
-  BundleExtras,
+  BundleFields,
   SignedManifest,
 } from "@howardism/article-contract/offline";
 import { parseBundleFields } from "@howardism/article-contract/offline";
@@ -172,7 +172,7 @@ export async function readBundle(
   blob: Blob,
   readManifests: (manifests: SignedManifest[]) => Promise<void>,
   readObject: (hash: string, base64: string) => Promise<void>
-): Promise<BundleExtras> {
+): Promise<BundleFields> {
   const json = new BundleJson(
     blob
       .stream()
@@ -217,6 +217,7 @@ export async function readBundle(
         case "history":
         case "progress":
         case "saved":
+        case "slugs":
           values[key] = await json.value();
           break;
         default:
@@ -237,25 +238,25 @@ export async function readBundle(
 }
 
 export function writeBundle(
-  extras: BundleExtras,
+  fields: BundleFields,
   manifests: SignedManifest[],
   objects: Iterable<Promise<[string, string]>>,
   app = "howardism"
 ): Promise<Blob> {
   async function* chunks() {
-    const fields = [
+    const jsonFields = [
       `"version":2`,
       `"createdAt":${JSON.stringify(new Date().toISOString())}`,
       `"app":${JSON.stringify(app)}`,
     ];
-    for (const key of ["history", "saved", "progress"] as const) {
-      const value = extras[key];
+    for (const key of ["history", "saved", "progress", "slugs"] as const) {
+      const value = fields[key];
       if (value !== undefined) {
-        fields.push(`${JSON.stringify(key)}:${JSON.stringify(value)}`);
+        jsonFields.push(`${JSON.stringify(key)}:${JSON.stringify(value)}`);
       }
     }
-    fields.push(`"manifests":${JSON.stringify(manifests)}`);
-    yield `{${fields.join(",")},"objects":{`;
+    jsonFields.push(`"manifests":${JSON.stringify(manifests)}`);
+    yield `{${jsonFields.join(",")},"objects":{`;
     let separator = "";
     for await (const [hash, base64] of objects) {
       yield `${separator}"${hash}":"${base64}"`;
