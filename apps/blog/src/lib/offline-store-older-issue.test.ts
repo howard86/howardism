@@ -14,7 +14,12 @@ import type {
 } from "@howardism/article-contract/offline";
 import { sha256 } from "@howardism/article-contract/offline";
 import { offlineKeys } from "./offline-keys";
-import { importOffline, listOffline, offlineResponse } from "./offline-store";
+import {
+  importOffline,
+  listOffline,
+  offlineResponse,
+  removeOffline,
+} from "./offline-store";
 
 const kid = "older-issue-test";
 const english = "/articles/first/index.html";
@@ -175,8 +180,13 @@ it("imports an older issue article that a newer site manifest no longer lists an
   const result = await importOffline(await issueBundle([[english, "English"]]));
 
   expect(result.updated).toBe(1);
-  expect(await listOffline()).toContainEqual({ archived: true, slug: "first" });
+  expect(await listOffline()).toEqual([
+    { archived: true, issue: 4, slug: "first" },
+  ]);
   expect(await (await offlineResponse(english))?.text()).toBe("English");
+  await removeOffline(["first"]);
+  expect(await listOffline()).toEqual([]);
+  expect(await offlineResponse(english)).toBeUndefined();
 });
 
 it("keeps a newer saved copy when an older issue bundle carries the same article", async () => {

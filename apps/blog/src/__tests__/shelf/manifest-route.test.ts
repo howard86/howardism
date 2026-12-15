@@ -59,4 +59,32 @@ describe("buildManifestEntries", () => {
       buildManifestEntries(articles, false).map(({ archived }) => archived)
     ).toEqual([false, false]);
   });
+
+  it("keeps issue membership for archived and retired articles", () => {
+    const articles: Normalise<ArticleEntity> = {
+      ids: ["alpha", "wiki-changelog", "unlisted", "stray"],
+      entities: {
+        alpha: entity({ archived: true }, "alpha"),
+        "wiki-changelog": entity({}, "wiki-changelog"),
+        unlisted: entity({ visibility: "unlisted" }, "unlisted"),
+        stray: entity({}, "stray"),
+      },
+    };
+    const entries = buildManifestEntries(articles, true, [
+      { no: 1, new: ["alpha", "unlisted"], revised: [] },
+      {
+        no: 2,
+        new: ["wiki-changelog"],
+        revised: ["alpha", "wiki-changelog"],
+      },
+    ]);
+    expect(
+      entries.map(({ archived, issues }) => ({ archived, issues }))
+    ).toEqual([
+      { archived: true, issues: [1, 2] },
+      { archived: true, issues: [2] },
+      { archived: true, issues: undefined },
+      { archived: false, issues: undefined },
+    ]);
+  });
 });

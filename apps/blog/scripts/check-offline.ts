@@ -14,6 +14,11 @@ const trailingSlash = /\/$/u;
 const issueBundle = /^issue-[1-9]\d*\.howardism$/u;
 const importStatus = /^\d+ offline articles? updated\./u;
 const savedStatus = /^Article saved offline\./u;
+const history = parseReleaseHistory(
+  await Bun.file(
+    join(import.meta.dir, "../src/data/release-history.json")
+  ).json()
+);
 const zeroUpdated = /^0 offline articles updated\./u;
 const fileInput = 'input[type="file"]';
 
@@ -30,11 +35,6 @@ async function mergeIssue(page: Page) {
   const issues = readdirSync(directory).filter((name) =>
     issueBundle.test(name)
   );
-  const history = parseReleaseHistory(
-    await Bun.file(
-      join(import.meta.dir, "../src/data/release-history.json")
-    ).json()
-  );
   const latest = history.releases.at(-1);
   assert.deepEqual(issues, latest ? [`issue-${latest.no}.howardism`] : []);
   const [issue] = issues;
@@ -47,25 +47,28 @@ async function mergeIssue(page: Page) {
   await page.getByText(zeroUpdated).waitFor({ timeout: 120_000 });
 }
 
-async function catalogCount() {
-  const entries: { archived: boolean }[] = await Bun.file(
+async function publishedCatalog() {
+  const entries: { archived: boolean; slug: string }[] = await Bun.file(
     join(out, "shelf/manifest.json")
   ).json();
-  return entries.filter((entry) => !entry.archived).length;
+  return entries.filter((entry) => !entry.archived);
 }
 
 async function waitForShelfCount(page: Page, expected: number) {
   await page.waitForFunction(
-    (count) =>
-      document.querySelectorAll('section[aria-label="Offline reading"] li')
-        .length === count,
+    (count) => {
+      const links = document.querySelectorAll<HTMLAnchorElement>(
+        'section[aria-label="Offline reading"] li a[href^="/articles/"]'
+      );
+      return new Set(Array.from(links, (link) => link.href)).size === count;
+    },
     expected,
     { timeout: 240_000 }
   );
 }
 
 async function importSite(page: Page) {
-  const count = await catalogCount();
+  const count = (await publishedCatalog()).length;
   const region = page.getByRole("region", { name: "Offline reading" });
   await chooseBundle(region, join(out, "offline/howardism-full.howardism"));
   await region
@@ -161,7 +164,7 @@ try {
     await page
       .getByText("No articles saved offline yet.", { exact: true })
       .waitFor();
-    const total = await catalogCount();
+    const total = (await publishedCatalog()).length;
     await saveAndSync(page, new URL(href, server.url), total);
     await page.goto(new URL(path, server.url).href);
     page.on("request", (request) => {
@@ -184,6 +187,18 @@ try {
     );
     const shelf = await page.goto(new URL("/shelf/", server.url).href);
     assert.ok(shelf?.fromServiceWorker() && shelf.ok());
+    const published = new Set(
+      (await publishedCatalog()).map(({ slug }) => slug)
+    );
+    const issue = history.releases.find(({ new: added, revised }) =>
+      [...added, ...revised].some((slug) => published.has(slug))
+    )?.no;
+    if (issue !== undefined) {
+      await page
+        .getByRole("button", { name: `Remove Issue ${issue}`, exact: true })
+        .waitFor();
+    }
+    await waitForShelfCount(page, total);
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "Export shelf" }).click(),
