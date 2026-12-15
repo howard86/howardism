@@ -3,10 +3,15 @@ import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import {
   clearReadingData,
   getHistory,
+  getHistoryForExport,
+  getProgressForExport,
   getSaved,
+  getSavedForExport,
   getSavedSlugSet,
   isSaved,
   mergeReadingHistory,
+  mergeReadingProgress,
+  mergeSavedList,
   perSlugKey,
   recordProgress,
   removeFromHistory,
@@ -328,5 +333,89 @@ describe("reading-store clearReadingData", () => {
     expect(localStorage.getItem(perSlugKey("alpha"))).toBeNull();
     expect(localStorage.getItem(perSlugKey("gamma"))).toBeNull();
     expect(localStorage.getItem("howardism:tweaks")).not.toBeNull();
+  });
+});
+
+describe("reading-store export and merge", () => {
+  it("reads the saved list, history and positions for export", () => {
+    localStorage.setItem(
+      SAVED_KEY,
+      JSON.stringify([
+        { slug: "alpha", savedAt: 5 },
+        { slug: "alpha", savedAt: 4 },
+        { slug: "Bad Slug", savedAt: 3 },
+      ])
+    );
+    localStorage.setItem(
+      HISTORY_KEY,
+      JSON.stringify([{ slug: "alpha", pct: 0.5, lastReadAt: 9 }])
+    );
+    localStorage.setItem(
+      perSlugKey("alpha"),
+      JSON.stringify({ headingId: "intro", pct: 0.5 })
+    );
+    localStorage.setItem(perSlugKey("beta"), "not json");
+    expect(getSavedForExport()).toEqual([{ slug: "alpha", savedAt: 5 }]);
+    expect(getHistoryForExport()).toEqual([
+      { slug: "alpha", pct: 0.5, lastReadAt: 9, firstReadAt: 9 },
+    ]);
+    expect(getProgressForExport()).toEqual({
+      alpha: { headingId: "intro", pct: 0.5 },
+    });
+  });
+
+  it("skips a corrupt position without dropping the rest", () => {
+    localStorage.setItem(perSlugKey("alpha"), "not json");
+    localStorage.setItem(
+      perSlugKey("beta"),
+      JSON.stringify({ headingId: "intro", pct: 0.5 })
+    );
+    expect(getProgressForExport()).toEqual({
+      beta: { headingId: "intro", pct: 0.5 },
+    });
+  });
+
+  it("unions the saved list and keeps the newest savedAt", () => {
+    localStorage.setItem(
+      SAVED_KEY,
+      JSON.stringify([
+        { slug: "alpha", savedAt: 10 },
+        { slug: "beta", savedAt: 1 },
+      ])
+    );
+    const added = mergeSavedList([
+      { slug: "alpha", savedAt: 5 },
+      { slug: "beta", savedAt: 7 },
+      { slug: "gamma", savedAt: 20 },
+      { slug: "future", savedAt: Date.now() + 10 * 60 * 1000 },
+      "junk",
+    ]);
+    expect(added).toBe(1);
+    expect(getSaved()).toEqual([
+      { slug: "gamma", savedAt: 20 },
+      { slug: "alpha", savedAt: 10 },
+      { slug: "beta", savedAt: 7 },
+    ]);
+    expect(isSaved("gamma")).toBe(true);
+    expect(mergeSavedList([{ slug: "alpha", savedAt: 1 }])).toBe(0);
+    expect(mergeSavedList(null)).toBe(0);
+  });
+
+  it("keeps the local position and adds only missing ones", () => {
+    localStorage.setItem(
+      perSlugKey("alpha"),
+      JSON.stringify({ headingId: "local", pct: 0.3 })
+    );
+    const added = mergeReadingProgress({
+      alpha: { headingId: "remote", pct: 0.9 },
+      beta: { headingId: "intro", pct: 0.5 },
+      "Bad Slug": { headingId: "intro", pct: 0.5 },
+      gamma: { headingId: "", pct: 0.5 },
+    });
+    expect(added).toBe(1);
+    expect(getProgressForExport()).toEqual({
+      alpha: { headingId: "local", pct: 0.3 },
+      beta: { headingId: "intro", pct: 0.5 },
+    });
   });
 });

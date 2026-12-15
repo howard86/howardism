@@ -7,6 +7,13 @@
  * `@howardism/article-contract`.
  */
 
+import type { ResumePosition } from "@howardism/article-contract/offline";
+import {
+  ReadingEntrySchema,
+  ResumePositionSchema,
+  SavedEntrySchema,
+} from "@howardism/article-contract/offline";
+
 /** Per-slug resume-progress key prefix (shared with the resume chip). */
 const PER_SLUG_PREFIX = "howardism:reading:";
 /** History index key. Distinct from the per-slug prefix (no trailing colon). */
@@ -86,6 +93,11 @@ function isSavedEntry(value: unknown): value is SavedEntry {
   }
   const entry = value as Record<string, unknown>;
   return typeof entry.slug === "string" && typeof entry.savedAt === "number";
+}
+
+function parseSavedEntry(value: unknown): SavedEntry | undefined {
+  const parsed = SavedEntrySchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /**
@@ -219,6 +231,124 @@ export function mergeReadingHistory(history: unknown): void {
   localStorage.setItem(HISTORY_KEY, JSON.stringify(merged));
   historyCache = merged;
   notifyReadingStore();
+}
+
+/**
+ * Rows from the history list that pass the bundle schema, for export.
+ * Anything else was already dropped by `getHistory`.
+ */
+export function getHistoryForExport(): ReadingEntry[] {
+  return getHistory().flatMap((entry) => {
+    const parsed = ReadingEntrySchema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+/** The saved list as the bundle schema accepts it, newest first. */
+export function getSavedForExport(): SavedEntry[] {
+  const seen = new Set<string>();
+  return getSaved().flatMap((entry) => {
+    const parsed = parseSavedEntry(entry);
+    if (!parsed || seen.has(parsed.slug)) {
+      return [];
+    }
+    seen.add(parsed.slug);
+    return [parsed];
+  });
+}
+
+/** Per-slug resume positions written by the article reader, keyed by slug. */
+export function getProgressForExport(): Record<string, ResumePosition> {
+  const progress: Record<string, ResumePosition> = {};
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(PER_SLUG_PREFIX)) {
+        continue;
+      }
+      const slug = key.slice(PER_SLUG_PREFIX.length);
+      const position = ResumePositionSchema.safeParse(
+        parseStoredJson(localStorage.getItem(key))
+      );
+      if (ARTICLE_SLUG.test(slug) && position.success) {
+        progress[slug] = position.data;
+      }
+    }
+  } catch {
+    // ignore storage errors (private mode)
+  }
+  return progress;
+}
+
+/** A corrupt row is skipped rather than ending the export loop. */
+function parseStoredJson(raw: string | null): unknown {
+  try {
+    return JSON.parse(raw ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Merge an imported saved list: union by slug, keeping the newest `savedAt`.
+ * Returns how many articles were newly saved.
+ */
+export function mergeSavedList(saved: unknown): number {
+  if (!Array.isArray(saved)) {
+    return 0;
+  }
+  const local = new Map(getSaved().map((entry) => [entry.slug, entry]));
+  const futureLimit = Date.now() + IMPORT_CLOCK_SKEW_MS;
+  let added = 0;
+  let changed = false;
+  for (const value of saved) {
+    const imported = parseSavedEntry(value);
+    if (!imported || imported.savedAt > futureLimit) {
+      continue;
+    }
+    const current = local.get(imported.slug);
+    if (!current || imported.savedAt > current.savedAt) {
+      local.set(imported.slug, imported);
+      changed = true;
+      added += Number(!current);
+    }
+  }
+  if (!changed) {
+    return 0;
+  }
+  const merged = [...local.values()].sort(
+    (left, right) => right.savedAt - left.savedAt
+  );
+  savedCache = merged;
+  savedSlugSetCache = new Set(merged.map((entry) => entry.slug));
+  localStorage.setItem(SAVED_KEY, JSON.stringify(merged));
+  notifyReadingStore();
+  return added;
+}
+
+/**
+ * Merge imported resume positions. A position carries no timestamp, so the
+ * local one always wins; only slugs without a local position are added.
+ * Returns how many were added.
+ */
+export function mergeReadingProgress(progress: unknown): number {
+  if (typeof progress !== "object" || progress === null) {
+    return 0;
+  }
+  const local = getProgressForExport();
+  let added = 0;
+  for (const [slug, value] of Object.entries(progress)) {
+    const position = ResumePositionSchema.safeParse(value);
+    if (
+      !(ARTICLE_SLUG.test(slug) && position.success) ||
+      Object.hasOwn(local, slug)
+    ) {
+      continue;
+    }
+    localStorage.setItem(perSlugKey(slug), JSON.stringify(position.data));
+    added += 1;
+  }
+  return added;
 }
 
 /**
