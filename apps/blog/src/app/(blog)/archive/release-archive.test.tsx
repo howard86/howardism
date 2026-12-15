@@ -161,7 +161,7 @@ describe("release archive", () => {
         controller: { scriptURL: `${location.origin}${OFFLINE_WORKER_PATH}` },
       }),
     });
-    const save = spyOn(offlineStore, "saveOfflineMany").mockResolvedValue();
+    const save = spyOn(offlineStore, "saveOfflineMany").mockResolvedValue({});
     spyOn(offlineStore, "listOffline").mockResolvedValue([]);
     const { container } = render(archive().children);
     const older = container.querySelector<HTMLElement>(

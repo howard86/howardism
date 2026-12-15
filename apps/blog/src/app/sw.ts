@@ -1,14 +1,17 @@
 /// <reference lib="webworker" />
 
 import { offlineKeys } from "@/lib/offline-keys";
-import { offlineResponse, syncOffline } from "@/lib/offline-store";
+import type { OfflineProgress } from "@/lib/offline-store";
+import { offlineResponse, syncOfflineWithReport } from "@/lib/offline-store";
 import type {
   OfflineWorkerMessage,
+  OfflineWorkerProgress,
   OfflineWorkerUpdate,
 } from "@/lib/offline-worker";
 import {
   articleSlug,
   OFFLINE_EVENT,
+  OFFLINE_PROGRESS,
   offlineRequest,
   respondOffline,
 } from "@/lib/offline-worker";
@@ -36,26 +39,57 @@ const shellName = crypto.subtle
   );
 
 let refreshing: Promise<void> | undefined;
+let refreshAgain = false;
 
-async function notifyClients(updated: number): Promise<void> {
+async function broadcast(
+  message: OfflineWorkerProgress | OfflineWorkerUpdate
+): Promise<void> {
   const clients = await worker.clients.matchAll({ type: "window" });
   for (const client of clients) {
-    client.postMessage({
-      type: OFFLINE_EVENT,
-      updated,
-    } satisfies OfflineWorkerUpdate);
+    client.postMessage(message);
   }
 }
 
-function refresh(): Promise<void> {
-  refreshing ??= syncOffline()
-    .then(notifyClients)
-    .catch((error: unknown) => {
-      console.warn("Could not refresh offline articles", error);
+function refreshOnce(): Promise<void> {
+  // Progress posts queue up so none lands after the final update.
+  let posted: Promise<void> = Promise.resolve();
+  const onProgress = ({ done, total }: OfflineProgress) => {
+    posted = posted
+      .then(() => broadcast({ done, total, type: OFFLINE_PROGRESS }))
+      .catch(() => undefined);
+  };
+  return syncOfflineWithReport({ onProgress })
+    .then(async ({ paused, updated }) => {
+      await posted;
+      await broadcast({ paused, type: OFFLINE_EVENT, updated });
     })
-    .finally(() => {
-      refreshing = undefined;
+    .catch(async (error: unknown) => {
+      console.warn("Could not refresh offline articles", error);
+      // Let open pages drop a progress bar that will never finish.
+      try {
+        await posted;
+        await broadcast({ type: OFFLINE_EVENT, updated: 0 });
+      } catch {
+        // The pages are gone, so there is nobody to tell.
+      }
     });
+}
+
+async function refreshQueued(): Promise<void> {
+  refreshAgain = false;
+  await refreshOnce();
+  if (refreshAgain) {
+    await refreshQueued();
+  }
+}
+
+function refresh(afterCurrent: boolean): Promise<void> {
+  if (refreshing && afterCurrent) {
+    refreshAgain = true;
+  }
+  refreshing ??= refreshQueued().finally(() => {
+    refreshing = undefined;
+  });
   return refreshing;
 }
 
@@ -136,6 +170,6 @@ worker.addEventListener("fetch", (event) => {
 worker.addEventListener("message", (event) => {
   const message = event.data as OfflineWorkerMessage | null;
   if (enabled && message?.type === "refresh") {
-    event.waitUntil(refresh());
+    event.waitUntil(refresh(message.afterCurrent === true));
   }
 });

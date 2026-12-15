@@ -17,12 +17,16 @@ import { sha256 } from "@howardism/article-contract/offline";
 import { offlineKeys } from "./offline-keys";
 import {
   exportOffline,
+  getOfflinePolicy,
   importOffline,
   listOffline,
   offlineResponse,
+  removeOffline,
   saveOffline,
   saveOfflineMany,
+  setKeepAll,
   syncOffline,
+  syncOfflineWithReport,
 } from "./offline-store";
 import { offlineRequest, respondOffline } from "./offline-worker";
 
@@ -33,6 +37,8 @@ const english = "/articles/first/index.html";
 const chinese = "/zh-TW/articles/first/index.html";
 const flight = "/articles/first/__next._tree.txt";
 const second = "/articles/second/index.html";
+const third = "/articles/third/index.html";
+const statePath = `${origin}/offline/.reader/state`;
 const image = "/assets/first.png";
 const otherImage = "/assets/second.png";
 const script = "/_next/static/chunks/reader.js";
@@ -228,6 +234,11 @@ async function sign(
   return { manifest: text, signature: new Uint8Array(signature).toBase64() };
 }
 
+// Saving turns keep-all on by default; these scenarios exercise manual saves.
+function manualOnly() {
+  return setKeepAll(false);
+}
+
 function packing(bundle: ReaderBundle): Promise<Blob> {
   const json = new Blob([JSON.stringify(bundle)]);
   return new Response(
@@ -250,7 +261,7 @@ function selected(slug: string) {
   });
 }
 
-async function monthBundle(): Promise<ReaderBundle> {
+async function monthBundle(createdAt = firstDate): Promise<ReaderBundle> {
   const subset = selected("first");
   const results = await Promise.all(
     subset.map(async ([path, text]) => [
@@ -260,13 +271,14 @@ async function monthBundle(): Promise<ReaderBundle> {
   );
   return {
     history: ["first"],
-    manifests: [await sign(subset, firstDate, "month:2026-10")],
+    manifests: [await sign(subset, createdAt, "month:2026-10")],
     objects: Object.fromEntries(results),
     version: 1,
   };
 }
 
 it("round trips a complete signed subset with both locales and just its images", async () => {
+  await manualOnly();
   const largeText = `中\\"${"section".repeat(30_000)}`;
   resources.set(english, largeText);
   index = await sign(resources);
@@ -282,13 +294,18 @@ it("round trips a complete signed subset with both locales and just its images",
   expect(Object.keys(bundle.objects)).toHaveLength(selected("first").length);
   entries.clear();
   requests.length = 0;
-  expect(await importOffline(exported)).toEqual({ history, updated: 1 });
+  expect(await importOffline(exported)).toEqual({
+    history,
+    keepAllEnabled: true,
+    updated: 1,
+  });
   expect(await importOffline(exported)).toEqual({ history, updated: 0 });
   expect(await (await offlineResponse(english))?.text()).toBe(largeText);
   expect(requests).toHaveLength(0);
 });
 
 it("imports the same monthly bundle twice without network or duplicate objects", async () => {
+  await manualOnly();
   const { history, manifests, objects, version } = await monthBundle();
   const bundle = await packing({ history, objects, manifests, version });
   expect(await importOffline(bundle)).toEqual({ history, updated: 1 });
@@ -299,6 +316,7 @@ it("imports the same monthly bundle twice without network or duplicate objects",
 });
 
 it("counts a saved map after sync adds the canonical page to a redirect-only bundle", async () => {
+  await manualOnly();
   resources.set(
     mapRedirect,
     '<meta http-equiv="refresh" content="0; url=/articles/domain/agent-systems/">'
@@ -369,6 +387,7 @@ it("rejects a tampered signature, tampered object, unknown object and partial ar
 });
 
 it("archives disappeared articles, keeps their bytes and preserves the archive on export", async () => {
+  await manualOnly();
   index = await sign(resources);
   await saveOfflineMany(["first", "second"]);
   index = await sign(selected("second"), laterDate);
@@ -380,11 +399,16 @@ it("archives disappeared articles, keeps their bytes and preserves the archive o
   expect(await (await offlineResponse(english))?.text()).toBe("English");
   const exported = await exportOffline(null);
   entries.clear();
-  expect(await importOffline(exported)).toEqual({ history: null, updated: 2 });
+  expect(await importOffline(exported)).toEqual({
+    history: null,
+    keepAllEnabled: true,
+    updated: 2,
+  });
   expect(await listOffline()).toContainEqual({ archived: true, slug: "first" });
 });
 
 it("syncs just the changed objects and bypasses the worker with their signed hashes", async () => {
+  await manualOnly();
   index = await sign(resources);
   await saveOffline("first");
   requests.length = 0;
@@ -403,6 +427,7 @@ it("syncs just the changed objects and bypasses the worker with their signed has
 });
 
 it("imports a verified older article without network even with a known newer site", async () => {
+  await manualOnly();
   const stale = await packing(await monthBundle());
   resources.set(english, "New English");
   index = await sign(resources, laterDate);
@@ -428,6 +453,7 @@ it("imports a verified older article without network even with a known newer sit
 });
 
 it("imports an older article offline and updates it on the next online sync", async () => {
+  await manualOnly();
   const stale = await packing(await monthBundle());
   resources.set(english, "New English");
   index = await sign(resources, laterDate);
@@ -458,6 +484,7 @@ it("imports an older article offline and updates it on the next online sync", as
 });
 
 it("downloads from the live catalog after importing a newer site manifest", async () => {
+  await manualOnly();
   index = await sign(resources);
   const upcoming = new Map(resources);
   upcoming.set(second, "Second article in the next deploy");
@@ -480,6 +507,7 @@ it("downloads from the live catalog after importing a newer site manifest", asyn
 });
 
 it("clears the archived badge when an imported site catalog republishes a saved article", async () => {
+  await manualOnly();
   index = await sign(resources);
   await saveOffline("first");
   index = await sign(selected("second"), laterDate);
@@ -503,6 +531,7 @@ it("clears the archived badge when an imported site catalog republishes a saved 
 });
 
 it("keeps the old snapshot after bad network bytes or a failed metadata write", async () => {
+  await manualOnly();
   index = await sign(resources);
   await saveOffline("first");
   resources.set(english, "New English");
@@ -657,6 +686,7 @@ it("hides retired signatures immediately and recovers saved slugs from a newly s
 });
 
 it("refreshes current articles while preserving archived shared assets across export and import", async () => {
+  await manualOnly();
   index = await sign(resources);
   await saveOfflineMany(["first", "second"]);
   resources.delete(english);
@@ -671,7 +701,11 @@ it("refreshes current articles while preserving archived shared assets across ex
   expect(await syncOffline()).toBe(1);
   const exported = await exportOffline(null);
   entries.clear();
-  expect(await importOffline(exported)).toEqual({ history: null, updated: 2 });
+  expect(await importOffline(exported)).toEqual({
+    history: null,
+    keepAllEnabled: true,
+    updated: 2,
+  });
   const forArticle = (slug: string) =>
     offlineResponse(script, () => Promise.resolve(slug));
   expect(await (await forArticle("first"))?.text()).toBe("shared script");
@@ -686,6 +720,7 @@ it("refreshes current articles while preserving archived shared assets across ex
 });
 
 it("prunes replaced objects and keeps an imported article after a failed refresh", async () => {
+  await manualOnly();
   const stale = await packing(await monthBundle());
   index = await sign(resources);
   await saveOffline("second");
@@ -738,6 +773,7 @@ it("requires a verified manifest for history-only bundles", async () => {
 });
 
 it("selects one article and its shared files from a 10,000-entry signed index", async () => {
+  await manualOnly();
   for (let entry = resources.size; entry < 10_000; entry += 1) {
     resources.set(
       `/articles/${["sample", entry].join("-")}/index.html`,
@@ -759,4 +795,230 @@ it("selects one article and its shared files from a 10,000-entry signed index", 
   console.log(
     `10,000 files: save ${saveMs.toFixed(1)} ms, unchanged sync ${syncMs.toFixed(1)} ms`
   );
+});
+
+function storedState(): Record<string, unknown> {
+  return JSON.parse(new TextDecoder().decode(entries.get(statePath)?.body));
+}
+
+function replaceState(state: Record<string, unknown>) {
+  entries.set(statePath, {
+    body: encoder.encode(JSON.stringify(state)).buffer as ArrayBuffer,
+    headers: new Headers({ ETag: crypto.randomUUID() }),
+  });
+}
+
+async function publishThird() {
+  resources.set(third, "Third");
+  index = await sign(resources, laterDate);
+}
+
+it("keeps every issue after the first save and reports the switch once", async () => {
+  index = await sign(resources);
+  expect(await getOfflinePolicy()).toEqual({ keepAll: false });
+  expect(await saveOffline("first")).toEqual({ keepAllEnabled: true });
+  expect(await getOfflinePolicy()).toEqual({ keepAll: true });
+  expect(await saveOffline("second")).toEqual({});
+  expect(storedState().policy).toEqual({
+    excluded: [],
+    explicit: false,
+    keepAll: true,
+  });
+});
+
+it("keeps the setting off when the save fails", async () => {
+  index = await sign(resources);
+  await expect(saveOffline("missing")).rejects.toThrow("unavailable");
+  resources.set(english, "Bad network");
+  await expect(saveOffline("first")).rejects.toThrow("Invalid offline file");
+  failMetadata = true;
+  resources.set(english, "English");
+  await expect(saveOffline("first")).rejects.toThrow("Metadata write failed");
+  expect(await getOfflinePolicy()).toEqual({ keepAll: false });
+});
+
+it("keeps the setting on an explicit choice and leaves saved articles alone", async () => {
+  index = await sign(resources);
+  await saveOffline("first");
+  await setKeepAll(false);
+  expect(await getOfflinePolicy()).toEqual({ keepAll: false });
+  expect(await listOffline()).toEqual([{ archived: false, slug: "first" }]);
+  expect(await saveOffline("second")).toEqual({});
+  expect(await getOfflinePolicy()).toEqual({ keepAll: false });
+  await setKeepAll(true);
+  expect(await getOfflinePolicy()).toEqual({ keepAll: true });
+});
+
+it("turns keep-all on after the first import that commits", async () => {
+  const bundle = await packing(await monthBundle());
+  expect(await importOffline(bundle)).toMatchObject({ keepAllEnabled: true });
+  expect(await getOfflinePolicy()).toEqual({ keepAll: true });
+  expect(await importOffline(bundle)).toEqual({
+    history: ["first"],
+    updated: 0,
+  });
+  await setKeepAll(false);
+  const newer = await packing(await monthBundle(laterDate));
+  expect(await importOffline(newer)).toEqual({
+    history: ["first"],
+    updated: 0,
+  });
+  expect(await getOfflinePolicy()).toEqual({ keepAll: false });
+});
+
+it("loads state saved without a policy as off", async () => {
+  index = await sign(resources);
+  await saveOffline("first");
+  const { policy: _policy, ...legacy } = storedState();
+  replaceState(legacy);
+  expect(await getOfflinePolicy()).toEqual({ keepAll: false });
+  expect(await listOffline()).toEqual([{ archived: false, slug: "first" }]);
+  replaceState({ ...legacy, policy: { keepAll: "yes", excluded: [1, "a"] } });
+  expect(await getOfflinePolicy()).toEqual({ keepAll: false });
+  expect(await saveOffline("second")).toEqual({ keepAllEnabled: true });
+});
+
+it("pulls new site articles on sync and keeps archived ones", async () => {
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+  resources.delete(english);
+  resources.delete(chinese);
+  resources.delete(flight);
+  resources.delete(image);
+  await publishThird();
+  requests.length = 0;
+  expect(await syncOffline()).toBe(1);
+  expect(requests.map(({ pathname }) => pathname)).toContain(third);
+  expect(await listOffline()).toEqual([
+    { archived: true, slug: "first" },
+    { archived: false, slug: "second" },
+    { archived: false, slug: "third" },
+  ]);
+  expect(await (await offlineResponse(third))?.text()).toBe("Third");
+  expect(await (await offlineResponse(english))?.text()).toBe("English");
+});
+
+it("skips new articles while Data Saver is on and resumes without it", async () => {
+  index = await sign(resources);
+  await saveOffline("first");
+  await publishThird();
+  Object.assign(navigator, { connection: { saveData: true } });
+  requests.length = 0;
+  expect(await syncOfflineWithReport()).toEqual({ paused: true, updated: 0 });
+  expect(requests.map(({ pathname }) => pathname)).toEqual([
+    "/offline/index.json",
+  ]);
+  expect(await listOffline()).toEqual([{ archived: false, slug: "first" }]);
+  Object.assign(navigator, { connection: { saveData: false } });
+  expect(await syncOfflineWithReport()).toEqual({ paused: false, updated: 2 });
+  expect(await listOffline()).toEqual([
+    { archived: false, slug: "first" },
+    { archived: false, slug: "second" },
+    { archived: false, slug: "third" },
+  ]);
+});
+
+function addCatalogArticles() {
+  for (let number = 0; number < 32; number += 1) {
+    resources.set(`/articles/extra-${number}/index.html`, `Extra ${number}`);
+  }
+}
+
+it("preserves saved updates and completed batches when a new download fails", async () => {
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+  resources.set(english, "Updated English");
+  addCatalogArticles();
+  index = await sign(resources, laterDate);
+  const broken = "/articles/extra-31/index.html";
+  resources.delete(broken);
+
+  await expect(syncOffline()).rejects.toThrow("Offline file request failed");
+  expect(await (await offlineResponse(english))?.text()).toBe(
+    "Updated English"
+  );
+  expect(await offlineResponse("/articles/extra-0/index.html")).toBeDefined();
+  expect(await offlineResponse(broken)).toBeUndefined();
+
+  resources.set(broken, "Extra 31");
+  expect(await syncOffline()).toBeGreaterThan(0);
+  expect(await (await offlineResponse(broken))?.text()).toBe("Extra 31");
+});
+
+it("stops requesting new articles after keep-all is disabled during a batch", async () => {
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+  addCatalogArticles();
+  index = await sign(resources, laterDate);
+  const fetchArticle = network.getMockImplementation();
+  let disable: Promise<void> | undefined;
+  network.mockImplementation(
+    Object.assign(
+      (input: URL | RequestInfo, init?: RequestInit) => {
+        if (String(input).includes("/articles/extra-")) {
+          disable ??= setKeepAll(false);
+        }
+        if (!fetchArticle) {
+          throw new Error("Missing fetch stub");
+        }
+        return fetchArticle(input, init);
+      },
+      { preconnect: globalThis.fetch.preconnect }
+    )
+  );
+
+  const { updated } = await syncOfflineWithReport();
+  await disable;
+  expect(await getOfflinePolicy()).toEqual({ keepAll: false });
+  expect(updated).toBeGreaterThan(0);
+  expect(updated).toBeLessThan(32);
+  expect(requests.map(({ pathname }) => pathname)).not.toContain(
+    "/articles/extra-31/index.html"
+  );
+});
+
+it("removes articles, prunes their objects and keeps them off on sync", async () => {
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+  const stored = entries.size;
+  await removeOffline(["second"]);
+  expect(await listOffline()).toEqual([{ archived: false, slug: "first" }]);
+  expect(await offlineResponse(second)).toBeUndefined();
+  expect(await offlineResponse(otherImage)).toBeUndefined();
+  expect(await (await offlineResponse(english))?.text()).toBe("English");
+  expect(entries.size).toBeLessThan(stored);
+  expect(storedState().policy).toMatchObject({ excluded: ["second"] });
+
+  requests.length = 0;
+  expect(await syncOffline()).toBe(0);
+  expect(requests.map(({ pathname }) => pathname)).toEqual([
+    "/offline/index.json",
+  ]);
+  expect(await listOffline()).toEqual([{ archived: false, slug: "first" }]);
+
+  await saveOffline("second");
+  expect(storedState().policy).toMatchObject({ excluded: [] });
+  expect(await listOffline()).toHaveLength(2);
+});
+
+it("does not exclude removed articles while keep-all is off", async () => {
+  index = await sign(resources);
+  await saveOfflineMany(["first", "second"]);
+  await setKeepAll(false);
+  await removeOffline(["second"]);
+  expect(storedState().policy).toMatchObject({ excluded: [], keepAll: false });
+});
+
+it("reports download progress in bytes ending at the total", async () => {
+  index = await sign(resources);
+  const progress: { done: number; total: number }[] = [];
+  await saveOfflineMany(["first"], {
+    onProgress: (next) => progress.push(next),
+  });
+  const total = selected("first").reduce(
+    (sum, [, text]) => sum + encoder.encode(text).length,
+    0
+  );
+  expect(progress.at(-1)).toEqual({ done: total, total });
+  expect(progress.length).toBeGreaterThan(0);
 });

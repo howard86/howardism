@@ -14,8 +14,19 @@ import {
   requestOfflinePersistence,
   useOfflineCryptoSupport,
 } from "@/components/offline-actions";
-import { exportOffline, listOffline } from "@/lib/offline-store";
-import { OFFLINE_EVENT } from "@/lib/offline-worker";
+import type { OfflineProgress } from "@/lib/offline-store";
+import {
+  exportOffline,
+  getOfflinePolicy,
+  listOffline,
+  removeOffline,
+  setKeepAll,
+} from "@/lib/offline-store";
+import {
+  OFFLINE_EVENT,
+  OFFLINE_PROGRESS,
+  requestKeepAllSync,
+} from "@/lib/offline-worker";
 import { getHistory } from "@/lib/reading-store";
 import { requestShelfManifest, useShelfManifest } from "@/lib/shelf-manifest";
 
@@ -25,12 +36,18 @@ type OfflineEntries = Awaited<ReturnType<typeof listOffline>>;
 interface OfflineSnapshot {
   entries: OfflineEntries | null;
   failed: boolean;
+  keepAll: boolean | null;
+  paused: boolean;
+  progress: OfflineProgress | null;
   syncMessage: string;
 }
 
 const INITIAL: OfflineSnapshot = {
   entries: null,
   failed: false,
+  keepAll: null,
+  paused: false,
+  progress: null,
   syncMessage: "",
 };
 let snapshot = INITIAL;
@@ -47,10 +64,23 @@ function publish(next: OfflineSnapshot): void {
 function refreshOfflineList(): void {
   latestRequest += 1;
   const request = latestRequest;
-  listOffline()
-    .then((entries) => {
+  // The toggle is secondary, so a policy read failure must not hide the list.
+  Promise.all([
+    listOffline(),
+    getOfflinePolicy().then(
+      ({ keepAll }) => keepAll,
+      () => null
+    ),
+  ])
+    .then(([entries, keepAll]) => {
       if (request === latestRequest) {
-        publish({ ...snapshot, entries, failed: false });
+        publish({
+          ...snapshot,
+          entries,
+          failed: false,
+          keepAll,
+          paused: keepAll === true && snapshot.paused,
+        });
       }
     })
     .catch(() => {
@@ -62,14 +92,37 @@ function refreshOfflineList(): void {
 
 function offlineChanged(event: Event): void {
   const detail: unknown = (event as CustomEvent<unknown>).detail;
-  const count =
-    typeof detail === "object" && detail !== null && "updated" in detail
-      ? detail.updated
-      : undefined;
-  if (typeof count === "number" && Number.isSafeInteger(count) && count > 0) {
-    publish({ ...snapshot, syncMessage: offlineUpdateMessage(count) });
-  }
+  const fields = typeof detail === "object" && detail !== null ? detail : {};
+  const count = "updated" in fields ? fields.updated : undefined;
+  // Only the worker reports a pause, so local changes leave it as it was.
+  const paused =
+    "paused" in fields && typeof fields.paused === "boolean"
+      ? fields.paused
+      : snapshot.paused;
+  const syncMessage =
+    typeof count === "number" && Number.isSafeInteger(count) && count > 0
+      ? offlineUpdateMessage(count)
+      : snapshot.syncMessage;
+  publish({ ...snapshot, paused, progress: null, syncMessage });
   refreshOfflineList();
+}
+
+function offlineProgressed(event: Event): void {
+  const detail: unknown = (event as CustomEvent<unknown>).detail;
+  if (
+    typeof detail === "object" &&
+    detail !== null &&
+    "done" in detail &&
+    "total" in detail &&
+    typeof detail.done === "number" &&
+    typeof detail.total === "number" &&
+    detail.total > 0
+  ) {
+    publish({
+      ...snapshot,
+      progress: { done: detail.done, total: detail.total },
+    });
+  }
 }
 
 const subscribeInactive = () => () => undefined;
@@ -78,12 +131,14 @@ function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   if (listeners.size === 1) {
     window.addEventListener(OFFLINE_EVENT, offlineChanged);
+    window.addEventListener(OFFLINE_PROGRESS, offlineProgressed);
     refreshOfflineList();
   }
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0) {
       window.removeEventListener(OFFLINE_EVENT, offlineChanged);
+      window.removeEventListener(OFFLINE_PROGRESS, offlineProgressed);
       latestRequest += 1;
       snapshot = INITIAL;
     }
@@ -104,15 +159,17 @@ function downloadShelf(blob: Blob): void {
 
 export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
   const cryptoSupported = useOfflineCryptoSupport();
-  const { entries, failed, syncMessage } = useSyncExternalStore(
-    cryptoSupported ? subscribe : subscribeInactive,
-    () => snapshot,
-    () => INITIAL
-  );
+  const { entries, failed, keepAll, paused, progress, syncMessage } =
+    useSyncExternalStore(
+      cryptoSupported ? subscribe : subscribeInactive,
+      () => snapshot,
+      () => INITIAL
+    );
   const [busy, setBusy] = useState(false);
   const [includeHistory, setIncludeHistory] = useState(true);
   const [importStatus, setImportStatus] = useState("");
   const [exportStatus, setExportStatus] = useState("");
+  const [keepAllStatus, setKeepAllStatus] = useState("");
   const status =
     cryptoSupported === false ? OFFLINE_CRYPTO_REQUIRED : importStatus;
 
@@ -138,6 +195,26 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
         setImportStatus(await importOfflineBundle(file));
       } catch (error) {
         setImportStatus(offlineImportError(error));
+      } finally {
+        setBusy(false);
+      }
+    },
+    []
+  );
+
+  const changeKeepAll = useCallback(
+    async (event: ChangeEvent<HTMLInputElement>) => {
+      const on = event.currentTarget.checked;
+      setBusy(true);
+      setKeepAllStatus("");
+      try {
+        await setKeepAll(on);
+        window.dispatchEvent(new Event(OFFLINE_EVENT));
+        if (on) {
+          requestKeepAllSync();
+        }
+      } catch {
+        setKeepAllStatus("Could not change this setting.");
       } finally {
         setBusy(false);
       }
@@ -248,6 +325,52 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
           </p>
         </div>
       </div>
+      <div className="border-border mt-6 border-t pt-4">
+        <label className="flex w-fit cursor-pointer items-center gap-2 py-2 text-sm font-medium">
+          <input
+            aria-describedby="shelf-keep-all-description"
+            checked={keepAll === true}
+            className="accent-foreground size-4"
+            disabled={busy || cryptoSupported !== true || keepAll === null}
+            onChange={changeKeepAll}
+            type="checkbox"
+          />
+          Keep every issue on this device
+        </label>
+        <p
+          className="text-muted-foreground max-w-[60ch] text-sm leading-relaxed"
+          id="shelf-keep-all-description"
+        >
+          New issues download automatically. Remove an article to keep it off
+          this device.
+        </p>
+        <p
+          aria-atomic="true"
+          className="text-foreground mt-2 text-sm font-medium empty:m-0"
+          role="status"
+        >
+          {keepAllStatus}
+        </p>
+      </div>
+      <div aria-atomic="true" className="empty:m-0" role="status">
+        {keepAll && paused ? (
+          <p className="text-muted-foreground mt-2 text-sm">
+            Paused: Data Saver is on.
+          </p>
+        ) : null}
+        {progress ? (
+          <div className="text-muted-foreground mt-2 flex items-center gap-3 text-sm">
+            <span id="shelf-progress-label">Downloading</span>
+            <progress
+              aria-labelledby="shelf-progress-label"
+              className="w-full max-w-xs"
+              max={progress.total}
+              value={Math.min(progress.done, progress.total)}
+            />
+            <span>{`${Math.round((Math.min(progress.done, progress.total) / progress.total) * 100)}%`}</span>
+          </div>
+        ) : null}
+      </div>
       <p
         aria-atomic="true"
         className="text-muted-foreground mt-2 text-sm empty:m-0"
@@ -284,6 +407,14 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
       )}
     </section>
   );
+}
+
+async function removeArticle(slug: string): Promise<void> {
+  try {
+    await removeOffline([slug]);
+  } finally {
+    window.dispatchEvent(new Event(OFFLINE_EVENT));
+  }
 }
 
 function OfflineArticles({
@@ -368,11 +499,46 @@ function OfflineArticles({
                   {title}
                 </a>
                 {archived ? <ArchivedBadge /> : null}
+                <RemoveButton slug={slug} title={title} />
               </li>
             );
           })}
         </ul>
       )}
+    </div>
+  );
+}
+
+function RemoveButton({ slug, title }: { slug: string; title: string }) {
+  const [failed, setFailed] = useState(false);
+  const [pending, setPending] = useState(false);
+  const remove = useCallback(async () => {
+    setFailed(false);
+    setPending(true);
+    try {
+      await removeArticle(slug);
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(false);
+    }
+  }, [slug]);
+  return (
+    <div className="shrink-0 text-right">
+      <button
+        aria-label={`Remove ${title}`}
+        className="text-muted-foreground hover:text-foreground min-h-11 cursor-pointer px-2 text-sm underline disabled:cursor-not-allowed"
+        disabled={pending}
+        onClick={remove}
+        type="button"
+      >
+        Remove
+      </button>
+      {failed ? (
+        <p className="text-muted-foreground text-sm" role="status">
+          Could not remove this article. Try again.
+        </p>
+      ) : null}
     </div>
   );
 }
