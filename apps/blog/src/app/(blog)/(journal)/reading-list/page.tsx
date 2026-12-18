@@ -5,8 +5,8 @@ import { journalMetadata } from "../metadata";
 
 export const metadata = journalMetadata(
   "/reading-list",
-  "Reading List",
-  "Browse sources cited in the Howardism wiki and open your Shelf for saved articles and reading history."
+  "Wiki Reading List",
+  "Find sources cited in the wiki and follow guided paths through related notes."
 );
 
 export default async function ReadingListPage() {

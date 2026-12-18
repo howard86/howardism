@@ -1,24 +1,16 @@
-import type { Metadata } from "next";
-
-import { env } from "@/config/env";
-
 import { PlatePage } from "../_shell/plate-page";
 import { getOpenQuestions } from "../articles/service";
-import { baseOpenGraph, baseTwitter, feedAlternates } from "../shared-metadata";
+import { buildPageMetadata } from "../shared-metadata";
 import { QuestionsBacklog } from "./questions-backlog";
-
-const QUESTIONS_URL = `${env.NEXT_PUBLIC_DOMAIN_NAME}/questions`;
 
 export const dynamic = "error";
 
-export const metadata: Metadata = {
-  title: "Open Questions",
+export const metadata = buildPageMetadata({
+  path: "/questions",
+  title: "Open Questions in the Wiki",
   description:
-    "The live worklist: unanswered questions harvested from every concept in the Howardism wiki, searchable and filterable by triage and domain.",
-  alternates: { canonical: QUESTIONS_URL, types: feedAlternates },
-  openGraph: { ...baseOpenGraph, url: QUESTIONS_URL },
-  twitter: baseTwitter,
-};
+    "Search unanswered questions from wiki notes, filter by domain or triage, and see where each question came from.",
+});
 
 /**
  * The shell only: the headline counts are computed here, but the backlog itself

@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { env } from "@/config/env";
+import { OG_IMAGE_SIZE } from "@/app/constants";
 import { formatDateShort } from "@/utils/time";
 
 import { PlatePage } from "../../../_shell/plate-page";
-import {
-  baseOpenGraph,
-  baseTwitter,
-  feedAlternates,
-} from "../../../shared-metadata";
+import { buildPageMetadata } from "../../../shared-metadata";
 import { ArticlesTable } from "../../articles-table";
 import { describeEntityGroup, groupEntityArticles } from "../../entity-groups";
 import { countOpenQuestionsFor, getNavigableTagSet } from "../../service";
@@ -42,14 +38,14 @@ export async function generateMetadata({
   if (!section) {
     return { title: "Not found" };
   }
-  const url = `${env.NEXT_PUBLIC_DOMAIN_NAME}/articles/tag/${section.slug}`;
-  return {
-    title: `${section.title} articles`,
+  const path = `/articles/tag/${section.slug}`;
+  const title = section.metaTitle;
+  return buildPageMetadata({
+    path,
+    title,
     description: section.metaDescription,
-    alternates: { canonical: url, types: feedAlternates },
-    openGraph: { ...baseOpenGraph, url },
-    twitter: baseTwitter,
-  };
+    image: { ...OG_IMAGE_SIZE, url: `${path}/share.png`, alt: title },
+  });
 }
 
 export default async function TagPage({ params }: TagPageProps) {

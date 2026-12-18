@@ -7,6 +7,7 @@ export interface TagSection {
   intro: string;
   /** Meta-description used for `/articles/tag/[tag]` SEO. */
   metaDescription: string;
+  metaTitle: string;
   /** URL slug used for `/articles/tag/[slug]`. */
   slug: TagSectionSlug;
   /** Set of `ArticleTag`s that compose this display section. */
@@ -31,33 +32,37 @@ export const TAG_SECTIONS: readonly TagSection[] = [
     slug: "concept",
     tags: ["Concept"],
     title: "Concept",
+    metaTitle: "Concept notes",
     intro: "Patterns, frameworks, and abstractions worth a name.",
     metaDescription:
-      "Concept articles from the Howardism wiki — patterns, frameworks, and abstractions distilled from practice.",
+      "Notes on patterns, frameworks, and ideas from AI research and engineering practice.",
   },
   {
     slug: "entity",
     tags: ["Entity"],
     title: "Entity",
+    metaTitle: "Entity profiles",
     intro: "Short profiles of people, products, and organisations.",
     metaDescription:
-      "Entity articles — short profiles of the people, products, and organisations shaping the Howardism notebook.",
+      "Profiles of the people, labs, products, and projects referenced in the Howardism wiki.",
   },
   {
     slug: "essay",
     tags: ["Essay"],
     title: "Essay",
+    metaTitle: "Essays",
     intro: "Longer-form arguments and reflections.",
     metaDescription:
-      "Essay articles — longer-form arguments and reflections from the Howardism wiki.",
+      "Long-form arguments and reflections that connect ideas across the Howardism wiki.",
   },
   {
     slug: "index",
     tags: ["Index"],
     title: "Index",
+    metaTitle: "Wiki indexes",
     intro: "Catalogs and meta-articles about the wiki itself.",
     metaDescription:
-      "Index articles — catalogs and meta-articles describing the Howardism wiki.",
+      "Catalogs and guides to the topics, collections, and structure of the Howardism wiki.",
   },
 ];
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { OG_IMAGE_SIZE } from "@/app/constants";
 import JsonLd from "@/components/json-ld";
 import { isPagesExport } from "@/config/deploy-target";
 import { env } from "@/config/env";
@@ -8,11 +9,7 @@ import { formatDateShort } from "@/utils/time";
 import { mocListingComponents } from "../../../../../../mdx-components";
 
 import { PlatePage } from "../../../_shell/plate-page";
-import {
-  baseOpenGraph,
-  baseTwitter,
-  feedAlternates,
-} from "../../../shared-metadata";
+import { buildPageMetadata } from "../../../shared-metadata";
 import { ArticlesTable } from "../../articles-table";
 import { DOMAIN_META, DOMAIN_ORDER, resolveDomain } from "../../domain-meta";
 import { OpenQuestionsSection } from "../../open-questions-section";
@@ -50,14 +47,14 @@ export async function generateMetadata({
     return { title: "Not found" };
   }
   const meta = DOMAIN_META[resolved];
-  const url = `${env.NEXT_PUBLIC_DOMAIN_NAME}/articles/domain/${resolved}`;
-  return {
-    title: `${meta.label} notes`,
+  const path = `/articles/domain/${resolved}`;
+  const title = `${meta.label} notes`;
+  return buildPageMetadata({
+    path,
+    title,
     description: meta.metaDescription,
-    alternates: { canonical: url, types: feedAlternates },
-    openGraph: { ...baseOpenGraph, url },
-    twitter: baseTwitter,
-  };
+    image: { ...OG_IMAGE_SIZE, url: `${path}/share.png`, alt: title },
+  });
 }
 
 export default async function DomainPage({ params }: DomainPageProps) {

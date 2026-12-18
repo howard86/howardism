@@ -4,8 +4,8 @@ import { journalMetadata } from "../metadata";
 
 export const metadata = journalMetadata(
   "/essays",
-  "Essays",
-  "Featured essays and the complete essay collection from the Howardism wiki."
+  "Wiki Essays",
+  "Browse featured essays and longer explorations of ideas from the wiki."
 );
 
 export default async function EssaysPage() {

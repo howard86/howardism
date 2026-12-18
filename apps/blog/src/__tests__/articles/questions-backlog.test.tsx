@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { QuestionsBacklog } from "@/app/(blog)/questions/questions-backlog";
 
@@ -27,7 +27,11 @@ function stubFetch(
   return fetch;
 }
 
-beforeEach(() => setURL("http://localhost/questions/"));
+beforeEach(() => {
+  setURL("http://localhost/questions/");
+  // The page can also have a document-level live region from the UI SDK.
+  render(<div aria-live="polite" role="status" />);
+});
 
 afterEach(() => {
   cleanup();
@@ -47,19 +51,20 @@ describe("QuestionsBacklog", () => {
   it("shows a loading note, then the worklist over the fetched backlog", async () => {
     setURL("http://localhost/base/questions/?q=loop#worklist");
     const fetch = stubFetch(() => Promise.resolve(Response.json(concepts)));
-    render(<QuestionsBacklog />);
-    expect(screen.getByRole("status").textContent).toBe(
+    const { container } = render(<QuestionsBacklog />);
+    const backlog = within(container);
+    expect(backlog.getByRole("status").textContent).toBe(
       "Loading the worklist…"
     );
 
-    const search = await screen.findByLabelText<HTMLInputElement>(
+    const search = await backlog.findByLabelText<HTMLInputElement>(
       "Search open questions"
     );
     expect(search.value).toBe("loop");
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0]?.[0]).toBe("/base/questions/backlog.json");
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(document.querySelectorAll("li li").length).toBeGreaterThan(0);
+    expect(backlog.queryByRole("status")).toBeNull();
+    expect(container.querySelectorAll("li li").length).toBeGreaterThan(0);
   });
 
   it("reports a failed fetch and retries from the error state", async () => {
@@ -68,17 +73,20 @@ describe("QuestionsBacklog", () => {
     ).mockImplementationOnce(() =>
       Promise.resolve(new Response(null, { status: 503 }))
     );
-    render(<QuestionsBacklog />);
-    const retry = await screen.findByRole("button", { name: "Retry worklist" });
-    expect(screen.getByRole("status").textContent).toBe(
+    const { container } = render(<QuestionsBacklog />);
+    const backlog = within(container);
+    const retry = await backlog.findByRole("button", {
+      name: "Retry worklist",
+    });
+    expect(backlog.getByRole("status").textContent).toBe(
       "The worklist failed to load."
     );
 
     fireEvent.click(retry);
-    expect(screen.getByRole("status").textContent).toBe(
+    expect(backlog.getByRole("status").textContent).toBe(
       "Loading the worklist…"
     );
-    expect(await screen.findByText("Does the loop terminate?")).toBeDefined();
+    expect(await backlog.findByText("Does the loop terminate?")).toBeDefined();
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 

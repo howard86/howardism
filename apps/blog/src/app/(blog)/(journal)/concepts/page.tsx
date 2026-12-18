@@ -4,8 +4,8 @@ import { journalMetadata } from "../metadata";
 
 export const metadata = journalMetadata(
   "/concepts",
-  "Concept Maps",
-  "Explore the Howardism wiki’s concepts by domain and follow links between notes."
+  "Concept Maps by Domain",
+  "Browse wiki concepts by domain and trace the connections between notes."
 );
 
 export default async function ConceptsPage() {

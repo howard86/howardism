@@ -25,14 +25,14 @@ export const DOMAIN_META: Record<ArticleDomain, DomainMeta> = {
       "Agent harnesses, loop engineering, and scaffolding for LLM systems.",
     color: "var(--domain-agent-systems)",
     metaDescription:
-      "Agent Systems notes — harness engineering, loop design, and the scaffolding patterns behind LLM agents from the Howardism wiki.",
+      "Wiki notes on LLM agent harnesses, control loops, and scaffolding patterns.",
   },
   "agent-security": {
     label: "Agent Security",
     blurb: "Prompt injection, agent identity, and securing autonomous agents.",
     color: "var(--domain-agent-security)",
     metaDescription:
-      "Agent Security notes — prompt injection, agent identity, zero trust, and defending autonomous agents from the Howardism wiki.",
+      "Wiki notes on prompt injection, agent identity, zero trust, and defenses for autonomous agents.",
   },
   "ai-coding-practice": {
     label: "AI Coding Practice",
@@ -40,7 +40,7 @@ export const DOMAIN_META: Record<ArticleDomain, DomainMeta> = {
       "Workflow, review discipline, and verification practice for AI-native teams.",
     color: "var(--domain-ai-coding-practice)",
     metaDescription:
-      "AI Coding Practice notes — workflow, code review, and verification discipline for AI-native engineering teams from the Howardism wiki.",
+      "Wiki notes on coding workflows, code review, and verification for engineering teams using AI.",
   },
   "evals-and-benchmarks": {
     label: "Evals & Benchmarks",
@@ -48,7 +48,7 @@ export const DOMAIN_META: Record<ArticleDomain, DomainMeta> = {
       "Benchmark design, contamination, LLM judges, and measuring capability.",
     color: "var(--domain-evals-and-benchmarks)",
     metaDescription:
-      "Evals & Benchmarks notes — benchmark design, contamination, LLM-as-judge methods, and measuring real model capability from the Howardism wiki.",
+      "Wiki notes on benchmark design, contamination, LLM judges, and measuring model capability.",
   },
   "model-capability-and-training": {
     label: "Model Capability & Training",
@@ -56,77 +56,77 @@ export const DOMAIN_META: Record<ArticleDomain, DomainMeta> = {
       "Training, scaling laws, test-time compute, and frontier capability.",
     color: "var(--domain-model-capability-and-training)",
     metaDescription:
-      "Model Capability & Training notes — training methods, scaling laws, test-time compute, and frontier model capability from the Howardism wiki.",
+      "Wiki notes on training methods, scaling laws, test-time compute, and frontier model capability.",
   },
   "alignment-and-safety": {
     label: "Alignment & Safety",
     blurb: "Alignment training, misalignment evals, and reward hacking.",
     color: "var(--domain-alignment-and-safety)",
     metaDescription:
-      "Alignment & Safety notes — alignment fine-tuning, misalignment evals, reward hacking, and model welfare from the Howardism wiki.",
+      "Wiki notes on alignment training, misalignment evaluations, reward hacking, and model welfare.",
   },
   interpretability: {
     label: "Interpretability",
     blurb: "Reading model internals: activations and the global workspace.",
     color: "var(--domain-interpretability)",
     metaDescription:
-      "Interpretability notes — reading model internals, activation monitoring, and the LLM global workspace from the Howardism wiki.",
+      "Wiki notes on interpreting model internals, monitoring activations, and global workspace theory in LLMs.",
   },
   "interaction-multimodal": {
     label: "Interaction & Multimodal",
     blurb: "Real-time, multimodal, full-duplex, and human-AI collaboration.",
     color: "var(--domain-interaction-multimodal)",
     metaDescription:
-      "Interaction & Multimodal notes — real-time multimodal models, full-duplex interfaces, and human-AI collaboration.",
+      "Wiki notes on real-time multimodal models, full-duplex interfaces, and human-AI collaboration.",
   },
   "formal-math": {
     label: "Formal Math",
     blurb: "Proof search, Lean, and verifier-driven mathematics.",
     color: "var(--domain-formal-math)",
     metaDescription:
-      "Formal Mathematics notes — LLM proof search, Lean verification, and verifier-driven mathematics from the Howardism wiki.",
+      "Wiki notes on LLM proof search, Lean verification, and verifier-driven mathematics.",
   },
   "startup-founder": {
     label: "Startup & Founder",
     blurb: "Building AI-native companies: speed, moats, and lifecycle.",
     color: "var(--domain-startup-founder)",
     metaDescription:
-      "Startup & Founder notes — building AI-native companies: speed, moats, lifecycle, and discipline from the Howardism wiki.",
+      "Wiki notes on building AI-native companies, from operating speed to competitive moats and the startup lifecycle.",
   },
   "product-org": {
     label: "Product & Org",
     blurb: "Product cadence, org design, and the AI-native team.",
     color: "var(--domain-product-org)",
     metaDescription:
-      "Product & Organization notes — product cadence, org design, and the AI-native team from the Howardism wiki.",
+      "Wiki notes on product cadence, organizational design, and how AI-native teams work.",
   },
   "ai-economics-and-labor": {
     label: "AI Economics & Labor",
     blurb: "Work, wages, org design, and the economics of AI-driven labor.",
     color: "var(--domain-ai-economics-and-labor)",
     metaDescription:
-      "AI Economics & Labor notes — how AI reshapes work, wages, organizations, and the labor market from the Howardism wiki.",
+      "Wiki notes on how AI shapes work, wages, organizations, and labor markets.",
   },
   "superintelligence-trajectory": {
     label: "Superintelligence Trajectory",
     blurb: "Recursive self-improvement, scaling limits, and the path to ASI.",
     color: "var(--domain-superintelligence-trajectory)",
     metaDescription:
-      "Superintelligence Trajectory notes — recursive self-improvement, scaling limits, and the pathways from AGI to ASI from the Howardism wiki.",
+      "Wiki notes on recursive self-improvement, scaling limits, and possible paths from AGI to superintelligence.",
   },
   entities: {
     label: "Entities",
     blurb: "Profiles of the people, labs, products, and projects.",
     color: "var(--domain-entities)",
     metaDescription:
-      "Entity profiles — the people, labs, products, and projects shaping the Howardism notebook.",
+      "Wiki profiles of the people, labs, products, and projects behind developments in AI.",
   },
   syntheses: {
     label: "Syntheses",
     blurb: "Cross-cutting essays that weave the domains together.",
     color: "var(--domain-syntheses)",
     metaDescription:
-      "Syntheses — longer-form, cross-cutting essays that weave multiple domains together from the Howardism wiki.",
+      "Long-form essays that connect ideas across multiple Howardism wiki domains.",
   },
 };
 
