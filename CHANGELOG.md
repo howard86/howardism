@@ -1,3 +1,11 @@
+# [v2.64.0](https://github.com/howard86/howardism/compare/v2.63.0...v2.64.0) (2026-12-18)
+
+## ✨ New Features
+
+- [`fa990b95`](https://github.com/howard86/howardism/commit/fa990b95) feat(shelf): storage status, issue groups and consistent offline wording (Issues: [`#1016`](https://github.com/howard86/howardism/issues/1016) [`#1016`](https://github.com/howard86/howardism/issues/1016))
+- [`c4739114`](https://github.com/howard86/howardism/commit/c4739114) feat(blog): render Fraunces share cards from a drafting sheet illustration
+- [`888c9446`](https://github.com/howard86/howardism/commit/888c9446) feat(blog): build wiki-first metadata consistently across routes and locales
+
 # [v2.63.0](https://github.com/howard86/howardism/compare/v2.62.0...v2.63.0) (2026-12-15)
 
 ## ✨ New Features
