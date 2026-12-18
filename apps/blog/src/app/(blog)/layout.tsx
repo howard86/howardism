@@ -17,11 +17,13 @@ import {
 import {
   AUTHOR_EMAIL,
   AUTHOR_NAME,
+  SITE_DEFAULT_TITLE,
   SITE_DESCRIPTION,
   SITE_NAME,
+  SITE_TITLE_TEMPLATE,
 } from "../constants";
 import { OfflineRegistration } from "../offline-registration";
-import { baseOpenGraph, baseTwitter, feedAlternates } from "./shared-metadata";
+import { buildPageMetadata } from "./shared-metadata";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -69,25 +71,23 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  ...buildPageMetadata({
+    path: "/",
+    title: SITE_DEFAULT_TITLE,
+    description: SITE_DESCRIPTION,
+    emails: AUTHOR_EMAIL,
+  }),
   metadataBase: new URL(env.NEXT_PUBLIC_DOMAIN_NAME),
   title: {
-    template: `${SITE_NAME} | %s`,
-    default: `${SITE_NAME} | Blog`,
+    template: SITE_TITLE_TEMPLATE,
+    default: SITE_DEFAULT_TITLE,
   },
-  description: SITE_DESCRIPTION,
   generator: "Next.js",
   applicationName: SITE_NAME,
   referrer: "origin-when-cross-origin",
   authors: [{ name: AUTHOR_NAME }],
   creator: AUTHOR_NAME,
   publisher: SITE_NAME,
-  openGraph: {
-    ...baseOpenGraph,
-    title: SITE_NAME,
-    url: env.NEXT_PUBLIC_DOMAIN_NAME,
-    description: SITE_DESCRIPTION,
-    emails: AUTHOR_EMAIL,
-  },
   robots: {
     index: true,
     follow: true,
@@ -103,11 +103,6 @@ export const metadata: Metadata = {
     apple: "/apple-touch-icon.png",
   },
   manifest: "/site.webmanifest",
-  twitter: baseTwitter,
-  alternates: {
-    canonical: env.NEXT_PUBLIC_DOMAIN_NAME,
-    types: feedAlternates,
-  },
 };
 
 export const viewport: Viewport = {

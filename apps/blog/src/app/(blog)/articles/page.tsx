@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
-
 import { env } from "@/config/env";
 import { formatDateShort } from "@/utils/time";
 
 import { PlatePage } from "../_shell/plate-page";
-import { baseOpenGraph, baseTwitter, feedAlternates } from "../shared-metadata";
+import { buildPageMetadata } from "../shared-metadata";
 import { groupArticlesByDomain } from "./domain-groups";
 import { FilterBar } from "./filter-bar";
 import { KindPlate } from "./kind-plate";
@@ -31,33 +29,20 @@ const VISIBLE_BY_SLUG: Record<string, number> = {
 const ZH_ARTICLES_URL = `${env.NEXT_PUBLIC_DOMAIN_NAME}/zh-TW/articles`;
 const hasZh = getTranslatedSlugs().length > 0;
 
-const ARTICLES_TITLE = "Articles";
-const ARTICLES_DESCRIPTION =
-  "Every article in the Howardism wiki, grouped by kind: concept notes, entity profiles and essays.";
-
-export const metadata: Metadata = {
-  title: ARTICLES_TITLE,
-  description: ARTICLES_DESCRIPTION,
-  alternates: {
-    canonical: ARTICLES_URL,
-    types: feedAlternates,
-    ...(hasZh && {
-      languages: {
-        en: ARTICLES_URL,
-        "zh-TW": ZH_ARTICLES_URL,
-        "x-default": ARTICLES_URL,
-      },
-    }),
-  },
-  openGraph: {
-    ...baseOpenGraph,
-    ...(hasZh && { alternateLocale: "zh_TW" }),
-    url: ARTICLES_URL,
-    title: ARTICLES_TITLE,
-    description: ARTICLES_DESCRIPTION,
-  },
-  twitter: baseTwitter,
-};
+export const metadata = buildPageMetadata({
+  path: "/articles",
+  title: "Notes and essays",
+  description:
+    "Browse the Howardism wiki by kind, from concept notes and profiles to essays and indexes.",
+  ...(hasZh && {
+    alternateLocale: "zh_TW",
+    languages: {
+      en: ARTICLES_URL,
+      "zh-TW": ZH_ARTICLES_URL,
+      "x-default": ARTICLES_URL,
+    },
+  }),
+});
 
 export default async function ArticlesIndex() {
   const [counts, visible, sections, navigable, tagIndex] = await Promise.all([

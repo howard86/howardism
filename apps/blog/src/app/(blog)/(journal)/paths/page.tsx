@@ -4,8 +4,8 @@ import { journalMetadata } from "../metadata";
 
 export const metadata = journalMetadata(
   "/paths",
-  "Reading Paths",
-  "Curated reading sequences through sections of the Howardism wiki, with notes in English and Traditional Chinese."
+  "Guided Reading Paths",
+  "Follow curated sequences through wiki notes in English and Traditional Chinese."
 );
 
 export default async function PathsPage() {

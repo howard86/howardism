@@ -86,7 +86,7 @@ describe("blog route shells", () => {
   });
 
   it("sets release archive metadata on the archive route", () => {
-    expect(archiveMetadata.title).toBe("Release archive");
+    expect(archiveMetadata.title).toBe("Wiki Release Archive");
   });
 
   it("shows the newest two issues on the homepage in release order", async () => {

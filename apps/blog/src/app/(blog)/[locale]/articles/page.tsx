@@ -1,5 +1,3 @@
-import type { Metadata } from "next";
-
 import { InternalLink } from "@/components/internal-link";
 import { env } from "@/config/env";
 import { PlatePage } from "../../_shell/plate-page";
@@ -10,11 +8,7 @@ import {
   getTranslatedArticleLinks,
   PREFIXED_LOCALES,
 } from "../../articles/service";
-import {
-  baseOpenGraph,
-  baseTwitter,
-  feedAlternates,
-} from "../../shared-metadata";
+import { buildPageMetadata } from "../../shared-metadata";
 import { plainDescription } from "./plain-description";
 
 const EN_ARTICLES_URL = `${env.NEXT_PUBLIC_DOMAIN_NAME}/articles`;
@@ -28,26 +22,19 @@ export function generateStaticParams(): { locale: string }[] {
   return PREFIXED_LOCALES.map((locale) => ({ locale }));
 }
 
-export const metadata: Metadata = {
-  title: "文章（繁體中文）",
-  description: "由 AI 從英文原文翻譯的文章。",
-  alternates: {
-    canonical: ZH_ARTICLES_URL,
-    types: feedAlternates,
-    languages: {
-      en: EN_ARTICLES_URL,
-      "zh-TW": ZH_ARTICLES_URL,
-      "x-default": EN_ARTICLES_URL,
-    },
+export const metadata = buildPageMetadata({
+  path: "/zh-TW/articles",
+  title: "筆記與隨筆",
+  description:
+    "瀏覽 Howardism 知識庫的概念筆記、人物與專案介紹，以及隨筆。繁體中文版由 AI 從英文原文翻譯。",
+  locale: "zh_TW",
+  alternateLocale: "en_GB",
+  languages: {
+    en: EN_ARTICLES_URL,
+    "zh-TW": ZH_ARTICLES_URL,
+    "x-default": EN_ARTICLES_URL,
   },
-  openGraph: {
-    ...baseOpenGraph,
-    url: ZH_ARTICLES_URL,
-    locale: "zh_TW",
-    alternateLocale: "en_GB",
-  },
-  twitter: baseTwitter,
-};
+});
 
 const DATE_FORMAT = new Intl.DateTimeFormat("zh-TW", {
   day: "numeric",

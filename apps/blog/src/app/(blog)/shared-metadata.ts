@@ -1,35 +1,79 @@
 import type { Metadata } from "next";
 
-import { PROFILE_IMAGE_NAME, SITE_NAME, TWITTER_USERNAME } from "../constants";
+import { env } from "@/config/env";
 
-// Next merges `openGraph`, `twitter` and `alternates` shallowly: a segment that
-// sets one replaces the whole object from its parent. Spread these into every
-// segment that sets them so the site-wide fields survive.
-// https://nextjs.org/docs/app/api-reference/functions/generate-metadata#merging
-export const baseOpenGraph = {
-  type: "website",
-  locale: "en_GB",
-  siteName: SITE_NAME,
-  images: [
-    {
-      url: `/${PROFILE_IMAGE_NAME}`,
-      width: 400,
-      height: 400,
-      alt: "Profile Picture",
-    },
-  ],
-} satisfies NonNullable<Metadata["openGraph"]>;
-
-// An empty images array prevents Next from copying Open Graph images into
-// Twitter tags. X can read the Open Graph image and alt text directly.
-export const baseTwitter = {
-  card: "summary_large_image",
-  site: TWITTER_USERNAME,
-  creator: TWITTER_USERNAME,
-  images: [],
-} satisfies NonNullable<Metadata["twitter"]>;
+import { DEFAULT_OG_IMAGE, SITE_NAME, TWITTER_USERNAME } from "../constants";
 
 export const feedAlternates = {
   "application/rss+xml": "/rss/feed.xml",
   "application/feed+json": "/rss/feed.json",
 } satisfies Record<string, string>;
+
+interface ShareImage {
+  alt?: string;
+  height: number;
+  url: string;
+  width: number;
+}
+
+interface PageMetadataOptions {
+  alternateLocale?: string | string[];
+  description: string;
+  emails?: string;
+  follow?: boolean;
+  image?: ShareImage;
+  languages?: Record<string, string>;
+  locale?: string;
+  noindex?: boolean;
+  path: string;
+  publishedTime?: string;
+  title: string;
+  type?: "website" | "article";
+}
+
+export function buildPageMetadata({
+  path,
+  title,
+  description,
+  type = "website",
+  locale = "en_GB",
+  alternateLocale,
+  publishedTime,
+  emails,
+  image = DEFAULT_OG_IMAGE,
+  languages,
+  noindex,
+  follow = false,
+}: PageMetadataOptions): Metadata {
+  const url = new URL(path, env.NEXT_PUBLIC_DOMAIN_NAME).href;
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: url,
+      types: feedAlternates,
+      ...(languages && { languages }),
+    },
+    ...(noindex && { robots: { index: false, follow } }),
+    openGraph: {
+      ...(type === "article" ? { type, publishedTime } : { type }),
+      url,
+      title,
+      description,
+      locale,
+      siteName: SITE_NAME,
+      ...(alternateLocale && { alternateLocale }),
+      ...(emails && { emails }),
+      images: [image],
+    },
+    twitter: {
+      card: "summary_large_image",
+      site: TWITTER_USERNAME,
+      creator: TWITTER_USERNAME,
+      title,
+      description,
+      images: [image],
+    },
+  };
+}

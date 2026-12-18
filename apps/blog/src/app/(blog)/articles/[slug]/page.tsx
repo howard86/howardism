@@ -1,11 +1,7 @@
 import type { Metadata } from "next";
 
 import { env } from "@/config/env";
-import {
-  baseOpenGraph,
-  baseTwitter,
-  feedAlternates,
-} from "../../shared-metadata";
+import { buildPageMetadata } from "../../shared-metadata";
 import { importArticleModule, renderArticle } from "../render-article";
 import {
   articleExists,
@@ -41,44 +37,32 @@ export async function generateMetadata({
     return {};
   }
   const mod = await importArticleModule(slug, "en");
-  const url = `${env.NEXT_PUBLIC_DOMAIN_NAME}/articles/${slug}`;
+  const path = `/articles/${slug}`;
+  const url = `${env.NEXT_PUBLIC_DOMAIN_NAME}${path}`;
   const translated = hasTranslation(slug);
-  const ogImage = {
-    url: mod.heroImage.src,
-    width: mod.heroImage.width,
-    height: mod.heroImage.height,
-    alt: mod.meta.imageAlt,
-  };
 
-  return {
+  return buildPageMetadata({
+    path,
     title: mod.meta.title,
     description: mod.meta.description,
-    alternates: {
-      canonical: url,
-      types: feedAlternates,
-      ...(translated && {
-        languages: {
-          en: url,
-          "zh-TW": `${env.NEXT_PUBLIC_DOMAIN_NAME}/zh-TW/articles/${slug}`,
-          "x-default": url,
-        },
-      }),
+    type: "article",
+    publishedTime: mod.meta.date,
+    noindex: isHiddenArticleSlug(slug),
+    image: {
+      url: mod.heroImage.src,
+      width: mod.heroImage.width,
+      height: mod.heroImage.height,
+      alt: mod.meta.imageAlt,
     },
-    ...(isHiddenArticleSlug(slug) && {
-      robots: { index: false, follow: false },
+    ...(translated && {
+      alternateLocale: "zh_TW",
+      languages: {
+        en: url,
+        "zh-TW": `${env.NEXT_PUBLIC_DOMAIN_NAME}/zh-TW/articles/${slug}`,
+        "x-default": url,
+      },
     }),
-    openGraph: {
-      ...baseOpenGraph,
-      ...(translated && { alternateLocale: "zh_TW" }),
-      type: "article",
-      url,
-      title: mod.meta.title,
-      description: mod.meta.description,
-      publishedTime: mod.meta.date,
-      images: [ogImage],
-    },
-    twitter: baseTwitter,
-  };
+  });
 }
 
 export default async function ArticlePage({ params }: ArticlePageProps) {

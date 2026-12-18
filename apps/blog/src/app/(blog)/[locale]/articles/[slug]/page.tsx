@@ -13,11 +13,7 @@ import {
   isHiddenArticleSlug,
   PREFIXED_LOCALES,
 } from "../../../articles/service";
-import {
-  baseOpenGraph,
-  baseTwitter,
-  feedAlternates,
-} from "../../../shared-metadata";
+import { buildPageMetadata } from "../../../shared-metadata";
 
 interface ZhArticlePageProps {
   params: Promise<{
@@ -50,40 +46,31 @@ export async function generateMetadata({
   if (!mod) {
     return {};
   }
-  const url = `${env.NEXT_PUBLIC_DOMAIN_NAME}/zh-TW/articles/${slug}`;
+  const path = `/zh-TW/articles/${slug}`;
+  const url = `${env.NEXT_PUBLIC_DOMAIN_NAME}${path}`;
   const enUrl = `${env.NEXT_PUBLIC_DOMAIN_NAME}/articles/${slug}`;
   // The share image is the EN hero; the translation carries no art of its own.
   const en = await importArticleModule(slug, "en").catch(() => null);
-  const ogImage = en && {
-    url: en.heroImage.src,
-    width: en.heroImage.width,
-    height: en.heroImage.height,
-    alt: en.meta.imageAlt,
-  };
-  return {
+  return buildPageMetadata({
+    path,
     title: mod.meta.title,
     description: mod.meta.description,
-    alternates: {
-      canonical: url,
-      types: feedAlternates,
-      languages: { en: enUrl, "zh-TW": url, "x-default": enUrl },
-    },
+    type: "article",
+    locale: "zh_TW",
+    alternateLocale: "en_GB",
+    publishedTime: mod.meta.date,
+    languages: { en: enUrl, "zh-TW": url, "x-default": enUrl },
     // A translation is indexed only when its English source is.
-    ...(isHiddenArticleSlug(slug) && {
-      robots: { index: false, follow: false },
+    noindex: isHiddenArticleSlug(slug),
+    ...(en && {
+      image: {
+        url: en.heroImage.src,
+        width: en.heroImage.width,
+        height: en.heroImage.height,
+        alt: en.meta.imageAlt,
+      },
     }),
-    openGraph: {
-      ...baseOpenGraph,
-      type: "article",
-      url,
-      locale: "zh_TW",
-      alternateLocale: "en_GB",
-      title: mod.meta.title,
-      description: mod.meta.description,
-      ...(ogImage && { images: [ogImage] }),
-    },
-    twitter: baseTwitter,
-  };
+  });
 }
 
 export default async function ZhArticlePage({ params }: ZhArticlePageProps) {

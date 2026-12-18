@@ -1,17 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { env } from "@/config/env";
 import { humanizeTag } from "@/utils/humanize-tag";
 import { taggedHref } from "@/utils/tagged-href";
 import { formatDateShort } from "@/utils/time";
 
 import { PlatePage } from "../../../_shell/plate-page";
-import {
-  baseOpenGraph,
-  baseTwitter,
-  feedAlternates,
-} from "../../../shared-metadata";
+import { buildPageMetadata } from "../../../shared-metadata";
 import { ArticlesTable } from "../../articles-table";
 import {
   countOpenQuestionsFor,
@@ -45,14 +40,11 @@ export async function generateMetadata({
     return { title: "Not found" };
   }
   const label = humanizeTag(tag);
-  const url = `${env.NEXT_PUBLIC_DOMAIN_NAME}${taggedHref(tag)}`;
-  return {
+  return buildPageMetadata({
+    path: taggedHref(tag),
     title: label,
-    description: `Articles tagged ${label} from the Howardism wiki.`,
-    alternates: { canonical: url, types: feedAlternates },
-    openGraph: { ...baseOpenGraph, url },
-    twitter: baseTwitter,
-  };
+    description: `Notes and essays tagged ${label} in the Howardism wiki.`,
+  });
 }
 
 export default async function TaggedPage({ params }: TaggedPageProps) {

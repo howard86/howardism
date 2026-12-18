@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 
 import { SaveOfflineButton } from "@/components/offline-actions";
-import { env } from "@/config/env";
 import { offlineKeys } from "@/lib/offline-keys";
 import { formatDateShort } from "@/utils/time";
 
@@ -10,21 +8,19 @@ import { PlatePage } from "../_shell/plate-page";
 import { IndexRow } from "../articles/index-row";
 import { RECENT_RELEASE_COUNT } from "../articles/release-view";
 import type { ArticleEntity } from "../articles/service";
-import { baseOpenGraph, baseTwitter, feedAlternates } from "../shared-metadata";
+import { buildPageMetadata } from "../shared-metadata";
 import { ArchiveDownload, ArchiveDownloadStatus } from "./archives-links";
 import { EditionStatus } from "./edition-status";
 import type { ArchiveRelease } from "./release-archive";
 
-const ARCHIVE_URL = `${env.NEXT_PUBLIC_DOMAIN_NAME}/archive`;
 const DESCRIPTION = "Browse the articles published or revised in each release.";
 
-export const archiveIndexMetadata: Metadata = {
-  title: "Release archive",
-  description: DESCRIPTION,
-  alternates: { canonical: ARCHIVE_URL, types: feedAlternates },
-  openGraph: { ...baseOpenGraph, url: ARCHIVE_URL },
-  twitter: baseTwitter,
-};
+export const archiveIndexMetadata = buildPageMetadata({
+  path: "/archive",
+  title: "Wiki Release Archive",
+  description:
+    "See which wiki articles each issue added or revised, and browse offline editions.",
+});
 
 type ArticleEntities = Record<string, ArticleEntity | undefined>;
 

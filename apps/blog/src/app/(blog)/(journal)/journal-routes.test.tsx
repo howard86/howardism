@@ -1,5 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { DEFAULT_OG_IMAGE, SITE_NAME, TWITTER_USERNAME } from "@/app/constants";
+
 import { getArticlesByTag } from "../articles/service";
 import ConceptDomainPage, {
   generateMetadata,
@@ -85,10 +87,15 @@ test("hub metadata carries each canonical, social description and both site feed
       title: metadata.title,
       description: metadata.description,
       url: canonical,
+      siteName: SITE_NAME,
+      locale: "en_GB",
+      images: [DEFAULT_OG_IMAGE],
     });
     expect(metadata.twitter).toMatchObject({
       card: "summary_large_image",
-      images: [],
+      site: TWITTER_USERNAME,
+      creator: TWITTER_USERNAME,
+      images: [{ url: DEFAULT_OG_IMAGE.url, alt: DEFAULT_OG_IMAGE.alt }],
     });
     expect(metadata.alternates?.types).toEqual({
       "application/rss+xml": "/rss/feed.xml",

@@ -1,27 +1,15 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { env } from "@/config/env";
-
-import { baseOpenGraph, baseTwitter, feedAlternates } from "../shared-metadata";
+import { buildPageMetadata } from "../shared-metadata";
 import { CompareLoader } from "./compare-loader";
 
-export const metadata: Metadata = {
-  title: "Compare",
-  description:
-    "Read up to three articles side by side to cross-reference them.",
-  alternates: {
-    canonical: `${env.NEXT_PUBLIC_DOMAIN_NAME}/compare`,
-    types: feedAlternates,
-  },
-  openGraph: {
-    ...baseOpenGraph,
-    url: `${env.NEXT_PUBLIC_DOMAIN_NAME}/compare`,
-  },
-  twitter: baseTwitter,
-  // URL-driven tool view, not indexable content.
-  robots: { index: false, follow: true },
-};
+export const metadata = buildPageMetadata({
+  path: "/compare",
+  title: "Compare Wiki Articles",
+  description: "Read up to three wiki articles side by side.",
+  noindex: true,
+  follow: true,
+});
 
 /**
  * Static shell: `?ids=` is resolved on the client (`CompareLoader`), so the

@@ -32,8 +32,8 @@ export async function generateMetadata({ params }: DomainPageProps) {
     domain === "uncategorized" ? "Uncategorized" : DOMAIN_META[domain].label;
   return journalMetadata(
     conceptDomainHref(domain),
-    `${label} Concept Map`,
-    `Browse ${label} concepts and their connections in the Howardism wiki.`
+    `${label} Concepts`,
+    `Explore wiki notes and their connections in the ${label} concept map.`
   );
 }
 
