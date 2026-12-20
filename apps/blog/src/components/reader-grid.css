@@ -2,6 +2,7 @@
   --reader-gap: clamp(1.25rem, 2.4vw, 2.25rem);
   --reader-rail: clamp(11rem, 15vw, 13rem);
   --reader-column: min(var(--measure), var(--container-read));
+  --reader-sticky-offset: 7rem;
   display: grid;
   grid-template-columns: minmax(0, var(--reader-column));
   gap: var(--reader-gap);
@@ -30,23 +31,199 @@
 }
 
 .reader-main {
+  min-inline-size: 0;
   font-size: 1rem;
 }
 
 .reader-main .prose {
+  --tw-prose-links: var(--article-link, var(--brand));
   overflow-wrap: anywhere;
 }
 
-.reader-main .prose h2[id] {
-  scroll-margin-block-start: 6rem;
+.reader-main .prose :where(h2, h3, h4) {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
-.reader-main .prose h2[id]:target {
-  outline: 1px solid var(--article-accent);
-  outline-offset: 0.45rem;
+.reader-main .prose :where(h2[id], h3[id]) {
+  scroll-margin-block-start: var(--reader-sticky-offset, 7rem);
+}
+
+.reader-main .prose :where(h2[id], h3[id]):target {
+  outline: 2px solid var(--article-accent);
+  outline-offset: 0.4rem;
+  border-radius: 2px;
+}
+
+@media (max-width: 39.999rem) {
+  .reader-main .prose :where(h2) {
+    margin-block: 1.1em 0.45em;
+    line-height: 1.22;
+  }
+
+  .reader-main .prose :where(h3) {
+    margin-block: 0.9em 0.3em;
+    line-height: 1.35;
+  }
+
+  .reader-main .prose .sources-disclosure {
+    margin-block: 0;
+  }
+
+  .reader-main .prose .sources-disclosure + :where(h2) {
+    margin-block-start: 0.3em;
+  }
+
+  .reader-main .prose :where(p) {
+    margin-block: 0.8em;
+  }
+
+  .reader-main .prose :where(ul, ol) {
+    margin-block: 0.9em;
+  }
+
+  .reader-main .prose :where(li) {
+    margin-block: 0.35em;
+  }
+
+  .reader-main .prose :where(li, li p) {
+    hyphens: none;
+  }
+}
+
+/* Keep the permalink hash quiet but operable, with a finger-sized target. */
+@media screen {
+  .reader-main .prose :where(.heading-anchor) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 1.75rem;
+    min-block-size: 1.75rem;
+    padding-inline: 0.15em;
+    margin-inline-start: 0.35em;
+    font-family: var(--font-mono);
+    font-size: 0.55em;
+    font-weight: 400;
+    line-height: 1;
+    vertical-align: middle;
+    color: var(--muted-foreground);
+    overflow-wrap: normal;
+    white-space: nowrap;
+    text-decoration: none;
+    border-radius: var(--radius);
+  }
+
+  .reader-main .prose :where(.heading-anchor):hover {
+    color: var(--article-link, var(--brand));
+  }
+
+  .reader-main .prose :where(.heading-anchor):focus-visible {
+    color: var(--article-link, var(--brand));
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@media screen and (pointer: coarse) {
+  .reader-main .prose :where(.heading-anchor) {
+    min-inline-size: 2.75rem;
+  }
+
+  .reader-main .prose :where(.heading-anchor)::after {
+    position: absolute;
+    inset-block: -0.5rem;
+    inset-inline: 0;
+    content: "";
+  }
+}
+
+/* Long URLs, code, quotes and media stay inside the reading column. */
+.reader-main .prose :where(a:not(.heading-anchor)) {
+  color: var(--article-link, var(--brand));
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.reader-main .prose :where(code) {
+  hyphens: none;
+}
+
+.reader-main .prose :where(blockquote) {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.reader-main .prose :where(pre) {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reader-main .prose :where(pre code) {
+  white-space: pre;
+}
+
+.reader-main .prose :where(img, video, canvas, picture) {
+  max-inline-size: 100%;
+}
+
+.reader-main .prose :where(svg, iframe, embed, object, figure) {
+  max-inline-size: 100%;
+}
+
+/* Edge shadows appear only while more table columns are offscreen. */
+@media screen {
+  .reader-main .prose .table-scroll {
+    background:
+      linear-gradient(to right, var(--background) 33%, transparent) left center
+      / 36px 100% no-repeat local,
+      linear-gradient(to left, var(--background) 33%, transparent) right center
+      / 36px 100% no-repeat local,
+      radial-gradient(
+        farthest-side at 0 50%,
+        color-mix(in srgb, var(--foreground) 18%, transparent),
+        transparent
+      )
+      left center / 10px 100% no-repeat scroll,
+      radial-gradient(
+        farthest-side at 100% 50%,
+        color-mix(in srgb, var(--foreground) 18%, transparent),
+        transparent
+      )
+      right center / 10px 100% no-repeat scroll;
+  }
+}
+
+/* Tables pan via the existing focusable .table-scroll wrapper; cells keep
+   words and numbers whole when they can. */
+.reader-main .prose .table-scroll :where(th, td) {
+  hyphens: none;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.reader-main .prose .table-scroll :where(th, td) :where(a, code) {
+  overflow-wrap: anywhere;
+}
+
+.reader-main .reader-connections,
+.reader-main article > nav,
+.reader-main .article-nav-link {
+  overflow-wrap: anywhere;
+}
+
+.reader-main .article-nav-link {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 @media (min-width: 68.75rem) and (max-width: 79.999rem) {
+  .reader-grid {
+    --reader-top: 6.5rem;
+  }
+
   :root:not([data-focus-mode="true"])
     .reader-grid:has(.reader-main):has(.reader-right) {
     grid-template-columns: minmax(0, var(--reader-column)) var(--reader-rail);
@@ -60,6 +237,7 @@
 
 @media (min-width: 80rem) {
   .reader-grid {
+    --reader-sticky-offset: 6rem;
     grid-template-columns: var(--reader-rail) minmax(0, var(--reader-column)) var(
         --reader-rail
       );

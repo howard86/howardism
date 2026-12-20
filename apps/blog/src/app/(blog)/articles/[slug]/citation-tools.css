@@ -11,7 +11,7 @@
 }
 
 .citation-tools__actions button {
-  min-block-size: 2.25rem;
+  min-block-size: 2.75rem;
   padding: 0.35rem 0.75rem;
   font-family: var(--font-mono);
   font-size: 0.75rem;
@@ -49,6 +49,220 @@
   border-radius: 0.25rem;
 }
 
+.article-stale-badge {
+  color: var(--article-warning);
+  border-color: color-mix(in oklab, var(--article-warning) 50%, transparent);
+}
+
+.article-eyebrow-link:hover {
+  color: var(--article-link, var(--brand));
+}
+
+/* Article opener: wrapping flex row; the final disclosure grows in place and
+   its panel is pulled back to the toolbar's left edge with container units. */
+.article-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-block: 0 0.75rem;
+  container-type: inline-size;
+}
+
+.article-toolbar > .article-save-button {
+  min-block-size: 2.75rem;
+  margin: 0;
+}
+
+.article-toolbar > div {
+  display: contents;
+}
+
+.article-toolbar > div > p {
+  flex-basis: 100%;
+  order: 1;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the empty live region in the accessibility tree without taking a row. */
+.article-toolbar > div > p:empty {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip-path: inset(50%);
+}
+
+/* With the disclosure open, keep the status next to its button above the panel. */
+.article-toolbar:has(.article-meta[open]) > div > p {
+  order: 0;
+}
+
+.article-meta {
+  flex: 1 0 auto;
+  min-width: 0;
+}
+
+.article-meta > summary {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  justify-content: center;
+  inline-size: fit-content;
+  min-block-size: 2.75rem;
+  white-space: nowrap;
+  list-style: none;
+}
+
+.article-meta > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* contain:inline-size stops the panel's contents from sizing the flex item;
+   the negative margin left-aligns the auto-width panel with the toolbar. */
+.article-meta__panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-inline-size: 0;
+  margin-block-start: 0.5rem;
+  margin-inline-start: calc(100% - 100cqi);
+  contain: inline-size;
+}
+
+/* Metadata rows and tag pills reflow at large text sizes without overflow. */
+.article-meta__panel > *,
+.article-meta-row,
+.article-meta-row > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.article-meta-row .subject-chip {
+  flex-shrink: 1;
+  justify-content: flex-start;
+  max-inline-size: 100%;
+  overflow: visible;
+  line-height: 1.25;
+  text-align: start;
+  hyphens: none;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.article-citation {
+  min-inline-size: 0;
+}
+
+.article-meta-toggle__chevron {
+  display: inline-block;
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  border-block-end: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  opacity: 0.7;
+  transform: translateY(-0.1em) rotate(45deg);
+}
+
+.article-meta[open] .article-meta-toggle__chevron {
+  transform: translateY(0.1em) rotate(-135deg);
+}
+
+.article-meta-toggle__label--compact {
+  display: none;
+}
+
+@media (max-width: 39.999rem) {
+  .article-opener .disc-compact-title {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  .article-eyebrow-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    margin-block: -0.75rem;
+  }
+
+  .article-toolbar .article-save-button {
+    padding-inline: 0.65rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+  }
+
+  .article-toolbar .article-save-button:not([data-pressed]) {
+    color: var(--foreground);
+  }
+
+  .article-toolbar .article-save-button:not([data-pressed]):hover {
+    color: var(--article-link, var(--brand));
+  }
+
+  .article-toolbar > div > button {
+    padding-inline: 0.65rem;
+  }
+
+  .article-toolbar > div > p {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .article-meta > summary {
+    padding: 0.45rem 0.65rem;
+    font-size: 0.75rem;
+    color: var(--foreground);
+    text-transform: none;
+    letter-spacing: 0.02em;
+    border-radius: 999px;
+  }
+
+  .article-toolbar .citation-tools__actions button {
+    padding: 0.5rem 0.9rem;
+  }
+
+  .article-toolbar .citation-tools__manual {
+    inline-size: 100%;
+  }
+}
+
+@media (max-width: 24rem) {
+  .article-toolbar {
+    gap: 0.375rem;
+  }
+
+  .article-meta-toggle__label--full {
+    display: none;
+  }
+
+  .article-meta-toggle__label--compact {
+    display: inline;
+  }
+
+  .article-meta > summary {
+    padding-inline: 0.55rem;
+  }
+}
+
+@media (min-width: 40rem) {
+  .article-toolbar {
+    margin-block: 0 1.5rem;
+  }
+
+  .article-meta__panel {
+    gap: 1rem;
+    margin-block-start: 1rem;
+  }
+}
+
 @media print {
   :root:has(.article-print) {
     --background: white;
@@ -70,7 +284,9 @@
 
   body:has(.article-print) > .fixed,
   :has(> #main-content .article-print) > :is(header, footer),
-  .article-print :is([data-reader-utility], .heading-anchor) {
+  .article-print :is([data-reader-utility], .heading-anchor),
+  .article-print .article-toolbar > .article-save-button,
+  .article-print .article-toolbar > div {
     display: none;
   }
 

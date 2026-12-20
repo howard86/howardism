@@ -42,27 +42,28 @@ export function DiscPageHeader({
       <section className="hw-grain relative">
         <div
           className={cn(
+            "disc-compact-frame",
             hasAccent
-              ? "border-b-border border-t-[3px] border-b border-double pt-2.5 pb-10"
-              : "border-border border-b border-dashed pt-8 pb-6"
+              ? "border-b-border border-t-[3px] border-b border-double pt-3 pb-3 sm:pt-2.5 sm:pb-10"
+              : "border-border border-b border-dashed pt-5 pb-3 sm:pt-8 sm:pb-6"
           )}
           style={hasAccent ? { borderTopColor: accent } : undefined}
         >
-          <div className="mb-7 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:mb-7 sm:items-baseline sm:gap-x-4 sm:gap-y-2">
             <span
               className={cn(
-                "inline-flex items-center font-mono text-[10.5px] tracking-[0.22em] uppercase",
+                "inline-flex min-w-0 flex-wrap items-center font-mono text-[10px] tracking-[0.06em] uppercase sm:text-[10.5px] sm:tracking-[0.22em]",
                 hasAccent ? null : "text-foreground-subtle"
               )}
               style={hasAccent ? { color: accent } : undefined}
             >
               {eyebrowStart}
             </span>
-            <span className="text-foreground-subtle inline-flex flex-wrap items-center gap-2 font-mono text-[10.5px] tracking-[0.22em] uppercase">
+            <span className="text-foreground-subtle inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] tracking-[0.06em] uppercase sm:gap-2 sm:text-[10.5px] sm:tracking-[0.22em]">
               {eyebrowEnd}
             </span>
           </div>
-          <h1 className="font-display text-foreground m-0 text-[27px] leading-[1.2] font-normal tracking-[-0.015em]">
+          <h1 className="disc-compact-title font-display text-foreground m-0 text-[clamp(1.75rem,7.6vw,2rem)] leading-[1.14] font-normal tracking-[-0.022em] sm:text-[27px] sm:leading-[1.2] sm:tracking-[-0.015em]">
             {title}
             {titleAccent ? (
               <>
@@ -77,11 +78,11 @@ export function DiscPageHeader({
             ) : null}
           </h1>
           {data ? (
-            <div className="mt-5">
+            <div className="mt-3 sm:mt-5">
               <DataGrid maxWidth={280} rows={data} stack={stackData} />
             </div>
           ) : null}
-          {children ? <div className="mt-5">{children}</div> : null}
+          {children ? <div className="mt-3 sm:mt-5">{children}</div> : null}
         </div>
       </section>
     );

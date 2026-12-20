@@ -150,7 +150,13 @@ describe("ArticleLayout metadata", () => {
     );
     const details = markup.querySelector("details");
     const summary = details?.querySelector<HTMLElement>("summary:first-child");
-    expect(summary?.textContent).toBe("Article metadata");
+    expect(
+      summary?.querySelector(".article-meta-toggle__label--full")?.textContent
+    ).toBe("Cite & details");
+    expect(
+      summary?.querySelector(".article-meta-toggle__label--compact")
+        ?.textContent
+    ).toBe("Details");
     expect(details?.open).toBe(false);
     expect(details?.textContent).toContain("Publication details");
     expect(details?.textContent).toContain("About this piece");
@@ -158,6 +164,29 @@ describe("ArticleLayout metadata", () => {
     summary?.click();
 
     expect(details?.open).toBe(true);
+  });
+
+  it("keeps citation controls after the metadata trigger in DOM order", () => {
+    const { container } = render(
+      <ArticleLayout meta={BASE_META} slug="test-article">
+        <p>Article content</p>
+      </ArticleLayout>,
+      { wrapper: Providers }
+    );
+    const summary = container.querySelector(".article-meta summary");
+    const details = summary?.closest("details");
+    const panel = container.querySelector(".article-meta__panel");
+    const citation = container.querySelector(".article-citation");
+    const copy = screen.getByRole("button", { name: "Copy citation" });
+    expect(
+      screen.getAllByRole("button", { name: "Copy citation" })
+    ).toHaveLength(1);
+    expect(details?.contains(panel)).toBe(true);
+    expect(panel?.firstElementChild).toBe(citation);
+    expect(citation?.contains(copy)).toBe(true);
+    expect(summary?.compareDocumentPosition(copy)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
   });
 });
 
