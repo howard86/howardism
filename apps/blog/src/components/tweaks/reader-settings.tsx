@@ -5,6 +5,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@howardism/ui/components/popover";
+import { cn } from "@howardism/ui/lib/utils";
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -12,7 +15,7 @@ import {
 import { Switch } from "@ui-sdk/react/switch";
 import { usePathname } from "next/navigation";
 import type { ChangeEvent } from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { useArticleNav } from "@/components/article-nav-context";
 import { InternalLink } from "@/components/internal-link";
@@ -35,15 +38,25 @@ const MODES = [
 ] as const;
 
 const PILL_CONTROL =
-  "hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 data-checked:bg-card data-checked:text-foreground data-checked:shadow-paper inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2.5 text-[0.8rem] font-medium outline-none transition-colors focus-visible:ring-[3px]";
+  "hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 data-checked:bg-card data-checked:text-foreground data-checked:shadow-paper data-checked:ring-border flex h-[44px] min-w-[44px] flex-1 items-center justify-center rounded-full px-[8px] text-[0.8rem] font-medium outline-none transition-colors focus-visible:ring-[3px] data-checked:ring-1 lg:pointer-fine:h-[28px] lg:pointer-fine:min-w-[28px] lg:pointer-fine:flex-none lg:pointer-fine:px-[10px]";
 const PILL_GROUP =
-  "bg-background-2 m-0 inline-flex gap-1.5 rounded-full border-0 p-1";
+  "bg-background-2 m-0 flex w-full gap-[4px] rounded-full border-0 p-[4px] lg:pointer-fine:inline-flex lg:pointer-fine:w-auto lg:pointer-fine:gap-[6px]";
+const SELECT_CONTROL =
+  "bg-card border-input text-foreground focus-visible:ring-ring/50 h-[44px] min-h-[44px] w-full min-w-0 appearance-none rounded-md border px-[12px] py-0 pr-[36px] text-base leading-tight outline-none transition-colors focus-visible:ring-[3px] lg:pointer-fine:h-auto lg:pointer-fine:min-h-0 lg:pointer-fine:w-auto lg:pointer-fine:appearance-auto lg:pointer-fine:px-[8px] lg:pointer-fine:py-[4px] lg:pointer-fine:pr-[8px] lg:pointer-fine:text-sm lg:pointer-fine:leading-normal";
+const SECTION_LABEL =
+  "text-foreground-subtle mb-[10px] font-mono text-xs tracking-[0.16em] uppercase lg:pointer-fine:text-[0.6875rem]";
+const LANGUAGE_GROUP =
+  "bg-background-2 flex w-full flex-wrap gap-[4px] rounded-full p-[4px] lg:pointer-fine:inline-flex lg:pointer-fine:w-auto";
 const CURRENT_PILL =
-  "bg-card text-foreground shadow-paper rounded-full px-3 py-1.5 text-sm";
+  "bg-card text-foreground shadow-paper ring-border inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full px-[12px] py-[6px] text-center text-sm whitespace-nowrap ring-1 lg:pointer-fine:min-h-0 lg:pointer-fine:flex-none lg:pointer-fine:px-3 lg:pointer-fine:py-1.5";
 const LINK_PILL =
-  "text-muted-foreground hover:text-foreground rounded-full px-3 py-1.5 text-sm transition-colors";
+  "text-muted-foreground hover:text-foreground inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full px-[12px] py-[6px] text-center text-sm whitespace-nowrap transition-colors lg:pointer-fine:min-h-0 lg:pointer-fine:flex-none lg:pointer-fine:px-3 lg:pointer-fine:py-1.5";
 
-export function ReaderSettings() {
+export function ReaderSettings({
+  onFocusModeEntry,
+}: {
+  onFocusModeEntry?: () => void;
+} = {}) {
   const {
     state,
     setFocusMode,
@@ -57,7 +70,18 @@ export function ReaderSettings() {
   const pathname = usePathname();
   const language = languageSwitch(pathname, articleNav?.translationHref);
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const wasFocusMode = useRef(state.focusMode);
   const closeSettings = useCallback(() => setOpen(false), []);
+  // Leaving focus mode reveals the header chrome again; hand keyboard focus
+  // back to the settings trigger. Entry focus is handled by the header via
+  // onFocusModeEntry so it never runs for persisted focus mode or deep links.
+  useLayoutEffect(() => {
+    if (wasFocusMode.current && !state.focusMode) {
+      triggerRef.current?.focus({ preventScroll: true });
+    }
+    wasFocusMode.current = state.focusMode;
+  }, [state.focusMode]);
   const handleModeChange = useCallback(
     (mode: Mode | null) => {
       if (mode !== null) {
@@ -100,12 +124,13 @@ export function ReaderSettings() {
   // Focus mode collapses the bar this popover is anchored to, so close it too.
   const handleFocusMode = useCallback(
     (pressed: boolean) => {
-      setFocusMode(pressed);
       if (pressed) {
+        onFocusModeEntry?.();
         setOpen(false);
       }
+      setFocusMode(pressed);
     },
-    [setFocusMode]
+    [onFocusModeEntry, setFocusMode]
   );
 
   const toggleSettings = useCallback(() => {
@@ -120,8 +145,9 @@ export function ReaderSettings() {
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
         aria-label="Display and language"
-        className="font-display text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 items-center justify-center rounded-full text-[15px] transition-colors"
+        className="font-display text-muted-foreground hover:bg-accent hover:text-foreground flex size-[44px] shrink-0 items-center justify-center rounded-full text-[15px] transition-colors lg:pointer-fine:size-[36px]"
         data-appearance="editorial"
+        ref={triggerRef}
       >
         <span aria-hidden="true" ref={settingsShortcutRef}>
           Aa
@@ -130,13 +156,11 @@ export function ReaderSettings() {
       <PopoverContent
         align="end"
         aria-label="Display and language"
-        className="max-h-(--available-height) w-60 overflow-y-auto"
+        className="max-h-(--available-height) w-[calc(100vw_-_16px)] max-w-[320px] min-w-0 overflow-y-auto overscroll-contain p-[10px] lg:pointer-fine:w-[240px] lg:pointer-fine:max-w-[240px]"
       >
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-[16px] lg:pointer-fine:gap-[20px]">
           <section aria-label="Theme">
-            <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
-              Theme
-            </div>
+            <div className={SECTION_LABEL}>Theme</div>
             <SegmentedControl
               aria-label="Select theme"
               className={PILL_GROUP}
@@ -157,9 +181,7 @@ export function ReaderSettings() {
             </SegmentedControl>
           </section>
           <section aria-label="Text size">
-            <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
-              Text size
-            </div>
+            <div className={SECTION_LABEL}>Text size</div>
             <SegmentedControl
               aria-label="Select text size"
               className={PILL_GROUP}
@@ -182,45 +204,60 @@ export function ReaderSettings() {
 
           {articleNav ? (
             <>
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                <label className="flex flex-col gap-1 text-sm">
+              <div className="grid grid-cols-1 gap-[8px] lg:pointer-fine:flex lg:pointer-fine:flex-wrap lg:pointer-fine:gap-x-4 lg:pointer-fine:gap-y-[8px]">
+                <label className="flex min-w-0 flex-col gap-[6px] text-sm lg:pointer-fine:gap-[4px]">
                   Line spacing
-                  <select
-                    className="bg-card border-input rounded-md border px-2 py-1 capitalize"
-                    onChange={handleLeadingChange}
-                    value={state.leading}
-                  >
-                    {LEADINGS.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="relative block min-w-0">
+                    <select
+                      className={cn(SELECT_CONTROL, "capitalize")}
+                      onChange={handleLeadingChange}
+                      value={state.leading}
+                    >
+                      {LEADINGS.map((value) => (
+                        <option key={value} value={value}>
+                          {value}
+                        </option>
+                      ))}
+                    </select>
+                    <HugeiconsIcon
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 right-[12px] size-[16px] -translate-y-1/2 lg:pointer-fine:hidden"
+                      icon={ArrowDown01Icon}
+                    />
+                  </span>
                 </label>
-                <label className="flex flex-col gap-1 text-sm">
+                <label className="flex min-w-0 flex-col gap-[6px] text-sm lg:pointer-fine:gap-[4px]">
                   Line width
-                  <select
-                    className="bg-card border-input rounded-md border px-2 py-1"
-                    onChange={handleMeasureChange}
-                    value={state.measure}
-                  >
-                    {MEASURES.map((value, index) => (
-                      <option key={value} value={value}>
-                        {language.isChinese
-                          ? `${32 + index * 4} 字`
-                          : `${value} ch`}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="relative block min-w-0">
+                    <select
+                      className={SELECT_CONTROL}
+                      onChange={handleMeasureChange}
+                      value={state.measure}
+                    >
+                      {MEASURES.map((value, index) => (
+                        <option key={value} value={value}>
+                          {language.isChinese
+                            ? `${32 + index * 4} 字`
+                            : `${value} ch`}
+                        </option>
+                      ))}
+                    </select>
+                    <HugeiconsIcon
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 right-[12px] size-[16px] -translate-y-1/2 lg:pointer-fine:hidden"
+                      icon={ArrowDown01Icon}
+                    />
+                  </span>
                 </label>
               </div>
               <section aria-label="Focus mode">
-                <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
-                  Focus mode
-                </div>
+                <div className={SECTION_LABEL}>Focus mode</div>
                 <Switch
                   checked={state.focusMode}
-                  className={`${PILL_CONTROL} w-full justify-between gap-2 px-3`}
+                  className={cn(
+                    PILL_CONTROL,
+                    "w-full justify-between gap-[8px]"
+                  )}
                   data-appearance="editorial"
                   onCheckedChange={handleFocusMode}
                 >
@@ -229,19 +266,20 @@ export function ReaderSettings() {
                   </span>
                   <span
                     aria-hidden="true"
-                    className="text-foreground-subtle font-mono text-[0.6875rem]"
+                    className="text-foreground-subtle font-mono text-xs lg:pointer-fine:text-[0.6875rem]"
                   >
                     {state.focusMode ? "ON" : "OFF"}
                   </span>
                 </Switch>
               </section>
               <section aria-label="Tap to scroll">
-                <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
-                  Tap to scroll
-                </div>
+                <div className={SECTION_LABEL}>Tap to scroll</div>
                 <Switch
                   checked={state.tapToScroll}
-                  className={`${PILL_CONTROL} w-full justify-between gap-2 px-3`}
+                  className={cn(
+                    PILL_CONTROL,
+                    "w-full justify-between gap-[8px]"
+                  )}
                   data-appearance="editorial"
                   onCheckedChange={setTapToScroll}
                 >
@@ -250,12 +288,12 @@ export function ReaderSettings() {
                   </span>
                   <span
                     aria-hidden="true"
-                    className="text-foreground-subtle font-mono text-[0.6875rem]"
+                    className="text-foreground-subtle font-mono text-xs lg:pointer-fine:text-[0.6875rem]"
                   >
                     {state.tapToScroll ? "ON" : "OFF"}
                   </span>
                 </Switch>
-                <p className="font-body text-foreground-subtle mt-2 text-[12px] leading-snug">
+                <p className="font-body text-foreground-subtle mt-2 text-xs leading-snug">
                   On touch devices, tap the top or bottom edge to scroll a
                   screen.
                 </p>
@@ -264,12 +302,10 @@ export function ReaderSettings() {
           ) : null}
           <section
             aria-label="Language · 語言"
-            className="border-border border-t pt-4"
+            className="border-border border-t pt-[16px]"
           >
-            <div className="text-foreground-subtle mb-2.5 font-mono text-[0.6875rem] tracking-[0.16em] uppercase">
-              Language · 語言
-            </div>
-            <div className="bg-background-2 inline-flex gap-1.5 rounded-full p-1">
+            <div className={SECTION_LABEL}>Language · 語言</div>
+            <div className={LANGUAGE_GROUP}>
               {language.isChinese ? (
                 <InternalLink
                   className={LINK_PILL}

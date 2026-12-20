@@ -47,15 +47,18 @@ export function ArticleToc({
     rail.getSnapshot,
     rail.getServerSnapshot
   );
+  const minimumHeadings = surface === "drawer" ? 1 : 2;
   const activeId = useScrollSpy({
     defaultSectionId: sectionIds[0] ?? null,
-    enabled: headings.length >= 2 && (surface === "drawer" || railMatches),
+    enabled:
+      headings.length >= minimumHeadings &&
+      (surface === "drawer" || railMatches),
     sectionIds,
   });
 
-  // A single-entry TOC offers no navigation value — stay quiet until there are
-  // at least two headings to move between.
-  if (headings.length < 2) {
+  // The rail stays quiet for a single entry (no navigation value), while a
+  // deliberately opened drawer lists even one useful heading.
+  if (headings.length < minimumHeadings) {
     return null;
   }
 
@@ -72,7 +75,7 @@ export function ArticleToc({
           return (
             <li
               className={cn(
-                "border-l-2 border-transparent pl-3 leading-[1.4] transition-colors",
+                "min-w-0 border-l-2 border-transparent pl-3 leading-[1.4] transition-colors",
                 heading.depth === 3 && "pl-6",
                 isActive && "text-foreground border-[var(--article-accent)]"
               )}
@@ -81,7 +84,7 @@ export function ArticleToc({
               <a
                 aria-current={isActive ? "location" : undefined}
                 className={cn(
-                  "hover:text-foreground no-underline transition-colors [@media(pointer:coarse)]:flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center",
+                  "hover:text-foreground flex min-h-[44px] min-w-0 items-center [overflow-wrap:anywhere] no-underline transition-colors lg:pointer-fine:inline lg:pointer-fine:min-h-0",
                   isActive ? "text-foreground" : "text-foreground-subtle"
                 )}
                 href={`#${heading.id}`}
@@ -95,7 +98,9 @@ export function ArticleToc({
                 }
                 ref={isActive ? activeLinkRef : undefined}
               >
-                {heading.text}
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {heading.text}
+                </span>
               </a>
             </li>
           );
