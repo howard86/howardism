@@ -238,10 +238,23 @@ try {
         throw new Error("Offline reader was not active before retirement");
       }
       await registration.update();
+      const deadline = Date.now() + 30_000;
+      const waitForRetirement = async (): Promise<void> => {
+        if (!(await navigator.serviceWorker.getRegistration())) {
+          return;
+        }
+        if (Date.now() >= deadline) {
+          throw new Error(
+            "Timed out waiting for the offline reader registration to retire"
+          );
+        }
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 100);
+        });
+        await waitForRetirement();
+      };
+      await waitForRetirement();
     });
-    await page.waitForFunction(
-      async () => !(await navigator.serviceWorker.getRegistration())
-    );
     await page.close();
     const freshPage = await context.newPage();
     const retired = await freshPage.goto(new URL(href, server.url).href);
