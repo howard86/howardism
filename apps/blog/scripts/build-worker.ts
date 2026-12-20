@@ -5,7 +5,7 @@ import { join } from "node:path";
 const root = join(import.meta.dir, "..");
 const outdir = join(root, "out");
 const shellFile =
-  /^(?:(?:shelf\/)?(?:index\.html|(?:index|__next\.[^/]+)\.txt)|shelf\/manifest\.json|assets\/social\.svg|_next\/static\/.+\.(?:css|js|woff2)|site\.webmanifest|android-chrome-\d+x\d+\.png|favicon\.ico)$/u;
+  /^(?:(?:shelf\/)?(?:index\.html|(?:index|__next\.[^/]+)\.txt)|shelf\/manifest\.json|assets\/social\.svg|_next\/static\/.+\.(?:css|js|woff2)|site\.webmanifest|android-chrome-\d+x\d+\.png|favicon-\d+x\d+\.png|favicon\.ico)$/u;
 
 async function exportShell() {
   const shell = (await readdir(outdir, { recursive: true }))
