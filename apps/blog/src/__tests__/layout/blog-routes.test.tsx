@@ -152,10 +152,10 @@ describe("blog route shells", () => {
 
   it("shows the newest two issues on the homepage in release order", async () => {
     const { releases } = await getReleaseHistory();
-    mount(await Home());
-    const issues = [...document.body.textContent.matchAll(PLATE_HEADING)].map(
-      (match) => Number(match.groups?.no)
-    );
+    const { container } = mount(await Home());
+    const issues = [
+      ...(container.textContent ?? "").matchAll(PLATE_HEADING),
+    ].map((match) => Number(match.groups?.no));
     expect(issues).toEqual(
       releases
         .slice(-2)

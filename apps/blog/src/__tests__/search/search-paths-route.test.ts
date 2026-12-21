@@ -33,16 +33,28 @@ describe("Search paths feed", () => {
   });
 
   it("serves only paths from the prepared manifest, with one note per step", async () => {
+    const [first, second] = stepsFromIndex();
+    const secondNote = { en: "Read this section next", "zh-TW": "接著讀本節" };
+    spyOn(articles, "isHiddenArticleSlug").mockReturnValue(false);
+    const parse = spyOn(manifests, "parseJournal").mockReturnValueOnce(
+      parseJournal({
+        featuredEssays: [],
+        paths: [
+          {
+            id: "prepared-path",
+            title,
+            steps: [first, { ...second, note: secondNote }],
+          },
+        ],
+      })
+    );
+
     const response = GET();
     expect(response.ok).toBe(true);
-
-    const served: { id: string; notes: unknown[] }[] = await response.json();
-    const prepared = new Map(
-      parseJournal(journalData).paths.map((path) => [path.id, path])
-    );
-    for (const { id, notes } of served) {
-      expect(prepared.get(id)?.steps).toHaveLength(notes.length);
-    }
+    expect(parse).toHaveBeenCalledWith(journalData);
+    expect(await response.json()).toEqual([
+      { id: "prepared-path", title, notes: [note, secondNote] },
+    ]);
   });
 
   it("exposes only search text for paths whose steps are visible and indexed", async () => {

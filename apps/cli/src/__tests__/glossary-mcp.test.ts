@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { afterAll, describe, expect, it } from "bun:test";
+import { afterAll, describe, expect, it, spyOn } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -110,6 +110,26 @@ describe("glossary_add batch form", () => {
       "Turborepo",
     ]);
     db.close();
+  });
+
+  it("writes the whole batch in one transaction", async () => {
+    const db = await openTempDb();
+    const transaction = spyOn(db, "transaction");
+    try {
+      const result = parse(
+        glossaryAddHandler(db, {
+          terms: [
+            { term: "Bun", category: "tech" },
+            { term: "Turborepo", category: "tech" },
+          ],
+        })
+      ) as AddResult;
+      expect(result.added).toBe(2);
+      expect(transaction).toHaveBeenCalledTimes(1);
+    } finally {
+      transaction.mockRestore();
+      db.close();
+    }
   });
 
   it("keeps each entry's own notes", async () => {
