@@ -116,11 +116,14 @@ it("rejects secrets without printing them", () => {
   expect(() =>
     scanBuildBytes(encode(`prefix ${secret} suffix`), [secret])
   ).toThrow("Credential found");
+  let failure: unknown;
   try {
     scanBuildBytes(encode(secret), [secret]);
   } catch (error) {
-    expect(String(error)).not.toContain(secret);
+    failure = error;
   }
+  expect(failure).toBeInstanceOf(Error);
+  expect(String(failure)).not.toContain(secret);
   expect(() => scanBuildBytes(encode("@aws-sdk/client-s3"), [secret])).toThrow(
     "Publication tooling"
   );
@@ -308,8 +311,13 @@ describe("deployment parity", () => {
       new URL("https://baseline.example"),
       new URL("https://candidate.example")
     );
-    expect(
-      result.mismatches.some((mismatch) => mismatch.includes("visible-article"))
-    ).toBe(true);
+    expect(result.checked).toBe(probes.length);
+    // Only the six HTML probes differ; rss, sitemap and image stay in parity.
+    expect([...result.mismatches].sort()).toEqual(
+      probes
+        .slice(0, 6)
+        .map((probe) => `${probe.kind} ${probe.path}: semantic output differs`)
+        .sort()
+    );
   });
 });

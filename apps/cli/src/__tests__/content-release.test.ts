@@ -599,9 +599,10 @@ test("publisher trusts verified putIfAbsent evidence without a second HEAD", asy
       return { bytes: bytes.length, sha256: sha256(bytes) };
     },
   };
-  await expect(publishContent({ root, store, initial: true })).resolves.toMatch(
-    DIGEST_PATTERN
-  );
+  const digest = await publishContent({ root, store, initial: true });
+  expect(digest).toMatch(DIGEST_PATTERN);
+  expect(remote.objects.has(releaseKey(digest))).toBe(true);
+  expect(remote.writes.at(-1)).toBe(releaseKey(digest));
 });
 
 test("profiles fail closed and authoring publication requires explicit roots and bases", async () => {

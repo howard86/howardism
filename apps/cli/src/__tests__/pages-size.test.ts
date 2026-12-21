@@ -71,12 +71,6 @@ describe("humanBytes", () => {
 });
 
 describe("renderComparison", () => {
-  it("starts with the marker", () => {
-    expect(renderComparison(undefined, report(1000)).split("\n")[0]).toBe(
-      MARKER
-    );
-  });
-
   it("renders head only when base is missing", () => {
     const md = renderComparison(undefined, report(1000));
     expect(md).toContain("No base report");

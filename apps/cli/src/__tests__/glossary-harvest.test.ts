@@ -47,23 +47,26 @@ describe("extractCandidates", () => {
     const candidates = extractCandidates(
       doc(
         "a",
-        "The team praised Hermes for its speed. Later, they upgraded Hermes again. Colleagues still trust Hermes today."
+        "The team praised Hermes for its speed. Later, they upgraded Hermes again. Colleagues still trust Hermes today. Hermes Agent ships weekly."
       )
     );
+    expect(termsOf(candidates)).toContain("Hermes Agent");
     expect(termsOf(candidates)).not.toContain("Hermes");
   });
 
   it("rejects an RFC-2119 keyword as an acronym", () => {
     const candidates = extractCandidates(
-      doc("a", "Deployments MUST rotate credentials regularly.")
+      doc("a", "Deployments MUST rotate RLHF keys.")
     );
+    expect(termsOf(candidates)).toContain("RLHF");
     expect(termsOf(candidates)).not.toContain("MUST");
   });
 
   it("rejects a phrase containing an RFC-2119 keyword", () => {
     const candidates = extractCandidates(
-      doc("a", "Deployments MUST enforce the policy.")
+      doc("a", "Deployments MUST enforce the GRPO policy.")
     );
+    expect(termsOf(candidates)).toContain("GRPO");
     expect(termsOf(candidates)).not.toContain("Deployments MUST");
   });
 
@@ -71,6 +74,7 @@ describe("extractCandidates", () => {
     const candidates = extractCandidates(
       doc("a", "Is GRPO the right choice for this workload?")
     );
+    expect(termsOf(candidates)).toContain("GRPO");
     expect(termsOf(candidates)).not.toContain("Is GRPO");
   });
 

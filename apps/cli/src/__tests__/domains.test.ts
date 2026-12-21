@@ -82,10 +82,12 @@ describe("buildDomainMembership + resolveDomain", () => {
     );
   });
 
-  it("falls back to syntheses for a generated page (no catalog row expected)", () => {
-    expect(resolveDomain("open-questions-backlog", membership)).toBe(
-      "syntheses"
+  it("leaves a generated page out of membership without throwing", () => {
+    const generated = buildDomainMembership(
+      [page("x", { isGenerated: true })],
+      new Map()
     );
+    expect(generated.has("x")).toBe(false);
   });
 
   it("falls back to syntheses for a slug with no membership entry", () => {
