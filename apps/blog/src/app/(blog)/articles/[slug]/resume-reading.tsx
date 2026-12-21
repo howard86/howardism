@@ -16,6 +16,12 @@ const MIN_PCT = 0.25; // below this, "resume" isn't worth offering
 const MAX_PCT = 0.9; // above this, the reader has effectively finished
 const PERSIST_THROTTLE_MS = 2000;
 
+function prefersReducedMotion(): boolean {
+  return (
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+  );
+}
+
 interface SavedProgress {
   headingId: string;
   pct: number;
@@ -135,9 +141,10 @@ function createResumeController(slug: string, sectionIds: readonly string[]) {
 
   const jump = () => {
     if (resume) {
-      document
-        .getElementById(resume.headingId)
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById(resume.headingId)?.scrollIntoView({
+        behavior: prefersReducedMotion() ? "instant" : "smooth",
+        block: "start",
+      });
     }
     dismiss();
   };
@@ -171,23 +178,28 @@ export function ResumeReading({ headings, slug }: ResumeReadingProps) {
   }
 
   return (
-    <div className="bg-card shadow-paper-lg fixed right-[max(1.25rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-1 rounded-full border border-[var(--article-accent,var(--brand))] px-1 py-1">
-      <Button
-        className="hover:text-foreground rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] text-[var(--article-accent,var(--brand))] uppercase transition-colors"
-        data-appearance="editorial"
-        onClick={controller.jump}
-      >
-        Resume · {Math.round(resume.pct * 100)}%{" "}
-        <span aria-hidden="true">↓</span>
-      </Button>
-      <Button
-        aria-label="Dismiss resume"
-        className="text-foreground-subtle hover:text-foreground flex size-6 items-center justify-center rounded-full transition-colors"
-        data-appearance="editorial"
-        onClick={controller.dismiss}
-      >
-        <span aria-hidden="true">×</span>
-      </Button>
+    <div
+      className="pointer-events-none fixed right-[max(1.25rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-[max(1.25rem,env(safe-area-inset-left))] z-40 flex justify-end"
+      data-reader-overlay=""
+    >
+      <div className="bg-card shadow-paper-lg pointer-events-auto flex max-w-full items-center gap-0.5 rounded-full border border-[var(--article-accent,var(--brand))] px-1 py-0.5 lg:pointer-fine:py-1">
+        <Button
+          className="hover:text-foreground min-h-11 rounded-full px-3 py-2 font-mono text-xs tracking-[0.16em] whitespace-nowrap text-[var(--article-accent,var(--brand))] uppercase transition-colors lg:pointer-fine:min-h-0 lg:pointer-fine:py-1.5 lg:pointer-fine:text-[11px]"
+          data-appearance="editorial"
+          onClick={controller.jump}
+        >
+          Resume · {Math.round(resume.pct * 100)}%{" "}
+          <span aria-hidden="true">↓</span>
+        </Button>
+        <Button
+          aria-label="Dismiss resume"
+          className="text-foreground-subtle hover:text-foreground flex size-11 shrink-0 items-center justify-center rounded-full transition-colors lg:pointer-fine:size-6"
+          data-appearance="editorial"
+          onClick={controller.dismiss}
+        >
+          <span aria-hidden="true">×</span>
+        </Button>
+      </div>
     </div>
   );
 }

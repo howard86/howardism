@@ -116,7 +116,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: ChildrenProps) {
   return (
     <html
-      className={`bg-muted bg-texture scroll-smooth antialiased ${fraunces.variable} ${frauncesItalic.variable} ${newsreader.variable} ${newsreaderItalic.variable} ${jetbrainsMono.variable}`}
+      className={`bg-muted bg-texture antialiased motion-safe:scroll-smooth ${fraunces.variable} ${frauncesItalic.variable} ${newsreader.variable} ${newsreaderItalic.variable} ${jetbrainsMono.variable}`}
       data-scroll-behavior="smooth"
       lang="en"
       suppressHydrationWarning

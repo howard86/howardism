@@ -69,6 +69,72 @@ it("shows the site bar while a drawer is open and resumes hiding after close", a
   }
 });
 
+it("resets direction on focus-mode exit after the first animation frame and scopes later scrolling", async () => {
+  const originalScrollY = window.scrollY;
+  const article = document.createElement("article");
+  document.body.append(article);
+  const setScrollY = (value: number) => {
+    Object.defineProperty(window, "scrollY", { configurable: true, value });
+  };
+  const settle = () =>
+    act(async () => {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve())
+      );
+    });
+
+  setScrollY(3817);
+  const { result, rerender, unmount } = renderHook(
+    ({ paused }) => useScrollDirection(true, paused),
+    { initialProps: { paused: true } }
+  );
+  try {
+    expect(result.current).toBeNull();
+    rerender({ paused: false });
+
+    // WebKit reflow scrollBy (+48) emits scroll before the first frame resumes
+    // direction updates; it must stay neutral rather than hiding the bar.
+    setScrollY(3865);
+    fireEvent.scroll(window);
+    expect(result.current).toBeNull();
+    await settle();
+    expect(result.current).toBeNull();
+
+    // The next genuine downward/upward scroll still changes direction.
+    setScrollY(3965);
+    fireEvent.scroll(window);
+    await waitFor(() => expect(result.current).toBe("down"));
+    setScrollY(3865);
+    fireEvent.scroll(window);
+    await waitFor(() => expect(result.current).toBe("up"));
+  } finally {
+    unmount();
+    article.remove();
+    setScrollY(originalScrollY);
+  }
+});
+
+it("handles the first downward scroll normally without waiting for layout settling", () => {
+  const originalScrollY = window.scrollY;
+  const article = document.createElement("article");
+  document.body.append(article);
+  const setScrollY = (value: number) => {
+    Object.defineProperty(window, "scrollY", { configurable: true, value });
+  };
+
+  setScrollY(0);
+  const { result, unmount } = renderHook(() => useScrollDirection(true, false));
+  try {
+    setScrollY(3000);
+    fireEvent.scroll(window);
+    expect(result.current).toBe("down");
+  } finally {
+    unmount();
+    article.remove();
+    setScrollY(originalScrollY);
+  }
+});
+
 it("uses the restored position as its anchor on mount and after a pause", async () => {
   const originalScrollY = window.scrollY;
   const article = document.createElement("article");
@@ -115,7 +181,7 @@ it("uses the restored position as its anchor on mount and after a pause", async 
 
     rerender({ paused: true });
     expect(result.current).toBeNull();
-    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(disconnect).not.toHaveBeenCalled();
     setScrollY(900);
     rerender({ paused: false });
     await settle();
@@ -123,9 +189,9 @@ it("uses the restored position as its anchor on mount and after a pause", async 
 
     setScrollY(890);
     fireEvent.scroll(window);
-    expect(result.current).toBe("up");
+    await waitFor(() => expect(result.current).toBe("up"));
     unmount();
-    expect(disconnect).toHaveBeenCalledTimes(2);
+    expect(disconnect).toHaveBeenCalled();
   } finally {
     unmount();
     disconnect.mockRestore();

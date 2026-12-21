@@ -28,6 +28,20 @@ describe("ArticleToc visibility threshold", () => {
     expect(container.firstChild).toBeNull();
   });
 
+  it("renders a single heading on the drawer surface", () => {
+    const { container } = render(
+      <ArticleToc
+        headings={[heading("only", "Only Section")]}
+        surface="drawer"
+      />
+    );
+    expect(container.querySelector("nav")).not.toBeNull();
+    expect(container.textContent).toContain("Only Section");
+    expect(container.querySelector("a")?.getAttribute("aria-current")).toBe(
+      "location"
+    );
+  });
+
   it("renders the nav once there are two or more headings", () => {
     const { container } = render(
       <ArticleToc

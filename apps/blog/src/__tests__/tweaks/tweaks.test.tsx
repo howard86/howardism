@@ -44,6 +44,7 @@ afterEach(() => {
 
 const READER_SETTINGS_LABEL = "Display and language";
 const FOCUS_LABEL = /hide the site bar/iu;
+const TAP_TO_SCROLL_LABEL = /tap screen edges/iu;
 
 // ── InitTweaksScript ────────────────────────────────────────────────────────
 
@@ -654,6 +655,53 @@ describe("reader-settings", () => {
     }
   });
 
+  it("keeps every reading option operable and marks the chosen values selected", async () => {
+    render(<ReaderSettingsHarness nav={{ headings: [], slug: "sample" }} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: READER_SETTINGS_LABEL })
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: READER_SETTINGS_LABEL,
+    });
+    const panel = within(dialog);
+    expect(
+      panel.getByRole("radiogroup", { name: "Select theme" })
+    ).toBeTruthy();
+    expect(
+      panel.getByRole("radiogroup", { name: "Select text size" })
+    ).toBeTruthy();
+    expect(
+      panel.getByRole("radio", { name: "Light" }).getAttribute("aria-checked")
+    ).toBe("true");
+    expect(
+      panel.getByRole("radio", { name: "M" }).getAttribute("aria-checked")
+    ).toBe("true");
+
+    fireEvent.click(panel.getByRole("radio", { name: "Dark" }));
+    await waitFor(() => expect(readStorage().mode).toBe("dark"));
+    expect(
+      panel.getByRole("radio", { name: "Dark" }).getAttribute("aria-checked")
+    ).toBe("true");
+    expect(
+      panel.getByRole("radio", { name: "Light" }).getAttribute("aria-checked")
+    ).toBe("false");
+
+    fireEvent.click(panel.getByRole("radio", { name: "L" }));
+    await waitFor(() => expect(readStorage().textSize).toBe("l"));
+
+    const leading = panel.getByLabelText("Line spacing") as HTMLSelectElement;
+    const measure = panel.getByLabelText("Line width") as HTMLSelectElement;
+    expect(leading.value).toBe("standard");
+    expect(measure.value).toBe("67");
+    fireEvent.change(leading, { target: { value: "relaxed" } });
+    expect(readStorage().leading).toBe("relaxed");
+    fireEvent.change(measure, { target: { value: "72" } });
+    expect(readStorage().measure).toBe("72");
+
+    fireEvent.click(panel.getByRole("switch", { name: TAP_TO_SCROLL_LABEL }));
+    expect(readStorage().tapToScroll).toBe(true);
+  });
+
   it("enters focus mode from the panel and closes it", async () => {
     render(<ReaderSettingsHarness nav={{ headings: [], slug: "sample" }} />);
     const btn = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
@@ -714,6 +762,22 @@ describe("resolveTapAction", () => {
         moved: false,
       })
     ).toBe("none");
+  });
+
+  it("measures edge bands below the sticky header", () => {
+    const base = { viewportHeight: 320, isInteractive: false, moved: false };
+    expect(resolveTapAction({ ...base, clientY: 106, stickyBottom: 92 })).toBe(
+      "up"
+    );
+    expect(resolveTapAction({ ...base, clientY: 80, stickyBottom: 92 })).toBe(
+      "none"
+    );
+    expect(resolveTapAction({ ...base, clientY: 200, stickyBottom: 92 })).toBe(
+      "none"
+    );
+    expect(resolveTapAction({ ...base, clientY: 280, stickyBottom: 92 })).toBe(
+      "down"
+    );
   });
 
   it("does nothing for a drag (moved beyond threshold)", () => {

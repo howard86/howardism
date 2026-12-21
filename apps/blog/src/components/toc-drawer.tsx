@@ -69,7 +69,16 @@ export function TocDrawer({
       return;
     }
     requestAnimationFrame(() => {
-      document.getElementById(id)?.scrollIntoView({ block: "start" });
+      const reducedMotion =
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ??
+        false;
+      document
+        .getElementById(id)
+        ?.scrollIntoView(
+          reducedMotion
+            ? { behavior: "instant", block: "start" }
+            : { block: "start" }
+        );
       history.pushState(null, "", `#${encodeURIComponent(id)}`);
     });
   }, []);
@@ -90,37 +99,40 @@ export function TocDrawer({
         (controlledOpen === undefined ? (
           <DrawerTrigger
             aria-label="On this page"
-            className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 items-center justify-center rounded-full transition-colors"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-[44px] shrink-0 items-center justify-center rounded-full transition-colors lg:pointer-fine:size-[36px]"
             data-appearance="editorial"
           >
             <HugeiconsIcon
-              className="size-4"
+              className="size-[18px] lg:pointer-fine:size-[16px]"
               icon={LeftToRightListBulletIcon}
             />
           </DrawerTrigger>
         ) : null)}
       <DrawerBackdrop />
       <DrawerContent
-        className="h-full w-3/4 max-w-72 border-r"
+        className="h-full w-[min(85vw,18rem)] border-r"
         initialFocus="content"
       >
-        <div className="p-4">
+        <div className="flex items-center justify-between gap-3 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-0 pl-[max(1rem,env(safe-area-inset-left))]">
           <DrawerTitle
-            className="font-display text-foreground text-lg font-medium tracking-[-0.015em]"
+            className="font-display text-foreground min-w-0 truncate text-lg font-medium tracking-[-0.015em]"
             data-appearance="editorial"
           >
             On this page
           </DrawerTitle>
           <DrawerClose
             aria-label="Close"
-            className="hover:bg-muted hover:text-foreground focus-visible:ring-ring absolute top-3 right-3 inline-flex size-7 items-center justify-center rounded-lg transition-colors focus-visible:ring-2"
+            className="hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-[44px] shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 lg:pointer-fine:size-[28px]"
             data-appearance="editorial"
           >
-            <HugeiconsIcon className="size-4" icon={Cancel01Icon} />
+            <HugeiconsIcon
+              className="size-[18px] lg:pointer-fine:size-[16px]"
+              icon={Cancel01Icon}
+            />
           </DrawerClose>
         </div>
         <div
-          className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]"
           data-toc-scroll=""
         >
           <ArticleToc

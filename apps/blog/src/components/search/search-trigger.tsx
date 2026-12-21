@@ -37,14 +37,17 @@ export function SearchTrigger() {
       aria-haspopup="dialog"
       aria-keyshortcuts="/ Control+K Meta+K"
       aria-label={searchCopy[lang].search}
-      className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 items-center justify-center rounded-full transition-colors"
+      className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-[44px] shrink-0 items-center justify-center rounded-full transition-colors lg:pointer-fine:size-[36px]"
       data-appearance="editorial"
       onClick={openSearch}
       onFocus={warmSearch}
       onKeyDown={handleKeyDown}
       onPointerEnter={warmSearch}
     >
-      <HugeiconsIcon className="size-[18px]" icon={Search01Icon} />
+      <HugeiconsIcon
+        className="size-[20px] lg:pointer-fine:size-[18px]"
+        icon={Search01Icon}
+      />
     </Button>
   );
 }

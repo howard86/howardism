@@ -90,6 +90,32 @@ describe("ResumeReading offer chip", () => {
     expect(screen.queryByRole("button", { name: RESUME_WITH_PCT })).toBeNull();
   });
 
+  it("jumps instantly when reduced motion is requested", () => {
+    const anchor = document.createElement("h2");
+    anchor.id = "middle";
+    anchor.scrollIntoView = mock();
+    document.body.appendChild(anchor);
+    localStorage.setItem(
+      "howardism:reading:my-slug",
+      JSON.stringify({ headingId: "middle", pct: 0.58 })
+    );
+    const matchMedia = spyOn(window, "matchMedia").mockReturnValue({
+      matches: true,
+    } as MediaQueryList);
+
+    try {
+      render(<ResumeReading headings={headings} slug="my-slug" />);
+      fireEvent.click(screen.getByRole("button", { name: RESUME_WITH_PCT }));
+
+      expect(anchor.scrollIntoView).toHaveBeenCalledWith({
+        behavior: "instant",
+        block: "start",
+      });
+    } finally {
+      matchMedia.mockRestore();
+    }
+  });
+
   it("dismisses the offer without scrolling", () => {
     const anchor = document.createElement("h2");
     anchor.id = "middle";

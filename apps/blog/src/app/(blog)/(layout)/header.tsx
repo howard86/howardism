@@ -9,11 +9,16 @@ import {
   DrawerTrigger,
 } from "@howardism/ui/components/drawer";
 import { cn } from "@howardism/ui/lib/utils";
-import { Menu01Icon } from "@hugeicons/core-free-icons";
+import {
+  LeftToRightListBulletIcon,
+  Menu01Icon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@ui-sdk/react/button";
 import { usePathname } from "next/navigation";
-import { useCallback } from "react";
+import type { Ref } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type { ArticleHeading } from "@/app/(blog)/articles/service";
 import { useArticleNav } from "@/components/article-nav-context";
@@ -34,6 +39,37 @@ import { Avatar } from "./avatar";
 import { NAV_SECTION_KEYS, NavSection } from "./constants";
 
 const LOCALE_PREFIX = /^\/zh-TW(?=\/|$)/u;
+const FIRST_FOCUSABLE_SELECTOR = [
+  'a[href]:not([tabindex="-1"])',
+  "button:not([disabled])",
+  'input:not([disabled]):not([type="hidden"])',
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "summary",
+  '[tabindex]:not([tabindex="-1"]):not([disabled])',
+].join(", ");
+
+function shouldRevealChromeOnTab({
+  active,
+  header,
+  main,
+  shiftKey,
+}: {
+  active: Element | null;
+  header: HTMLElement | null;
+  main: HTMLElement | null;
+  shiftKey: boolean;
+}): boolean {
+  if (active && header?.contains(active)) {
+    if (active === header.querySelector('a[href="#main-content"]')) {
+      return !shiftKey;
+    }
+    return shiftKey;
+  }
+  return Boolean(
+    shiftKey && active === main?.querySelector(FIRST_FOCUSABLE_SELECTOR)
+  );
+}
 
 export function isRouteActive(pathname: string | null, href: string): boolean {
   const normalizedPath = pathname?.replace(LOCALE_PREFIX, "") || "/";
@@ -56,7 +92,7 @@ function NavLink({
   return (
     <InternalLink
       aria-current={isActive ? "page" : undefined}
-      className="font-body text-muted-foreground hover:text-foreground aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand rounded-full px-4 py-2 text-[0.9rem] font-medium transition-colors"
+      className="font-body text-muted-foreground hover:text-foreground aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand inline-flex min-h-[44px] items-center rounded-full px-4 py-2 text-[0.9rem] font-medium transition-colors lg:pointer-fine:min-h-0"
       href={href}
     >
       {label}
@@ -72,7 +108,7 @@ function DesktopNav({ isCondensed }: { isCondensed: boolean }) {
     <nav
       aria-label="Primary"
       className={cn(
-        "hidden gap-0.5 rounded-full md:flex",
+        "hidden gap-0.5 rounded-full @min-[38.37em]:flex",
         isCondensed ? "p-0" : "border-border bg-card shadow-paper border p-1.5"
       )}
     >
@@ -92,22 +128,22 @@ function MobileNav() {
   const pathname = usePathname();
 
   return (
-    <div className="md:hidden">
+    <div className="hidden @max-[38.37em]:block">
       <Drawer side="top">
         <DrawerTrigger
           aria-label="Menu"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 items-center justify-center rounded-full transition-colors"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-[44px] shrink-0 items-center justify-center rounded-full transition-colors"
           data-appearance="editorial"
         >
           <HugeiconsIcon className="size-[18px]" icon={Menu01Icon} />
         </DrawerTrigger>
         <DrawerBackdrop />
-        <DrawerContent className="mx-auto mt-4 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] rounded-3xl border-b p-8">
+        <DrawerContent className="mx-auto mt-[max(1rem,env(safe-area-inset-top))] mb-[env(safe-area-inset-bottom)] max-h-[calc(100dvh_-_2rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] w-[calc(100%-2rem)] rounded-3xl border-b p-6 sm:p-8">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <DrawerClose
                 data-appearance="editorial"
-                render={<Avatar label="Home" size={36} />}
+                render={<Avatar label="Home" size={44} />}
               />
               <div className="flex flex-col gap-px">
                 <DrawerTitle
@@ -119,7 +155,7 @@ function MobileNav() {
               </div>
             </div>
             <DrawerClose
-              className="border-border font-body rounded-full border px-3 py-1.5 text-sm"
+              className="border-border font-body inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm"
               data-appearance="editorial"
             >
               Close
@@ -160,9 +196,11 @@ function MobileNav() {
 }
 
 function FocusPlate({
+  exitRef,
   headings,
   onExit,
 }: {
+  exitRef: Ref<HTMLButtonElement>;
   headings: ArticleHeading[];
   onExit: () => void;
 }) {
@@ -171,32 +209,39 @@ function FocusPlate({
   const progressPercent = progress;
 
   return (
-    <div className="border-border bg-card fixed top-4 left-1/2 z-40 -translate-x-1/2 rounded-full border shadow-lg">
-      <div className="flex items-center gap-3 px-5 py-2.5">
+    <div className="bg-background pointer-events-none relative z-40 pt-[env(safe-area-inset-top)] lg:pointer-fine:flex lg:pointer-fine:justify-center lg:pointer-fine:bg-transparent lg:pointer-fine:pt-[max(1rem,env(safe-area-inset-top))] lg:pointer-fine:pr-[max(0.5rem,env(safe-area-inset-right))] lg:pointer-fine:pb-2 lg:pointer-fine:pl-[max(0.5rem,env(safe-area-inset-left))]">
+      <div className="border-border lg:pointer-fine:bg-card pointer-events-auto flex min-h-11 w-full min-w-0 items-center gap-1.5 border-b pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] lg:pointer-fine:min-h-0 lg:pointer-fine:w-auto lg:pointer-fine:max-w-full lg:pointer-fine:gap-3 lg:pointer-fine:rounded-full lg:pointer-fine:border lg:pointer-fine:py-2.5 lg:pointer-fine:pr-5 lg:pointer-fine:pl-5 lg:pointer-fine:shadow-lg">
         <div
           aria-hidden="true"
-          className="text-foreground-subtle flex items-center gap-2 font-mono text-[11px] tracking-[0.02em]"
+          className="text-foreground-subtle flex min-w-0 flex-1 items-center gap-[6px] font-mono text-xs tracking-[0.02em] lg:pointer-fine:flex-none lg:pointer-fine:gap-[8px] lg:pointer-fine:text-[11px]"
         >
-          <span className="max-w-[200px] truncate sm:max-w-[300px]">
+          <span className={cn("shrink-0", activeSection && "hidden sm:inline")}>
             Reading
           </span>
           {activeSection ? (
             <>
-              <span aria-hidden="true">·</span>
-              <span className="max-w-[150px] truncate sm:max-w-[200px]">
+              <span
+                className={cn("shrink-0", activeSection && "hidden sm:inline")}
+              >
+                ·
+              </span>
+              <span className="min-w-0 truncate sm:max-w-[200px]">
                 {activeSection}
               </span>
+              <span className="shrink-0">·</span>
             </>
-          ) : null}
-          <span aria-hidden="true">·</span>
-          <span className="tabular-nums">{progressPercent}%</span>
+          ) : (
+            <span className="shrink-0">·</span>
+          )}
+          <span className="shrink-0 tabular-nums">{progressPercent}%</span>
         </div>
         <TocDrawer />
         <Button
           aria-label="Exit focus mode"
-          className="text-foreground-subtle hover:bg-accent hover:text-foreground flex min-h-6 min-w-6 items-center justify-center rounded-full px-2.5 py-1 font-mono text-[10px] font-medium transition-colors duration-[120ms] motion-reduce:transition-none"
+          className="text-foreground-subtle hover:bg-accent hover:text-foreground flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full px-[12px] py-[8px] font-mono text-xs font-medium transition-colors duration-[120ms] motion-reduce:transition-none lg:pointer-fine:min-h-[24px] lg:pointer-fine:min-w-[24px] lg:pointer-fine:px-[10px] lg:pointer-fine:py-[4px] lg:pointer-fine:text-[10px]"
           data-appearance="editorial"
           onClick={onExit}
+          ref={exitRef}
           title="Exit focus mode"
           type="button"
         >
@@ -220,28 +265,53 @@ function RunningHead({
     return (
       <div
         aria-hidden="true"
-        className="rail:hidden border-border text-foreground-subtle flex h-7 items-center justify-center gap-2 border-t px-4 font-mono text-[11px]"
+        className="rail:hidden border-border bg-background text-foreground-subtle flex h-[44px] items-center justify-center gap-[8px] border-t px-[12px] font-mono text-xs lg:pointer-fine:h-[28px] lg:pointer-fine:px-[16px] lg:pointer-fine:text-[11px]"
       >
-        {timeLeft ? <span className="tabular-nums">{timeLeft}</span> : null}
+        {timeLeft ? (
+          <span className="shrink-0 whitespace-nowrap tabular-nums">
+            {timeLeft}
+          </span>
+        ) : null}
       </div>
     );
   }
   return (
     <DrawerTrigger
       aria-label={activeSection ? `Contents: ${activeSection}` : "Contents"}
-      className="rail:hidden border-border text-foreground-subtle flex h-7 w-full items-center justify-center gap-2 border-t px-4 font-mono text-[11px]"
+      className="rail:hidden border-border bg-background text-foreground-subtle active:bg-accent/50 @container flex h-[44px] w-full min-w-0 items-center justify-center gap-[6px] border-t px-[12px] font-mono text-xs lg:pointer-fine:h-[28px] lg:pointer-fine:gap-[8px] lg:pointer-fine:px-[16px] lg:pointer-fine:text-[11px]"
       data-appearance="editorial"
+      data-running-head=""
     >
-      {activeSection ? null : <span>Contents</span>}
+      <HugeiconsIcon
+        aria-hidden="true"
+        className="size-[18px] shrink-0 lg:pointer-fine:size-4"
+        icon={LeftToRightListBulletIcon}
+      />
+      <span
+        className={cn(
+          activeSection ? "shrink-0 @max-[19em]:hidden" : "min-w-0 truncate"
+        )}
+      >
+        Contents
+      </span>
       {activeSection ? (
-        <span className="max-w-[min(65vw,24rem)] truncate">
-          {activeSection}
-        </span>
+        <>
+          <span aria-hidden="true" className="shrink-0 @max-[19em]:hidden">
+            ·
+          </span>
+          <span className="min-w-0 truncate lg:pointer-fine:max-w-[min(65vw,384px)]">
+            {activeSection}
+          </span>
+        </>
       ) : null}
       {timeLeft ? (
         <>
-          <span>·</span>
-          <span className="shrink-0 tabular-nums">{timeLeft}</span>
+          <span aria-hidden="true" className="shrink-0">
+            ·
+          </span>
+          <span className="shrink-0 whitespace-nowrap tabular-nums">
+            {timeLeft}
+          </span>
         </>
       ) : null}
     </DrawerTrigger>
@@ -261,33 +331,131 @@ export function SiteBar() {
   const articleNav = useArticleNav();
   const isArticle = articleNav !== null;
   const { state, setFocusMode } = useTweaks();
+  const chromeRef = useRef<HTMLDivElement>(null);
+  const exitRef = useRef<HTMLButtonElement>(null);
+  const focusEntryRequested = useRef(false);
+  const hiddenOnScrollRef = useRef(false);
+  const [isChromeFocused, setIsChromeFocused] = useState(false);
   // focusMode is persisted, so scope it to article pages: elsewhere there is no
   // running head to carry EXIT, and collapsed chrome would be a dead end.
   const isFocusMode = isArticle && state.focusMode;
   const scrollDirection = useScrollDirection(isArticle, isFocusMode);
   const isHiddenOnScroll =
-    isArticle && !isFocusMode && scrollDirection === "down";
+    isArticle && !isFocusMode && scrollDirection === "down" && !isChromeFocused;
   const exitFocusMode = useCallback(() => setFocusMode(false), [setFocusMode]);
+  const requestFocusEntry = useCallback(() => {
+    focusEntryRequested.current = true;
+  }, []);
+  // Keyboard focus pins the bar while focus stays within the header, so
+  // focused controls are never stranded off-screen, including after leaving
+  // focus mode. Pointer focus never pins, and pointer/touch interaction
+  // outside the chrome releases the pin so scrolling can hide the bar.
+  useLayoutEffect(() => {
+    hiddenOnScrollRef.current = isHiddenOnScroll;
+  }, [isHiddenOnScroll]);
+  useLayoutEffect(() => {
+    const node = chromeRef.current;
+    if (!node) {
+      return;
+    }
+    const { ownerDocument } = node;
+    const header = node.closest("header");
+    const main = ownerDocument.getElementById("main-content");
+    let lastFocusWasPointer = false;
+    const revealBeforeFocus = () => {
+      flushSync(() => setIsChromeFocused(true));
+    };
+    const handlePointerDown = (event: PointerEvent) => {
+      lastFocusWasPointer = true;
+      if (!(event.target instanceof Node && node.contains(event.target))) {
+        setIsChromeFocused(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      lastFocusWasPointer = false;
+      if (
+        event.key === "Tab" &&
+        hiddenOnScrollRef.current &&
+        shouldRevealChromeOnTab({
+          active: ownerDocument.activeElement,
+          header,
+          main,
+          shiftKey: event.shiftKey,
+        })
+      ) {
+        revealBeforeFocus();
+      }
+    };
+    const handleFocusIn = (event: FocusEvent) => {
+      const { target } = event;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (header?.contains(target)) {
+        if (!lastFocusWasPointer) {
+          setIsChromeFocused(true);
+        }
+      } else {
+        setIsChromeFocused(false);
+      }
+    };
+    const handleFocusOut = (event: FocusEvent) => {
+      const { relatedTarget } = event;
+      if (!(relatedTarget instanceof Node && header?.contains(relatedTarget))) {
+        setIsChromeFocused(false);
+      }
+    };
+    node.addEventListener("focusout", handleFocusOut);
+    ownerDocument.addEventListener("pointerdown", handlePointerDown, true);
+    ownerDocument.addEventListener("keydown", handleKeyDown, true);
+    ownerDocument.addEventListener("focusin", handleFocusIn);
+    return () => {
+      node.removeEventListener("focusout", handleFocusOut);
+      ownerDocument.removeEventListener("pointerdown", handlePointerDown, true);
+      ownerDocument.removeEventListener("keydown", handleKeyDown, true);
+      ownerDocument.removeEventListener("focusin", handleFocusIn);
+    };
+  }, []);
+  // User-initiated focus-mode entry hands focus to the visible Exit control
+  // after the closing popover returns focus. Persisted focus mode or deep
+  // links never set focusEntryRequested.
+  useLayoutEffect(() => {
+    if (!(isFocusMode && focusEntryRequested.current)) {
+      return;
+    }
+    focusEntryRequested.current = false;
+    const frame = requestAnimationFrame(() => {
+      exitRef.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isFocusMode]);
 
-  let chromeClass = "py-4 opacity-100 duration-200";
+  let chromeClass = "py-[4px] opacity-100 lg:pointer-fine:py-[16px]";
   if (isFocusMode) {
-    chromeClass =
-      "pointer-events-none h-0 overflow-hidden py-0 opacity-0 duration-[120ms]";
+    chromeClass = "pointer-events-none h-0 overflow-hidden py-0 opacity-0";
   } else if (isScrolled) {
-    chromeClass = "h-12 py-0 opacity-100 duration-200";
+    chromeClass = "h-[48px] py-0 opacity-100";
   }
 
   return (
     <header
       className={cn(
-        "sticky top-0 z-50 transition-[top,color,background-color,border-color] duration-200 motion-reduce:transition-none",
+        "sticky top-0 z-50 duration-200 motion-reduce:transition-none",
+        isChromeFocused && !isFocusMode
+          ? "transition-none"
+          : "transition-[top,color,background-color,border-color]",
+        isFocusMode && "pointer-events-none",
         // Slide the 48px bar off: below the rail breakpoint the running head
         // stays; above it, a 3px sliver keeps the progress edge in view.
+        // Keyboard focus inside the header temporarily cancels the hidden
+        // offset with a non-animated translation, so Chrome sees the focused
+        // control on screen before scrolling to it; once focus lands, the
+        // existing focus handler pins the header normally.
         isHiddenOnScroll &&
-          "rail:top-[-45px] max-rail:top-[-48px] duration-[120ms]",
+          "rail:top-[-45px] max-rail:top-[-48px] rail:[&:has(:focus-visible)]:translate-y-[45px] max-rail:[&:has(:focus-visible)]:translate-y-[48px] duration-[120ms] [&:has(:focus-visible)]:transition-none",
         // Opaque rather than translucent + backdrop-blur: the blur re-rasterised
         // the sticky bar on every scrolled frame.
-        isScrolled && "border-border bg-background border-b"
+        isScrolled && !isFocusMode && "border-border bg-background border-b"
       )}
     >
       <div className="max-w-wide px-gutter relative mx-auto w-full">
@@ -297,34 +465,47 @@ export function SiteBar() {
         >
           Skip to content
         </a>
-        <div
-          className={cn(
-            "flex items-center gap-2 transition-all motion-reduce:transition-none sm:gap-3",
-            chromeClass,
-            isHiddenOnScroll && "pointer-events-none opacity-0 duration-[120ms]"
-          )}
-        >
-          {/* Wordmark + avatar pill */}
-          <div className="flex flex-1 items-center gap-3">
-            <Avatar size={isScrolled ? 30 : 36} />
-            <div
-              className={cn(
-                "flex flex-col gap-px",
-                isArticle && "hidden sm:flex"
-              )}
-            >
-              <span className="font-display text-foreground text-[15px] leading-none font-medium tracking-[-0.015em]">
-                Howardism
-              </span>
+        <div className="@container">
+          <div
+            className={cn(
+              "flex items-center gap-[8px] sm:gap-[12px]",
+              chromeClass,
+              isHiddenOnScroll &&
+                "pointer-events-none opacity-0 [header:has(:focus-visible)_&]:pointer-events-auto [header:has(:focus-visible)_&]:opacity-100"
+            )}
+            inert={isFocusMode}
+            ref={chromeRef}
+          >
+            {/* Wordmark + avatar pill */}
+            <div className="flex min-w-0 flex-1 items-center gap-[12px]">
+              <Avatar
+                className={cn(
+                  "[&>span]:bg-brand [&>span]:text-card size-[44px]! shrink-0 overflow-visible rounded-full bg-transparent [&>span]:flex [&>span]:items-center [&>span]:justify-center [&>span]:rounded-full",
+                  isScrolled
+                    ? "-mx-[7px] -my-[7px] [&>span]:size-[30px]"
+                    : "-m-[4px] [&>span]:size-[36px]"
+                )}
+                size={isScrolled ? 30 : 36}
+              />
+              <div
+                className={cn(
+                  "min-w-0 flex-col gap-px @max-[14em]:hidden",
+                  isArticle ? "hidden sm:flex" : "flex"
+                )}
+              >
+                <span className="font-display text-foreground text-[15px] leading-none font-medium tracking-[-0.015em]">
+                  Howardism
+                </span>
+              </div>
             </div>
+
+            {/* Nav */}
+            <DesktopNav isCondensed={isScrolled} />
+
+            <SearchTrigger />
+            <ReaderSettings onFocusModeEntry={requestFocusEntry} />
+            <MobileNav />
           </div>
-
-          {/* Nav */}
-          <DesktopNav isCondensed={isScrolled} />
-
-          <SearchTrigger />
-          <ReaderSettings />
-          <MobileNav />
         </div>
       </div>
 
@@ -337,10 +518,19 @@ export function SiteBar() {
         </TocDrawer>
       )}
 
-      {isArticle && <ReadingProgress headings={articleNav.headings} />}
+      {isArticle && (
+        <ReadingProgress
+          focusMode={isFocusMode}
+          headings={articleNav.headings}
+        />
+      )}
 
       {isFocusMode ? (
-        <FocusPlate headings={articleNav.headings} onExit={exitFocusMode} />
+        <FocusPlate
+          exitRef={exitRef}
+          headings={articleNav.headings}
+          onExit={exitFocusMode}
+        />
       ) : null}
     </header>
   );

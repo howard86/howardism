@@ -3,11 +3,24 @@
 import { useArticleNav } from "@/components/article-nav-context";
 import { useTweaks } from "@/components/tweaks/tweaks-provider";
 
-const EDGE_BAND = 0.22; // top/bottom 22% of the viewport are tap zones
-const SCROLL_FRACTION = 0.9; // scroll ~90% of a screen, keeping ~10% overlap
+const EDGE_BAND = 0.22; // top/bottom 22% of the readable viewport are tap zones
+const SCROLL_FRACTION = 0.9; // scroll ~90% of readable space, keeping ~10% overlap
 const MOVE_THRESHOLD_PX = 10; // beyond this a pointer is a drag/selection, not a tap
 const INTERACTIVE_SELECTOR =
   'a, button, summary, label, input, textarea, select, [role], [contenteditable]:not([contenteditable="false"]), [tabindex]:not(main#main-content[tabindex="-1"]), audio[controls], video[controls]';
+const IGNORED_AREA_SELECTOR = [
+  "header",
+  "[data-reader-overlay]",
+  '[data-slot="dialog-backdrop"]',
+  '[data-slot="dialog-content"]',
+  '[data-slot="dialog-viewport"]',
+  '[data-slot="drawer-backdrop"]',
+  '[data-slot="drawer-content"]',
+  '[data-slot="drawer-viewport"]',
+  '[data-slot="popover-content"]',
+  '[data-slot="hover-card-content"]',
+  'search[aria-label="Find in article"]',
+].join(", ");
 
 export type TapAction = "up" | "down" | "none";
 
@@ -21,27 +34,63 @@ export function resolveTapAction({
   viewportHeight,
   isInteractive,
   moved,
+  stickyBottom = 0,
 }: {
   clientY: number;
   viewportHeight: number;
   isInteractive: boolean;
   moved: boolean;
+  stickyBottom?: number;
 }): TapAction {
   if (moved || isInteractive || viewportHeight <= 0) {
     return "none";
   }
-  if (clientY < viewportHeight * EDGE_BAND) {
+  const headerBottom = Math.min(Math.max(stickyBottom, 0), viewportHeight);
+  const readableHeight = viewportHeight - headerBottom;
+  if (readableHeight <= 0) {
+    return "none";
+  }
+  const relativeY = clientY - headerBottom;
+  if (relativeY < 0) {
+    return "none";
+  }
+  if (relativeY < readableHeight * EDGE_BAND) {
     return "up";
   }
-  if (clientY > viewportHeight * (1 - EDGE_BAND)) {
+  if (relativeY > readableHeight * (1 - EDGE_BAND)) {
     return "down";
   }
   return "none";
 }
 
+export function resolveTapScrollDistance({
+  action,
+  headerHeight = 0,
+  stickyBottom = 0,
+  viewportHeight,
+}: {
+  action: Exclude<TapAction, "none">;
+  headerHeight?: number;
+  stickyBottom?: number;
+  viewportHeight: number;
+}): number {
+  // Scrolling up reveals the chrome again, so reserve its settled height;
+  // scrolling down keeps the current header height.
+  const reserve =
+    action === "up" ? Math.max(stickyBottom, headerHeight) : stickyBottom;
+  const readableHeight = Math.max(0, viewportHeight - reserve);
+  return readableHeight * SCROLL_FRACTION;
+}
+
 function isInteractiveTarget(target: EventTarget | null): boolean {
   return (
     target instanceof Element && target.closest(INTERACTIVE_SELECTOR) !== null
+  );
+}
+
+function isIgnoredArea(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element && target.closest(IGNORED_AREA_SELECTOR) !== null
   );
 }
 
@@ -63,7 +112,9 @@ function attachTapZones(node: HTMLSpanElement | null) {
       !(coarse.matches && event.isPrimary) ||
       event.pointerType !== "touch" ||
       event.button !== 0 ||
-      isInteractiveTarget(event.target)
+      isInteractiveTarget(event.target) ||
+      isIgnoredArea(event.target) ||
+      doc.getSelection()?.isCollapsed === false
     ) {
       return;
     }
@@ -96,17 +147,30 @@ function attachTapZones(node: HTMLSpanElement | null) {
     ) {
       return;
     }
+    const header = doc.querySelector<HTMLElement>("header");
+    const bounds = header?.getBoundingClientRect();
+    const stickyBottom = Math.max(0, bounds?.bottom ?? 0);
+    const headerHeight = Math.max(stickyBottom, bounds?.height ?? 0);
     const action = resolveTapAction({
       clientY: event.clientY,
       viewportHeight: view.innerHeight,
-      isInteractive: isInteractiveTarget(event.target),
+      isInteractive:
+        isInteractiveTarget(event.target) || isIgnoredArea(event.target),
       moved: moved(event, origin),
+      stickyBottom,
     });
     if (action !== "none") {
-      const delta = view.innerHeight * SCROLL_FRACTION;
+      const distance = resolveTapScrollDistance({
+        action,
+        headerHeight,
+        stickyBottom,
+        viewportHeight: view.innerHeight,
+      });
+      const reducedMotion =
+        view.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
       view.scrollBy({
-        top: action === "up" ? -delta : delta,
-        behavior: "smooth",
+        top: action === "up" ? -distance : distance,
+        behavior: reducedMotion ? "instant" : "smooth",
       });
     }
   };

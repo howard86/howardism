@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@howardism/ui/lib/utils";
 import {
   Progress,
   ProgressIndicator,
@@ -15,6 +16,7 @@ import {
 } from "@/hooks/use-article-scroll";
 
 interface ReadingProgressProps {
+  focusMode?: boolean;
   headings: ArticleHeading[];
 }
 
@@ -137,12 +139,18 @@ export function useReadingProgress(headings: ArticleHeading[]) {
  * reflects body progress rather than whole-document scroll. H2 headings are
  * marked as ticks at their real offsets, filled in once scrolled past.
  */
-export function ReadingProgress({ headings }: ReadingProgressProps) {
+export function ReadingProgress({
+  focusMode = false,
+  headings,
+}: ReadingProgressProps) {
   const { progress, ticks } = useReadingProgress(headings);
   return (
     <Progress
       aria-label="Reading progress"
-      className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] overflow-hidden"
+      className={cn(
+        "pointer-events-none absolute inset-x-0 bottom-0 z-50 h-[3px] overflow-hidden",
+        focusMode && "lg:pointer-fine:top-0 lg:pointer-fine:bottom-auto"
+      )}
       data-appearance="editorial"
       value={progress * 100}
     >

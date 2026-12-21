@@ -64,6 +64,7 @@ function articlePage(slug = "first") {
 
 describe("TapScrollZones pointer handling", () => {
   let coarse = true;
+  let reducedMotion = false;
   let scroll: ReturnType<typeof installScrollSpy>;
   let restoreMedia: () => void;
   let originalHeight: number;
@@ -74,6 +75,7 @@ describe("TapScrollZones pointer handling", () => {
 
   beforeEach(() => {
     coarse = true;
+    reducedMotion = false;
     originalHeight = window.innerHeight;
     window.innerHeight = 1000;
     localStorage.setItem(
@@ -86,6 +88,11 @@ describe("TapScrollZones pointer handling", () => {
       const result = matchMedia(query);
       if (query === "(pointer: coarse)") {
         Object.defineProperty(result, "matches", { get: () => coarse });
+      }
+      if (query === "(prefers-reduced-motion: reduce)") {
+        Object.defineProperty(result, "matches", {
+          get: () => reducedMotion,
+        });
       }
       return result;
     });
@@ -171,6 +178,136 @@ describe("TapScrollZones pointer handling", () => {
     expect(scroll).toHaveBeenCalledTimes(1);
     unmount();
     tap(document.body);
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it("scrolls within the readable area below sticky chrome in landscape", () => {
+    window.innerHeight = 320;
+    render(
+      <TweaksProvider>
+        <BlogShell articleNav={{ headings: [], slug: "first" }}>
+          <Article />
+        </BlogShell>
+      </TweaksProvider>
+    );
+    const header = screen.getByRole("banner");
+    let headerTop = 0;
+    const headerHeight = 92;
+    header.getBoundingClientRect = () =>
+      ({
+        bottom: headerTop + headerHeight,
+        height: headerHeight,
+        top: headerTop,
+      }) as DOMRect;
+    const body = screen.getByTestId("body");
+    const readableScroll = (320 - 92) * 0.9;
+
+    // Both rows show: y=106 is inside the top band below the 92px header.
+    tap(body, { clientY: 106 });
+    expect(scroll).toHaveBeenLastCalledWith({
+      top: -readableScroll,
+      behavior: "smooth",
+    });
+
+    // With only the running head visible, an upward tap still reserves the
+    // full header that the reveal will show.
+    headerTop = -48;
+    tap(body, { clientY: 90 });
+    expect(scroll).toHaveBeenLastCalledWith({
+      top: -readableScroll,
+      behavior: "smooth",
+    });
+
+    // The middle of the readable area is not an edge band.
+    const calls = scroll.mock.calls.length;
+    tap(body, { clientY: 200 });
+    expect(scroll.mock.calls.length).toBe(calls);
+
+    // Bottom band relative to the readable area scrolls down the same amount.
+    headerTop = 0;
+    tap(body, { clientY: 280 });
+    expect(scroll).toHaveBeenLastCalledWith({
+      top: readableScroll,
+      behavior: "smooth",
+    });
+  });
+
+  it("uses instant scrolling when reduced motion is preferred", () => {
+    render(articlePage());
+    const body = screen.getByTestId("body");
+    reducedMotion = true;
+    tap(body);
+    expect(scroll).toHaveBeenLastCalledWith({
+      top: -900,
+      behavior: "instant",
+    });
+
+    reducedMotion = false;
+    tap(body);
+    expect(scroll).toHaveBeenLastCalledWith({
+      top: -900,
+      behavior: "smooth",
+    });
+  });
+
+  it("ignores header areas and overlays", () => {
+    const overlays = [
+      { attr: "data-reader-overlay", tag: "div" },
+      { attr: "data-slot", tag: "div", value: "dialog-backdrop" },
+      { attr: "data-slot", tag: "div", value: "dialog-content" },
+      { attr: "data-slot", tag: "div", value: "drawer-backdrop" },
+      { attr: "data-slot", tag: "div", value: "drawer-content" },
+      { attr: "data-slot", tag: "div", value: "popover-content" },
+      { attr: "aria-label", tag: "search", value: "Find in article" },
+    ] as const;
+    render(
+      <TweaksProvider>
+        <BlogShell articleNav={{ headings: [], slug: "first" }}>
+          <Article />
+        </BlogShell>
+      </TweaksProvider>
+    );
+    const header = screen.getByRole("banner");
+    tap(header);
+    expect(scroll).not.toHaveBeenCalled();
+
+    const cleanupNodes: Element[] = [];
+    try {
+      for (const overlay of overlays) {
+        const outer = document.createElement(overlay.tag);
+        outer.setAttribute(
+          overlay.attr,
+          "value" in overlay ? overlay.value : ""
+        );
+        const inner = document.createElement("span");
+        outer.appendChild(inner);
+        document.body.appendChild(outer);
+        cleanupNodes.push(outer);
+        tap(inner);
+      }
+      expect(scroll).not.toHaveBeenCalled();
+    } finally {
+      for (const node of cleanupNodes) {
+        node.remove();
+      }
+    }
+
+    tap(screen.getByTestId("body"));
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a gesture that starts with a text selection even if it collapses before release", () => {
+    render(articlePage());
+    const body = screen.getByTestId("body");
+    const range = document.createRange();
+    range.selectNodeContents(body);
+    window.getSelection()?.addRange(range);
+    pointer(body, "pointerdown");
+    window.getSelection()?.removeAllRanges();
+    pointer(body, "pointerup");
+    expect(scroll).not.toHaveBeenCalled();
+
+    tap(body);
     expect(scroll).toHaveBeenCalledTimes(1);
   });
 

@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { useState } from "react";
 import type { ArticleNav } from "@/components/article-nav-context";
@@ -117,6 +118,65 @@ describe("TocDrawer navigation", () => {
       linkRect.mockRestore();
       matchMedia.mockRestore();
     }
+  });
+
+  it("jumps instantly to the selected heading when reduced motion is preferred", async () => {
+    const heading = document.createElement("h2");
+    heading.id = "details";
+    const scroll = spyOn(heading, "scrollIntoView");
+    document.body.appendChild(heading);
+    const matchMedia = spyOn(window, "matchMedia").mockImplementation(
+      (query) => {
+        const result = Object.assign(new EventTarget(), {
+          matches: query.includes("prefers-reduced-motion"),
+        });
+        return result as unknown as MediaQueryList;
+      }
+    );
+
+    try {
+      render(
+        <ArticleNavProvider nav={NAV}>
+          <TocDrawer />
+        </ArticleNavProvider>
+      );
+      fireEvent.click(screen.getByRole("button", { name: "On this page" }));
+      fireEvent.click(await screen.findByRole("link", { name: "Details" }));
+      await waitFor(() =>
+        expect(scroll).toHaveBeenCalledWith({
+          behavior: "instant",
+          block: "start",
+        })
+      );
+      await waitFor(() => expect(window.location.hash).toBe("#details"));
+    } finally {
+      matchMedia.mockRestore();
+    }
+  });
+
+  it("lists a single useful heading in the drawer instead of opening blank", async () => {
+    const heading = document.createElement("h2");
+    heading.id = "only";
+    heading.textContent = "Only section";
+    document.body.appendChild(heading);
+    render(
+      <ArticleNavProvider
+        nav={{
+          headings: [{ depth: 2, id: "only", text: "Only section" }],
+          slug: "single",
+        }}
+      >
+        <TocDrawer />
+      </ArticleNavProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "On this page" }));
+    const dialog = await screen.findByRole("dialog", { name: "On this page" });
+    const link = within(dialog).getByRole("link", { name: "Only section" });
+    expect(link.getAttribute("href")).toBe("#only");
+    fireEvent.click(link);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(window.location.hash).toBe("#only"));
   });
 
   it("closes before scrolling to the selected heading and updates the hash", async () => {

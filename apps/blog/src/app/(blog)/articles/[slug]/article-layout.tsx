@@ -62,7 +62,7 @@ const ARTICLE_ROUTE: Record<Locale, string> = {
 const NAV_KICKER_CLASS =
   "font-mono text-[10.5px] text-[var(--article-accent)] uppercase tracking-[0.22em]";
 const NAV_TITLE_CLASS =
-  "font-display text-[15px] text-foreground leading-[1.25] transition-colors group-hover:text-[var(--article-accent)]";
+  "article-nav-title font-display text-[15px] text-foreground leading-[1.25] transition-colors wrap-anywhere group-hover:text-[var(--article-accent)]";
 
 /** One end of the previous/next pair; renders nothing without a target. */
 function NavLink({
@@ -82,7 +82,7 @@ function NavLink({
   return (
     <InternalLink
       className={cn(
-        "group inline-flex flex-col gap-1 no-underline",
+        "article-nav-link group inline-flex max-w-full min-w-0 flex-col gap-1 no-underline",
         align === "right" && "items-end"
       )}
       href={href}
@@ -100,7 +100,10 @@ function ArticleNav({ siblings }: { siblings?: SiblingNav }) {
     return null;
   }
   return (
-    <nav aria-label="Article navigation" className="flex justify-between gap-6">
+    <nav
+      aria-label="Article navigation"
+      className="article-nav flex justify-between gap-4 sm:gap-6"
+    >
       <div className="min-w-0">
         <NavLink
           align="left"
@@ -151,7 +154,8 @@ function HeroImage({
 }) {
   const { props } = getImageProps({
     alt,
-    className: "mb-10 h-auto w-full rounded-md",
+    className:
+      "article-hero mb-1.5 h-auto w-full max-w-full rounded-md sm:mb-10",
     // Lighthouse's LCP `priorityHinted` check reads fetchpriority on the
     // element itself, which `priority` alone does not set.
     fetchPriority: "high",
@@ -199,7 +203,7 @@ function EyebrowEnd({
   return (
     <>
       {locale === "zh-TW" && (
-        <span className="border-border text-foreground-subtle rounded-sm border px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.18em] uppercase">
+        <span className="article-notice-badge border-border text-muted-foreground sm:text-foreground-subtle rounded-sm border px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] normal-case sm:text-[9.5px] sm:tracking-[0.18em] sm:uppercase">
           <span className="whitespace-nowrap">
             機器翻譯 · machine-translated
           </span>
@@ -207,7 +211,7 @@ function EyebrowEnd({
       )}
       {translationHref && locale === "en" && (
         <InternalLink
-          className="text-foreground-subtle hover:text-brand font-mono text-[10.5px] tracking-[0.08em] transition-colors"
+          className="article-eyebrow-link text-muted-foreground sm:text-foreground-subtle font-mono text-[11px] tracking-[0.03em] whitespace-nowrap normal-case transition-colors hover:text-[var(--article-link)] sm:text-[10.5px] sm:tracking-[0.06em] sm:uppercase"
           href={translationHref}
           hrefLang="zh-TW"
           lang="zh-TW"
@@ -217,7 +221,7 @@ function EyebrowEnd({
       )}
       {translationHref && locale === "zh-TW" && (
         <InternalLink
-          className="text-foreground-subtle hover:text-brand font-mono text-[10.5px] tracking-[0.08em] transition-colors"
+          className="article-eyebrow-link text-muted-foreground sm:text-foreground-subtle font-mono text-[11px] tracking-[0.03em] whitespace-nowrap normal-case transition-colors hover:text-[var(--article-link)] sm:text-[10.5px] sm:tracking-[0.06em] sm:uppercase"
           href={translationHref}
           hrefLang="en"
           lang="en"
@@ -226,13 +230,13 @@ function EyebrowEnd({
         </InternalLink>
       )}
       {locale === "zh-TW" && isStale && (
-        <span className="rounded-sm border border-amber-400/50 px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.18em] text-amber-600 uppercase dark:text-amber-400">
+        <span className="article-stale-badge rounded-sm border px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] normal-case sm:text-[9.5px] sm:tracking-[0.18em] sm:uppercase">
           <span className="whitespace-nowrap">
             過時翻譯 · stale translation
           </span>
         </span>
       )}
-      <span className="whitespace-nowrap">HOWARDISM</span>
+      <span className="hidden whitespace-nowrap sm:inline">HOWARDISM</span>
     </>
   );
 }
@@ -297,13 +301,15 @@ export function ArticleLayout({
       }
       eyebrowStart={
         <>
-          <span className="whitespace-nowrap">{PLATE_META.domains.label}</span>
+          <span className="hidden whitespace-nowrap sm:inline">
+            {PLATE_META.domains.label}
+          </span>
           {meta.domain ? (
             <>
-              <span aria-hidden="true" className="mx-1.5">
+              <span aria-hidden="true" className="mx-1.5 hidden sm:inline">
                 ·
               </span>
-              <span className="whitespace-nowrap">
+              <span className="min-w-0 wrap-anywhere whitespace-normal sm:whitespace-nowrap">
                 <DomainLabel domain={meta.domain} />
               </span>
             </>
@@ -312,23 +318,7 @@ export function ArticleLayout({
       }
       title={meta.title}
       variant="compact"
-    >
-      <div
-        className="flex flex-wrap items-start gap-x-4 gap-y-2"
-        data-reader-utility=""
-      >
-        <SaveButton showLabel slug={slug} />
-        {canSaveOffline(meta) && <SaveOfflineButton slug={slug} />}
-        <CitationTools
-          date={meta.date}
-          key={citationUrl}
-          locale={locale}
-          slug={slug}
-          title={meta.title}
-          url={citationUrl}
-        />
-      </div>
-    </DiscPageHeader>
+    />
   );
 
   const description = plainDescription(meta.description);
@@ -381,7 +371,7 @@ export function ArticleLayout({
   );
 
   const aboutCard = (
-    <Card className="px-6 py-5">
+    <Card className="px-4 py-4 sm:px-6 sm:py-5">
       <div className="article-meta-heading font-mono">About this piece</div>
       <p className="font-body text-muted-foreground m-0 text-xs">
         Articles in this journal are synthesised by AI agents from a curated
@@ -402,34 +392,54 @@ export function ArticleLayout({
   );
 
   const articleHead = (
-    <>
-      {articleHeader}
+    <div className="article-opener">
+      <div className="article-opener__header">{articleHeader}</div>
       {lede}
 
-      <details className="mb-8">
-        <summary className="article-meta-toggle font-mono">
-          Article metadata
-        </summary>
-        <div className="mt-4 space-y-4">
-          <Card className="px-6 py-5">
-            <div className="article-meta-heading font-mono">
-              Publication details
+      <div className="article-toolbar">
+        <SaveButton className="article-save-button" showLabel slug={slug} />
+        {canSaveOffline(meta) && <SaveOfflineButton slug={slug} />}
+        <details className="article-meta">
+          <summary className="article-meta-toggle font-mono">
+            <span className="article-meta-toggle__label article-meta-toggle__label--full">
+              {locale === "zh-TW" ? "引用與資料" : "Cite & details"}
+            </span>
+            <span className="article-meta-toggle__label article-meta-toggle__label--compact">
+              {locale === "zh-TW" ? "詳情" : "Details"}
+            </span>
+            <span aria-hidden="true" className="article-meta-toggle__chevron" />
+          </summary>
+          <div className="article-meta__panel">
+            <div className="article-citation" data-reader-utility="">
+              <CitationTools
+                date={meta.date}
+                key={citationUrl}
+                locale={locale}
+                slug={slug}
+                title={meta.title}
+                url={citationUrl}
+              />
             </div>
-            <div className="space-y-2">
-              {metaRows.map(([label, value]) => (
-                <div className="article-meta-row" key={label}>
-                  <span>{label}:</span>
-                  <span className="text-muted-foreground">{value}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
-          {aboutCard}
-        </div>
-      </details>
+            <Card className="px-4 py-4 sm:px-6 sm:py-5">
+              <div className="article-meta-heading font-mono">
+                Publication details
+              </div>
+              <div className="space-y-2">
+                {metaRows.map(([label, value]) => (
+                  <div className="article-meta-row" key={label}>
+                    <span>{label}:</span>
+                    <span className="text-muted-foreground">{value}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+            {aboutCard}
+          </div>
+        </details>
+      </div>
 
       {hero}
-    </>
+    </div>
   );
 
   return (

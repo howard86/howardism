@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
 import { subscribeToArticleScroll } from "@/hooks/use-article-scroll";
 
@@ -60,7 +60,12 @@ function atScrollPosition(scrollY: number): ScrollDirectionState {
   return { anchorY, direction: null, lastY: anchorY };
 }
 
-function createDirectionStore(active: boolean) {
+function createDirectionStore(
+  active: boolean,
+  pausedRef: { current: boolean },
+  settlingRef: { current: boolean },
+  resetRef: { current: (() => void) | null }
+) {
   let direction: ScrollDirection = null;
   return {
     getServerSnapshot: () => null,
@@ -79,10 +84,18 @@ function createDirectionStore(active: boolean) {
         }
       };
       update(state);
+      const resetNow = () => {
+        update(atScrollPosition(window.scrollY));
+      };
+      resetRef.current = resetNow;
 
       const unsubscribe = subscribeToArticleScroll([], (frame) => {
         if (!frame) {
           update(atScrollPosition(window.scrollY));
+          return;
+        }
+        if (pausedRef.current || settlingRef.current) {
+          update(atScrollPosition(frame.scrollY));
           return;
         }
         const next = advanceScrollDirection(state, frame.scrollY);
@@ -107,6 +120,7 @@ function createDirectionStore(active: boolean) {
         subtree: true,
       });
       return () => {
+        resetRef.current = null;
         observer.disconnect();
         unsubscribe();
       };
@@ -118,11 +132,47 @@ export function useScrollDirection(
   enabled: boolean,
   paused: boolean
 ): ScrollDirection {
-  const active = enabled && !paused;
-  const store = useMemo(() => createDirectionStore(active), [active]);
-  return useSyncExternalStore(
+  const pausedRef = useRef(paused);
+  const settlingRef = useRef(false);
+  const resetRef = useRef<(() => void) | null>(null);
+  const store = useMemo(
+    () => createDirectionStore(enabled, pausedRef, settlingRef, resetRef),
+    [enabled]
+  );
+  const direction = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getServerSnapshot
   );
+
+  // Leaving focus mode restores the full bar in the next layout frame (and
+  // the reflow handler may scroll the passage to keep it in place in that
+  // same frame). Hold direction updates as neutral until that frame has
+  // completed, then take a fresh anchor so the first real scroll still works.
+  useLayoutEffect(() => {
+    const resumedFromPause = pausedRef.current && !paused;
+    pausedRef.current = paused;
+    if (!enabled) {
+      settlingRef.current = false;
+      return;
+    }
+    if (paused) {
+      settlingRef.current = false;
+      resetRef.current?.();
+      return;
+    }
+    if (resumedFromPause) {
+      settlingRef.current = true;
+      const frame = requestAnimationFrame(() => {
+        resetRef.current?.();
+        settlingRef.current = false;
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+        settlingRef.current = false;
+      };
+    }
+  }, [enabled, paused]);
+
+  return direction;
 }
