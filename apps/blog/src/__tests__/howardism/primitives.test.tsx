@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render, screen } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { DataGrid } from "@/components/howardism/data-grid";
 import { HalfDisc } from "@/components/howardism/half-disc";
 import { Ph } from "@/components/howardism/ph";
+
+const STYLE_ATTR = /style="(?<style>[^"]*)"/u;
 
 afterEach(() => {
   cleanup();
@@ -30,21 +33,6 @@ describe("half-disc", () => {
 });
 
 describe("data-grid", () => {
-  it("renders correct number of cells for given rows", () => {
-    render(
-      <DataGrid
-        rows={[
-          ["Pieces", "5"],
-          ["Pace", "Monthly"],
-        ]}
-      />
-    );
-    const grid = screen.getByTestId("data-grid");
-    // 2 rows × 2 cells = 4 span elements
-    const cells = grid.querySelectorAll("span");
-    expect(cells.length).toBe(4);
-  });
-
   it("renders labels and values in correct order", () => {
     render(
       <DataGrid
@@ -54,13 +42,9 @@ describe("data-grid", () => {
         ]}
       />
     );
-    const cells = Array.from(
-      screen.getByTestId("data-grid").querySelectorAll("span")
-    ).map((el) => el.textContent);
-    expect(cells[0]).toBe("Published");
-    expect(cells[1]).toBe("2024-01-01");
-    expect(cells[2]).toBe("Filed");
-    expect(cells[3]).toBe("Engineering");
+    expect(screen.getByTestId("data-grid").textContent).toBe(
+      "Published2024-01-01FiledEngineering"
+    );
   });
 
   it("applies className to root element", () => {
@@ -95,9 +79,14 @@ describe("ph", () => {
   });
 
   it("maps tone index onto palette (mod 5)", () => {
-    render(<Ph label="x" tone={7} />);
-    // tone 7 % 5 = 2 — just confirm the element renders without error
-    expect(screen.getByTestId("ph").dataset.tone).toBe("7");
+    // Server markup keeps the raw style string; happy-dom drops oklch() values.
+    const styleOf = (tone: number) =>
+      STYLE_ATTR.exec(renderToStaticMarkup(<Ph label="x" tone={tone} />))
+        ?.groups?.style;
+
+    expect(styleOf(7)).toBeDefined();
+    expect(styleOf(7)).toBe(styleOf(2));
+    expect(styleOf(2)).not.toBe(styleOf(3));
   });
 
   it("renders meta string when provided", () => {

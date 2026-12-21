@@ -21,19 +21,16 @@ const read = (overrides: Partial<ShelfRead>): ShelfRead => ({
 });
 
 describe("bucketOf", () => {
-  it("assigns rolling 24h windows to the five buckets", () => {
-    expect(bucketOf(NOW - 23 * HOUR, NOW)).toBe(0); // Today
-    expect(bucketOf(NOW - 24 * HOUR, NOW)).toBe(1); // Yesterday
-    expect(bucketOf(NOW - 47 * HOUR, NOW)).toBe(1);
-    expect(bucketOf(NOW - 48 * HOUR, NOW)).toBe(2); // Earlier this week
-    expect(bucketOf(NOW - 6 * DAY, NOW)).toBe(2);
-    expect(bucketOf(NOW - 7 * DAY, NOW)).toBe(3); // Earlier this month
-    expect(bucketOf(NOW - 30 * DAY, NOW)).toBe(3);
-    expect(bucketOf(NOW - 31 * DAY, NOW)).toBe(4); // Older
-  });
-
-  it("has a label for every bucket", () => {
-    expect(BUCKET_LABELS).toHaveLength(5);
+  it("assigns rolling 24h windows to the five labelled buckets", () => {
+    const label = (age: number) => BUCKET_LABELS[bucketOf(NOW - age, NOW)];
+    expect(label(23 * HOUR)).toBe("Today");
+    expect(label(24 * HOUR)).toBe("Yesterday");
+    expect(label(47 * HOUR)).toBe("Yesterday");
+    expect(label(48 * HOUR)).toBe("Earlier this week");
+    expect(label(6 * DAY)).toBe("Earlier this week");
+    expect(label(7 * DAY)).toBe("Earlier this month");
+    expect(label(30 * DAY)).toBe("Earlier this month");
+    expect(label(31 * DAY)).toBe("Older");
   });
 });
 

@@ -56,7 +56,7 @@ describe("buildFacets", () => {
 
   it("omits a domain facet for articles that have no domain", () => {
     const facets = buildFacets([entry({ domain: undefined })]);
-    expect(facets.every((f) => f.field === "tag")).toBe(true);
+    expect(facets.map((f) => f.field)).toEqual(["tag"]);
   });
 
   it("returns nothing for an empty result set", () => {

@@ -1,8 +1,7 @@
-import { describe, expect, it } from "bun:test";
-import type { ComponentProps, ReactNode } from "react";
-import { Children, isValidElement } from "react";
-import { PlatePage } from "@/app/(blog)/_shell/plate-page";
-import { BlogShell } from "@/app/(blog)/(layout)/blog-shell";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { cleanup, render, screen } from "@testing-library/react";
+import type { ReactElement, ReactNode } from "react";
+import { renderToReadableStream } from "react-dom/server";
 import ZhArticle, {
   generateStaticParams as translatedParams,
 } from "@/app/(blog)/[locale]/articles/[slug]/page";
@@ -24,30 +23,93 @@ import TagIndex, {
   generateStaticParams as tagParams,
 } from "@/app/(blog)/articles/tagged/[tag]/page";
 import CompareLayout from "@/app/(blog)/compare/layout";
-import Compare from "@/app/(blog)/compare/page";
 import RouteError from "@/app/(blog)/error";
 import NotFound from "@/app/(blog)/not-found";
 import Home from "@/app/(blog)/page";
 import Questions from "@/app/(blog)/questions/page";
 import Shelf from "@/app/(blog)/shelf/page";
-import { ThisIssue } from "@/app/(blog)/this-issue";
 import AppRouteError from "@/app/error";
 import AppNotFound from "@/app/not-found";
+import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
 
-function getShellProps(page: ReactNode) {
-  if (!isValidElement<ComponentProps<typeof BlogShell>>(page)) {
-    throw new Error("Expected a route shell element");
+const PLATE_HEADING = /Plate · (?<no>\d{2})/gu;
+
+// TweaksProvider writes theme, size and language onto <html> and into storage;
+// restore both so later files in the shared process start from a clean page.
+let htmlAttributes: [string, string][] = [];
+
+beforeEach(() => {
+  htmlAttributes = [...document.documentElement.attributes].map(
+    ({ name, value }) => [name, value]
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  for (const { name } of [...document.documentElement.attributes]) {
+    document.documentElement.removeAttribute(name);
   }
-  expect(page.type).toBe(BlogShell);
-  return page.props;
+  for (const [name, value] of htmlAttributes) {
+    document.documentElement.setAttribute(name, value);
+  }
+  localStorage.clear();
+});
+
+/** Mounts a route inside the providers the (blog) root layout supplies. */
+function mount(page: ReactNode) {
+  return render(<TweaksProvider>{page}</TweaksProvider>);
 }
 
-function getPlateShellProps(page: ReactNode) {
-  if (!isValidElement<ComponentProps<typeof PlatePage>>(page)) {
-    throw new Error("Expected a plate page element");
+interface LeakyContext {
+  _currentValue: unknown;
+  _currentValue2: unknown;
+}
+
+let grabbedContext: LeakyContext | undefined;
+
+function GrabContext() {
+  grabbedContext = (TweaksProvider({ children: null }) as ReactElement)
+    .type as unknown as LeakyContext;
+  return null;
+}
+
+/** The TweaksContext object, read off the provider element it renders. */
+function tweaksContext(): LeakyContext {
+  render(<GrabContext />);
+  cleanup();
+  if (!grabbedContext) {
+    throw new Error("Could not read the tweaks context");
   }
-  expect(page.type).toBe(PlatePage);
-  return getShellProps(PlatePage(page.props));
+  return grabbedContext;
+}
+
+/**
+ * Server-renders a route whose tree contains async server components. React's
+ * server renderer leaves the provider's value on the context object when async
+ * work finishes, which makes every later client render in this process see a
+ * stale TweaksProvider; put the context back exactly as it was.
+ */
+async function serverMarkup(page: ReactNode) {
+  const context = tweaksContext();
+  const { _currentValue, _currentValue2 } = context;
+  try {
+    const stream = await renderToReadableStream(
+      <TweaksProvider>{page}</TweaksProvider>
+    );
+    await stream.allReady;
+    const container = document.createElement("div");
+    container.innerHTML = await new Response(stream).text();
+    return container;
+  } finally {
+    context._currentValue = _currentValue;
+    context._currentValue2 = _currentValue2;
+  }
+}
+
+function expectSharedShell() {
+  expect(screen.getAllByRole("banner")).toHaveLength(1);
+  expect(screen.getAllByRole("contentinfo")).toHaveLength(1);
+  expect(document.querySelector("main")?.hasAttribute("lang")).toBe(false);
 }
 
 function firstParams<Params extends object>(params: Params[]): Params {
@@ -80,9 +142,8 @@ describe("blog route shells", () => {
     ["/shelf", Shelf],
     ["/archive", Archive],
   ] as const)("provides the shared shell for %s", async (_path, page) => {
-    const shell = getPlateShellProps(await page());
-    expect(shell.lang).toBeUndefined();
-    expect(shell.articleNav).toBeUndefined();
+    mount(await page());
+    expectSharedShell();
   });
 
   it("sets release archive metadata on the archive route", () => {
@@ -91,12 +152,9 @@ describe("blog route shells", () => {
 
   it("shows the newest two issues on the homepage in release order", async () => {
     const { releases } = await getReleaseHistory();
-    const home = await Home();
-    const issues = Children.toArray(home.props.children).flatMap((child) =>
-      isValidElement<ComponentProps<typeof ThisIssue>>(child) &&
-      child.type === ThisIssue
-        ? [child.props.release.entry.no]
-        : []
+    mount(await Home());
+    const issues = [...document.body.textContent.matchAll(PLATE_HEADING)].map(
+      (match) => Number(match.groups?.no)
     );
     expect(issues).toEqual(
       releases
@@ -106,11 +164,12 @@ describe("blog route shells", () => {
     );
   });
 
-  it("provides the shared shell outside the compare body", () => {
-    const body = <Compare />;
-    const shell = getShellProps(CompareLayout({ children: body }));
-    expect(shell.children).toBe(body);
-    expect(shell.articleNav).toBeUndefined();
+  it("provides the shared shell around the compare body", () => {
+    mount(CompareLayout({ children: <p>compare body</p> }));
+    expectSharedShell();
+    expect(
+      screen.getByRole("main").contains(screen.getByText("compare body"))
+    ).toBe(true);
   });
 
   it("keeps the shared shell around the not-found and error boundaries", () => {
@@ -118,9 +177,9 @@ describe("blog route shells", () => {
       NotFound(),
       RouteError({ error: new Error("boom"), reset: () => undefined }),
     ]) {
-      const shell = getShellProps(page);
-      expect(shell.lang).toBeUndefined();
-      expect(shell.articleNav).toBeUndefined();
+      mount(page);
+      expectSharedShell();
+      cleanup();
     }
   });
 
@@ -131,42 +190,46 @@ describe("blog route shells", () => {
       AppNotFound(),
       AppRouteError({ error: new Error("boom"), reset: () => undefined }),
     ]) {
-      expect(isValidElement(page) && page.type === BlogShell).toBe(false);
+      mount(page);
+      expect(screen.queryByRole("banner")).toBeNull();
+      expect(screen.queryByRole("contentinfo")).toBeNull();
+      cleanup();
     }
   });
 
   it("marks only the translated index content as zh-TW", async () => {
-    const page = await LocaleLayout({
-      children: await ZhArticlesIndex(),
-      params: Promise.resolve({ locale: "zh-TW" }),
-    });
-    const shell = getPlateShellProps(page);
-    expect(shell.lang).toBe("zh-TW");
-    expect(shell.articleNav).toBeUndefined();
+    mount(
+      await LocaleLayout({
+        children: await ZhArticlesIndex(),
+        params: Promise.resolve({ locale: "zh-TW" }),
+      })
+    );
+    expect(screen.getAllByRole("banner")).toHaveLength(1);
+    expect(screen.getByRole("main").getAttribute("lang")).toBe("zh-TW");
   });
 
   it("renders the English and translated articles with reciprocal language links", async () => {
     const params = firstParams(translatedParams());
     const { slug } = params;
-    const english = getShellProps(
+    const english = await serverMarkup(
       await Article({ params: Promise.resolve({ slug }) })
     );
-    const translated = getShellProps(
+    const translated = await serverMarkup(
       await LocaleLayout({
         children: await ZhArticle({ params: Promise.resolve(params) }),
         params: Promise.resolve(params),
       })
     );
 
-    expect(english.lang).toBeUndefined();
-    expect(translated.lang).toBe("zh-TW");
-    expect(english.articleNav).toMatchObject({
-      slug,
-      translationHref: `/zh-TW/articles/${slug}`,
-    });
-    expect(translated.articleNav).toMatchObject({
-      slug,
-      translationHref: `/articles/${slug}`,
-    });
+    expect(english.querySelector("main")?.hasAttribute("lang")).toBe(false);
+    expect(translated.querySelector("main")?.getAttribute("lang")).toBe(
+      "zh-TW"
+    );
+    expect(
+      english.querySelector('a[hreflang="zh-TW"]')?.getAttribute("href")
+    ).toBe(`/zh-TW/articles/${slug}`);
+    expect(
+      translated.querySelector('a[hreflang="en"]')?.getAttribute("href")
+    ).toBe(`/articles/${slug}`);
   });
 });

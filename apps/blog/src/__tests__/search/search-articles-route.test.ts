@@ -4,7 +4,7 @@ import { GET } from "@/app/api/search/articles.json/route";
 import { loadSearchIndex } from "@/components/search/search-data";
 import searchIndex from "@/data/search-index.json";
 
-it("round-trips public search entries with compact translations", async () => {
+it("serves public search entries with compact translations", async () => {
   const [translated, sameTitle, sameDescription, sameText, fallback, unlisted] =
     searchIndex.entries;
   const translation = { title: "代理迴圈模式", description: "基本操作。" };
@@ -43,7 +43,6 @@ it("round-trips public search entries with compact translations", async () => {
   const visibility = spyOn(articles, "isHiddenArticleSlug").mockImplementation(
     (slug, publicOnly) => publicOnly === true && !publicSlugs.has(slug)
   );
-  const fetchFeed = spyOn(globalThis, "fetch");
 
   const manifestEntry = { ...translated, buildOnly: "manifest-only" };
   searchIndex.entries[0] = manifestEntry;
@@ -57,33 +56,78 @@ it("round-trips public search entries with compact translations", async () => {
       { ...sameText, translation: {} },
       fallback,
     ]);
-    expect(visibility).toHaveBeenCalledWith(unlisted.slug, true);
+  } finally {
+    searchIndex.entries[0] = translated;
+    visibility.mockRestore();
+    translations.mockRestore();
+  }
+});
 
+it("loads the feed once, shares the in-flight request and fills translation gaps", async () => {
+  const base = {
+    domain: "agent-systems",
+    keywords: "",
+    tag: "Concept",
+  };
+  const feed = [
+    {
+      ...base,
+      slug: "a",
+      title: "A",
+      description: "da",
+      translation: { description: "ta" },
+    },
+    {
+      ...base,
+      slug: "b",
+      title: "B",
+      description: "db",
+      translation: { title: "" },
+    },
+    { ...base, slug: "c", title: "C", description: "dc", translation: {} },
+    { ...base, slug: "d", title: "D", description: "dd" },
+  ];
+  const fetchFeed = spyOn(globalThis, "fetch");
+  try {
     fetchFeed
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
-      .mockResolvedValueOnce(response);
+      .mockResolvedValueOnce(Response.json(feed));
     await expect(loadSearchIndex()).rejects.toThrow(
       "Couldn't load search articles (HTTP 503)"
     );
+
+    // A failed load is not cached: the next call retries and shares one request.
     const pending = loadSearchIndex();
     expect(loadSearchIndex()).toBe(pending);
     expect(await pending).toEqual([
-      ...[translated, sameTitle, sameDescription, sameText].map(
-        (entry, index) => {
-          const { title, description } = localizedEntries[index];
-          return { ...entry, translation: { title, description } };
-        }
-      ),
-      fallback,
+      {
+        ...base,
+        slug: "a",
+        title: "A",
+        description: "da",
+        translation: { title: "A", description: "ta" },
+      },
+      {
+        ...base,
+        slug: "b",
+        title: "B",
+        description: "db",
+        translation: { title: "", description: "db" },
+      },
+      {
+        ...base,
+        slug: "c",
+        title: "C",
+        description: "dc",
+        translation: { title: "C", description: "dc" },
+      },
+      { ...base, slug: "d", title: "D", description: "dd" },
     ]);
     expect(fetchFeed.mock.calls).toEqual([
       ["/api/search/articles.json"],
       ["/api/search/articles.json"],
     ]);
   } finally {
-    searchIndex.entries[0] = translated;
     fetchFeed.mockRestore();
-    visibility.mockRestore();
-    translations.mockRestore();
   }
 });

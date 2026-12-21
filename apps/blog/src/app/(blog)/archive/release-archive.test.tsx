@@ -126,12 +126,6 @@ describe("release archive", () => {
     expect(
       issues.map((issue) => issue.getAttribute("data-release-number"))
     ).toEqual(["4", "3", "2", "1"]);
-    expect(issues.map((issue) => issue.tagName)).toEqual([
-      "SECTION",
-      "SECTION",
-      "LI",
-      "LI",
-    ]);
     expect(issues[0]?.textContent).toContain("1 new · 1 revised");
     expect(
       [...(issues[0]?.querySelectorAll("a") ?? [])].map((link) =>

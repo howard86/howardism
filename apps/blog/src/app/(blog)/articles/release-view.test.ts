@@ -83,7 +83,10 @@ describe("recentSources", () => {
   });
 
   it("caps the list", () => {
-    expect(recentSources([newer, older], all, 2)).toHaveLength(2);
+    expect(recentSources([newer, older], all, 2)).toEqual([
+      { title: "S1", no: 6, touched: 2 },
+      { title: "S2", no: 6, touched: 1 },
+    ]);
   });
 });
 

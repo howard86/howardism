@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   act,
   cleanup,
@@ -228,14 +228,8 @@ describe("useFindHighlights", () => {
   });
 
   it("leaves the DOM and registry alone on the server", () => {
-    const findBody = spyOn(document, "querySelector");
-    try {
-      const html = renderToString(<Harness active query="loop" />);
-      expect(html).toContain('data-testid="status">0');
-      expect(findBody).not.toHaveBeenCalledWith("[data-article-body]");
-      expect(highlights.size).toBe(0);
-    } finally {
-      findBody.mockRestore();
-    }
+    const html = renderToString(<Harness active query="loop" />);
+    expect(html).toContain('data-testid="status">0');
+    expect(highlights.size).toBe(0);
   });
 });

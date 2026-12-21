@@ -22,15 +22,27 @@ afterEach(() => {
 });
 
 describe("Search paths feed", () => {
-  it("parses the prepared manifest and accepts the empty form", async () => {
-    const parse = spyOn(manifests, "parseJournal").mockReturnValueOnce(
+  it("accepts the empty manifest", async () => {
+    spyOn(manifests, "parseJournal").mockReturnValueOnce(
       parseJournal({ featuredEssays: [], paths: [] })
     );
 
     const response = GET();
-    expect(parse).toHaveBeenCalledWith(journalData);
     expect(response.ok).toBe(true);
     expect(await response.json()).toEqual([]);
+  });
+
+  it("serves only paths from the prepared manifest, with one note per step", async () => {
+    const response = GET();
+    expect(response.ok).toBe(true);
+
+    const served: { id: string; notes: unknown[] }[] = await response.json();
+    const prepared = new Map(
+      parseJournal(journalData).paths.map((path) => [path.id, path])
+    );
+    for (const { id, notes } of served) {
+      expect(prepared.get(id)?.steps).toHaveLength(notes.length);
+    }
   });
 
   it("exposes only search text for paths whose steps are visible and indexed", async () => {
@@ -58,7 +70,7 @@ describe("Search paths feed", () => {
   it("excludes a path with an unlisted step even if the step is indexed", async () => {
     const steps = stepsFromIndex();
     const hiddenSlug = steps[1]?.slug;
-    const hidden = spyOn(articles, "isHiddenArticleSlug").mockImplementation(
+    spyOn(articles, "isHiddenArticleSlug").mockImplementation(
       (slug, publicOnly) => publicOnly === true && slug === hiddenSlug
     );
     spyOn(manifests, "parseJournal").mockReturnValueOnce(
@@ -69,6 +81,5 @@ describe("Search paths feed", () => {
     );
 
     expect(await GET().json()).toEqual([]);
-    expect(hidden).toHaveBeenCalledWith(hiddenSlug, true);
   });
 });

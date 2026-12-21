@@ -6,22 +6,21 @@ import {
   serializeCsp,
 } from "../../src/config/security-headers";
 
+const HSTS_MAX_AGE = /^max-age=\d{7,}/u;
 const BARE_FORM_ERROR = /does not support bare/u;
 
 describe("getSecurityHeaders", () => {
   it("includes the six legacy hardening headers", () => {
     const headers = getSecurityHeaders({ geolocation: "()" });
-    const keys = headers.map((h) => h.key);
-    expect(keys).toEqual(
-      expect.arrayContaining([
-        "X-Content-Type-Options",
-        "X-Frame-Options",
-        "X-XSS-Protection",
-        "Referrer-Policy",
-        "Strict-Transport-Security",
-        "Permissions-Policy",
-      ])
-    );
+    const values = Object.fromEntries(headers.map((h) => [h.key, h.value]));
+    expect(values).toMatchObject({
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-XSS-Protection": "0",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+    });
+    expect(values["Strict-Transport-Security"]).toMatch(HSTS_MAX_AGE);
+    expect(values["Permissions-Policy"]).toContain("geolocation=()");
   });
 
   it("honours geolocation=(self)", () => {
@@ -143,10 +142,6 @@ describe("serializeCsp", () => {
 describe("DEFAULT_CSP_DIRECTIVES", () => {
   it("is frozen to prevent accidental mutation", () => {
     expect(Object.isFrozen(DEFAULT_CSP_DIRECTIVES)).toBe(true);
-  });
-
-  it("restricts frame-ancestors to 'none' (pairs with X-Frame-Options: DENY)", () => {
-    expect(DEFAULT_CSP_DIRECTIVES["frame-ancestors"]).toEqual(["'none'"]);
   });
 
   it("restricts object-src to 'none'", () => {

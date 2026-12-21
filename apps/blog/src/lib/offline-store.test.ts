@@ -690,11 +690,11 @@ it("hides retired signatures immediately and recovers saved slugs from a newly s
   index = await sign(resources, laterDate, "site", replacementKid);
   await saveOffline("second");
   expect(await listOffline()).toEqual([{ archived: false, slug: "second" }]);
-  const metadata = entries.get(`${origin}/offline/.reader/state`);
-  expect(JSON.parse(new TextDecoder().decode(metadata?.body)).recovery).toEqual(
-    ["first"]
-  );
   expect(await syncOffline()).toBe(1);
+  expect(await listOffline()).toEqual([
+    { archived: false, slug: "first" },
+    { archived: false, slug: "second" },
+  ]);
   expect(await (await offlineResponse(english))?.text()).toBe(
     "Replacement HTML"
   );
@@ -1239,7 +1239,15 @@ it("does not exclude removed articles while keep-all is off", async () => {
   await saveOfflineMany(["first", "second"]);
   await setKeepAll(false);
   await removeOffline(["second"]);
-  expect(storedState().policy).toMatchObject({ excluded: [], keepAll: false });
+  expect(await listOffline()).toEqual([{ archived: false, slug: "first" }]);
+
+  // Removal was not remembered: turning keep-all back on brings it back.
+  await setKeepAll(true);
+  await syncOffline();
+  expect(await listOffline()).toContainEqual({
+    archived: false,
+    slug: "second",
+  });
 });
 
 it("reports download progress in bytes ending at the total", async () => {

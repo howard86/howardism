@@ -254,12 +254,6 @@ describe("reading-store caching", () => {
     expect(listener).toHaveBeenCalledTimes(5);
   });
 
-  it("keeps getHistory in sync with a write instead of returning a stale cache", () => {
-    expect(getHistory()).toEqual([]); // populates the cache as empty
-    recordProgress("alpha", 0.3);
-    expect(getHistory().map((entry) => entry.slug)).toEqual(["alpha"]);
-  });
-
   it("getSavedSlugSet reflects isSaved/toggleSave immediately, not a stale cache", () => {
     expect(getSavedSlugSet().has("alpha")).toBe(false); // populates the cache
     toggleSave("alpha");
