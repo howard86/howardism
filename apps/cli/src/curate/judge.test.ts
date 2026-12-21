@@ -509,6 +509,10 @@ describe("runJudge", () => {
     expect(await readdir(dir)).not.toContainEqual(
       expect.stringContaining(".tmp")
     );
+    expect(Object.keys(await loadJudgments(cachePath)).sort()).toEqual([
+      "a",
+      "b",
+    ]);
   });
 });
 

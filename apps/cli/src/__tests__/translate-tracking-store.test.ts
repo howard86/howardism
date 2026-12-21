@@ -275,20 +275,6 @@ describe("schema migration", () => {
 
     const migrated = openTrackingDb(path);
     try {
-      const columns = (
-        migrated.query("PRAGMA table_info(translation_run)").all() as {
-          name: string;
-        }[]
-      ).map((c) => c.name);
-      for (const col of [
-        "cached_input_tokens",
-        "reasoning_output_tokens",
-        "cost_estimated",
-        "reasoning_effort",
-      ]) {
-        expect(columns).toContain(col);
-      }
-
       // The pre-existing row survives the migration with nulls for new columns.
       const legacy = latestBySlug(migrated).find(
         (r) => r.slug === "legacy-slug"

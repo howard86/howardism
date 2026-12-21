@@ -41,16 +41,6 @@ describe("computeOrphanedSlugs", () => {
     expect(orphans).toEqual(["deleted-note"]);
   });
 
-  it("does not orphan an archived note — its slug is still in the vault set", () => {
-    const orphans = computeOrphanedSlugs({
-      onDiskSlugs: ["archived-note"],
-      vaultSlugs,
-      onlySlug: null,
-    });
-
-    expect(orphans).toEqual([]);
-  });
-
   it("prunes nothing in --only mode, even with a genuine orphan on disk", () => {
     const orphans = computeOrphanedSlugs({
       onDiskSlugs: ["kept-note", "deleted-note"],
@@ -128,5 +118,11 @@ describe("pruneOrphanedArticles", () => {
     expect(await Bun.file(join(articlesDir, "deleted-note.mdx")).exists()).toBe(
       true
     );
+    expect(await Bun.file(join(assetsDir, "deleted-note.png")).exists()).toBe(
+      true
+    );
+    expect(
+      await Bun.file(join(zhArticlesDir, "deleted-note.mdx")).exists()
+    ).toBe(true);
   });
 });

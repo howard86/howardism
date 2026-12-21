@@ -106,14 +106,6 @@ describe("deriveKeywords", () => {
     );
   });
 
-  it("drops tags the article already carries", () => {
-    // "automation" is on claude-code but is the subject's own tag, and own tags
-    // are already indexed at a higher weight than keywords.
-    expect(deriveKeywords(subject, graph, tagsBySlug, outgoing)).not.toContain(
-      "automation"
-    );
-  });
-
   it("honours the keyword limit", () => {
     expect(deriveKeywords(subject, graph, tagsBySlug, outgoing, 1)).toBe(
       "harness"

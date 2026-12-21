@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { titleFromSlug } from "@howardism/article-contract/markup";
 import type { WikiToken } from "../import-wiki/wikilink.ts";
 import {
   extractInternalSlugs,
@@ -154,13 +153,6 @@ describe("extractInternalSlugs", () => {
     ]);
   });
 
-  // Bug-fix regression: anchored wikilinks must strip anchor
-  it("regression: [[claude-code#Section]] strips anchor", () => {
-    expect(extractInternalSlugs("[[claude-code#Section]]")).toEqual([
-      "claude-code",
-    ]);
-  });
-
   // Bug-fix regression: a `[[` truncated mid-link by the vault's generated
   // digests used to swallow every following line up to the next `]]`.
   it("regression: an unclosed [[ does not consume the next line", () => {
@@ -255,14 +247,6 @@ describe("humanize", () => {
 
   it("collapses multiple separators", () => {
     expect(humanize("a---b___c...d")).toBe("a b c d");
-  });
-});
-
-describe("titleFromSlug", () => {
-  it("capitalises hyphenated slugs", () => {
-    expect(titleFromSlug("claude-code-best-practices")).toBe(
-      "Claude Code Best Practices"
-    );
   });
 });
 

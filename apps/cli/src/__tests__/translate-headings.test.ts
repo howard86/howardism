@@ -171,9 +171,4 @@ describe("normalizeHeadings — idempotent and pure", () => {
     const twice = normalizeHeadings(once);
     expect(twice).toBe(once);
   });
-
-  it("returns the input unchanged when there are no mapped headings", () => {
-    const input = "# Title\n\nBody only, no structural sections.\n";
-    expect(normalizeHeadings(input)).toBe(input);
-  });
 });

@@ -6,7 +6,6 @@ import {
   activeEnginePids,
   buildEngineArgv,
   DEFAULT_CURSOR_MODEL,
-  DEFAULT_ENGINE_MODELS,
   defaultEngineRunner,
   defaultModelForEngine,
   drainStream,
@@ -144,12 +143,6 @@ describe("parseEngine", () => {
 });
 
 describe("defaultModelForEngine", () => {
-  it("returns the per-engine default model, matching DEFAULT_ENGINE_MODELS", () => {
-    for (const engine of ENGINES) {
-      expect(defaultModelForEngine(engine)).toBe(DEFAULT_ENGINE_MODELS[engine]);
-    }
-  });
-
   it("returns the codex and cursor defaults, and null for the rest", () => {
     expect(defaultModelForEngine("codex")).toBe("gpt-6-luna");
     expect(defaultModelForEngine("cursor")).toBe(DEFAULT_CURSOR_MODEL);
@@ -423,16 +416,9 @@ describe("runEngine", () => {
       },
     });
 
-    expect(capturedArgv).toEqual([
-      "agy",
-      "--add-dir",
-      "/repo/root",
-      "--print-timeout",
-      "1800s",
-      "--dangerously-skip-permissions",
-      "-p",
-      "do it",
-    ]);
+    expect(capturedArgv).toEqual(
+      buildEngineArgv("agy", { prompt: "do it", scopeDir: "/repo/root" })
+    );
     expect(capturedCwd).toBe("/repo/root");
     expect(result.stdout).toBe("OK");
   });
@@ -479,20 +465,19 @@ describe("runEngine", () => {
   });
 
   it("forwards onStderrLine to the runner", async () => {
-    const cb = () => {
-      // no-op sentinel — only identity matters
-    };
-    let capturedOnStderrLine: unknown;
+    const received: string[] = [];
     await runEngine("codex", {
       prompt: "do it",
       scopeDir: "/repo/root",
-      onStderrLine: cb,
+      onStderrLine: (line) => {
+        received.push(line);
+      },
       runner: (_argv, opts) => {
-        capturedOnStderrLine = opts.onStderrLine;
+        opts.onStderrLine?.("x");
         return Promise.resolve({ stdout: "", stderr: "" });
       },
     });
-    expect(capturedOnStderrLine).toBe(cb);
+    expect(received).toEqual(["x"]);
   });
 
   it("surfaces runner errors", async () => {

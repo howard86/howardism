@@ -376,6 +376,13 @@ test("omits retired articles and their route payloads from signed bundles", asyn
       );
       expect(manifest.files.some((file) => file.slug === slug)).toBe(false);
     }
+    const issue = await readBundle(
+      join(pagesDir, "offline/issue-4.howardism"),
+      keys
+    );
+    expect(issue.manifest.files.some((file) => file.slug === "second")).toBe(
+      true
+    );
   });
 });
 
