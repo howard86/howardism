@@ -33,11 +33,21 @@ describe("ResultRow", () => {
   });
 
   it("puts a matching tag first, so the row shows why it matched", () => {
-    // "scheduling" is third in the entry's tags and would otherwise be cut by
+    // "runtime" is fourth in the entry's tags and would otherwise be cut by
     // the three-chip limit — the reason this row is in the results at all.
-    render(<ResultRow entry={entry} lowerQuery="scheduling" />);
-    expect(screen.getByText("scheduling")).toBeDefined();
-    expect(screen.queryByText("runtime")).toBeNull();
+    render(<ResultRow entry={entry} lowerQuery="runtime" />);
+    const chips = ["runtime", "automation", "harness"].map((tag) =>
+      screen.getByText(tag)
+    );
+    // Document order: the matched tag leads, then the first two original tags.
+    const order = chips.map((chip) => chip.textContent);
+    const ranked = [...document.querySelectorAll("*")]
+      .filter(
+        (node) => order.includes(node.textContent) && node.children.length === 0
+      )
+      .map((node) => node.textContent);
+    expect(ranked).toEqual(["runtime", "automation", "harness"]);
+    expect(screen.queryByText("scheduling")).toBeNull();
   });
 
   it("caps tag chips so long tag lists cannot crowd out the title", () => {

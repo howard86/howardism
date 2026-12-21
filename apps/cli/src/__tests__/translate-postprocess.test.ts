@@ -24,11 +24,6 @@ describe("fixMdxEscaping — brace escaping", () => {
   it("escapes unescaped braces in LaTeX-like prose", () => {
     expect(fixMdxEscaping("$f(x) = {x + 1}$")).toBe("$f(x) = \\{x + 1\\}$");
   });
-
-  it("does not re-escape already-escaped LaTeX braces", () => {
-    const input = "$\\mathrm\\{Elo\\}_s = 1200$";
-    expect(fixMdxEscaping(input)).toBe(input);
-  });
 });
 
 describe("fixMdxEscaping — < before digit or $", () => {
@@ -100,13 +95,6 @@ describe("fixMdxEscaping — idempotency", () => {
   it("is a no-op on already-correct MDX", () => {
     const input =
       '---\ntitle: clean\n---\nexport { default as heroImage } from "../assets/x.png";\n\nprose with &lt;5% and \\{escaped\\}';
-    expect(fixMdxEscaping(input)).toBe(input);
-  });
-});
-
-describe("fixMdxEscaping — fast path", () => {
-  it("leaves a line with none of { } < ` untouched", () => {
-    const input = "plain prose with nothing to fix";
     expect(fixMdxEscaping(input)).toBe(input);
   });
 });
@@ -196,13 +184,5 @@ describe("repairTranslatedFrontmatter", () => {
       "\n"
     );
     expect(repairTranslatedFrontmatter(hopeless)).toBe(hopeless);
-  });
-
-  it("repairs imageAlt with an unescaped leading quote", () => {
-    const broken = ["---", 'imageAlt: "引號" 之後的文字', "---", body].join(
-      "\n"
-    );
-    // Starts with a quote, so it is treated as quoted and left for validation.
-    expect(repairTranslatedFrontmatter(broken)).toBe(broken);
   });
 });

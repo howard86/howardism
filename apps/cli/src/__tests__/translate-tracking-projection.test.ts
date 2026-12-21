@@ -64,6 +64,8 @@ describe("projection", () => {
       apple: record(),
     });
     expect(Object.keys(written.articles)).toEqual(["apple", "zebra"]);
+    const onDisk = await Bun.file(path).json();
+    expect(Object.keys(onDisk.articles)).toEqual(["apple", "zebra"]);
   });
 
   it("recordedHashOf returns null for an unknown slug", async () => {

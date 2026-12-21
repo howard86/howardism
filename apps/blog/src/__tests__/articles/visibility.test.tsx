@@ -1,6 +1,7 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import { fileURLToPath } from "node:url";
 import type { ArticleVisibility } from "@howardism/article-contract";
+import { cleanup, render } from "@testing-library/react";
 import { spawnSync } from "bun";
 import type { ReactElement, ReactNode } from "react";
 import type { ArticleMeta } from "@/app/(blog)/articles/service";
@@ -10,7 +11,6 @@ import {
   isHiddenArticle,
   isHiddenArticleSlug,
 } from "@/app/(blog)/articles/service";
-import { InternalLink } from "@/components/internal-link";
 import {
   articlePageSlug,
   isMissingArticleHref,
@@ -18,7 +18,6 @@ import {
   unlinkMissingArticles,
 } from "@/components/internal-link-shared";
 import { isPagesExport } from "@/config/deploy-target";
-import { truncate } from "@/utils/text";
 import {
   mocListingComponents,
   useMDXComponents,
@@ -166,6 +165,12 @@ describe("isMissingArticleHref", () => {
   });
 });
 
+const ELLIPSIS_END = /…$/u;
+
+afterEach(() => {
+  cleanup();
+});
+
 describe("MDX article links", () => {
   type LinkResolver = (props: {
     children?: ReactNode;
@@ -186,12 +191,20 @@ describe("MDX article links", () => {
       href: `/articles/${slug}`,
       children: "known",
     });
-    expect(element.type).toBe(InternalLink);
-    expect((element.props as { previewMeta?: unknown }).previewMeta).toEqual({
-      description: truncate(article.meta.description, PREVIEW_DESCRIPTION_MAX),
-      tag: article.meta.tag,
-      title: article.meta.title,
-    });
+    const { container } = render(element);
+    expect(container.querySelector("a")?.getAttribute("href")).toBe(
+      `/articles/${slug}`
+    );
+    const { previewMeta } = element.props as {
+      previewMeta?: { description: string; tag: string; title: string };
+    };
+    expect(previewMeta?.tag).toBe(article.meta.tag);
+    expect(previewMeta?.title).toBe(article.meta.title);
+    const preview = previewMeta?.description ?? "";
+    expect(preview.length).toBeLessThanOrEqual(PREVIEW_DESCRIPTION_MAX);
+    expect(
+      article.meta.description.startsWith(preview.replace(ELLIPSIS_END, ""))
+    ).toBe(true);
   });
 
   it("shares repeated previews in a production Flight response", async () => {
@@ -244,10 +257,10 @@ describe("MDX article links", () => {
       href: "/articles/no-such-article-in-any-release",
       children: "missing",
     });
-    expect(element.type).toBe(isPagesExport ? "span" : InternalLink);
-    expect((element.props as { children?: ReactNode }).children).toBe(
-      "missing"
-    );
+    const { container } = render(element);
+    // Production (Pages export) degrades the dead link to text; other builds keep it.
+    expect(container.querySelector("a") !== null).toBe(!isPagesExport);
+    expect(container.textContent).toBe("missing");
   });
 
   it("keeps listing-route links in every build", async () => {
@@ -255,7 +268,10 @@ describe("MDX article links", () => {
       href: "/articles/tag/Concept",
       children: "Concepts",
     });
-    expect(element.type).toBe(InternalLink);
+    const { container } = render(element);
+    expect(container.querySelector("a")?.getAttribute("href")).toBe(
+      "/articles/tag/Concept"
+    );
   });
 });
 

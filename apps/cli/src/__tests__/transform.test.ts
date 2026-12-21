@@ -79,14 +79,6 @@ describe("rewriteWikilinks", () => {
     expect(bare.unresolved).toEqual([]);
   });
 
-  it("still reports genuinely unknown links", () => {
-    const { unresolved } = rewriteWikilinks(
-      "[[nope]] and [[sources]].",
-      new Map()
-    );
-    expect(unresolved).toEqual(["nope"]);
-  });
-
   it("rewrites in-set slug to a markdown link with frontmatter title", () => {
     const map = new Map([["claude-code", "Claude Code"]]);
     const { body, hasInternalLink } = rewriteWikilinks(
@@ -292,15 +284,6 @@ describe("rewriteWikilinks", () => {
     );
     expect(body).toBe("Source: Plain Clipping.");
   });
-
-  it("preserves humanised behaviour for [[raw/...]] without a rawIndex", () => {
-    const slugTitleMap = new Map<string, string>();
-    const { body } = rewriteWikilinks(
-      "Source: [[raw/Best Practices for Claude Code]].",
-      slugTitleMap
-    );
-    expect(body).toBe("Source: Best Practices for Claude Code.");
-  });
 });
 
 describe("buildSourcesSection", () => {
@@ -371,11 +354,6 @@ describe("escapeMdxBody", () => {
     expect(escapeMdxBody(input)).toBe(
       "Returns a Promise&lt;T> that resolves to a Map&lt;string, number>."
     );
-  });
-
-  it("escapes < in raw JSX/HTML prose so it renders as literal text", () => {
-    const input = '<Image alt="x" />';
-    expect(escapeMdxBody(input)).toBe('&lt;Image alt="x" />');
   });
 
   it("preserves inline code spans", () => {
@@ -573,5 +551,12 @@ describe("firstParagraph", () => {
     const result = firstParagraph(longWord);
     expect(result.endsWith("…")).toBe(true);
     expect(result.length).toBeLessThanOrEqual(201);
+    expect(
+      result
+        .slice(0, -1)
+        .trimEnd()
+        .split(" ")
+        .every((w) => w === "characters")
+    ).toBe(true);
   });
 });

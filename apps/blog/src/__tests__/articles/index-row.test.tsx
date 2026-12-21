@@ -67,7 +67,17 @@ describe("IndexRow", () => {
 
   it("shows the date and reading time", () => {
     const { container } = renderRow();
+    const time = container.querySelector("time");
+    expect(time?.getAttribute("datetime")).toBe("2026-05-06");
+    expect(time?.textContent).toBe("6 May 2026");
     expect(container.textContent).toContain("7′");
+  });
+
+  it("shows the revised date instead of the publish date when given", () => {
+    const { container } = renderRow({ revisedDate: "2026-06-01" });
+    const time = container.querySelector("time");
+    expect(time?.getAttribute("datetime")).toBe("2026-06-01");
+    expect(time?.textContent).toBe("1 Jun 2026");
   });
 
   it("shows subject chips up to the limit with an overflow marker", () => {
@@ -131,7 +141,6 @@ describe("IndexRow", () => {
     const preview = read.closest('[data-slot="hover-card-content"]');
 
     const paragraph = preview?.querySelector("p");
-    expect(paragraph?.textContent?.endsWith("…")).toBe(true);
-    expect(paragraph?.textContent?.length).toBeLessThan(longDescription.length);
+    expect(paragraph?.textContent).toBe(`${"a".repeat(139)}…`);
   });
 });

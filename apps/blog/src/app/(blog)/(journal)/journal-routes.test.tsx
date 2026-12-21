@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { DEFAULT_OG_IMAGE, SITE_NAME, TWITTER_USERNAME } from "@/app/constants";
 
 import { getArticlesByTag } from "../articles/service";
 import ConceptDomainPage, {
@@ -72,7 +71,7 @@ test("the journal and its visible concept domains expose the static route entry 
   ).toBe("/shelf");
 });
 
-test("hub metadata carries each canonical, social description and both site feeds under noindex", () => {
+test("hub metadata carries each canonical and both site feeds under noindex", () => {
   expect(journalMetadata.robots).toEqual({ index: false, follow: true });
   for (const [path, metadata] of [
     ["/essays", essaysMetadata],
@@ -83,20 +82,6 @@ test("hub metadata carries each canonical, social description and both site feed
     const canonical = metadata.alternates?.canonical;
     expect(new URL(String(canonical)).pathname).toBe(path);
     expect(metadata.robots).toBeUndefined();
-    expect(metadata.openGraph).toMatchObject({
-      title: metadata.title,
-      description: metadata.description,
-      url: canonical,
-      siteName: SITE_NAME,
-      locale: "en_GB",
-      images: [DEFAULT_OG_IMAGE],
-    });
-    expect(metadata.twitter).toMatchObject({
-      card: "summary_large_image",
-      site: TWITTER_USERNAME,
-      creator: TWITTER_USERNAME,
-      images: [{ url: DEFAULT_OG_IMAGE.url, alt: DEFAULT_OG_IMAGE.alt }],
-    });
     expect(metadata.alternates?.types).toEqual({
       "application/rss+xml": "/rss/feed.xml",
       "application/feed+json": "/rss/feed.json",

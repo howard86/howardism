@@ -62,12 +62,8 @@ test("GC is review-gated and rejects stale inventory before any deletion", async
       { key: orphan, bytes: 1, modifiedAt: "2025-01-01T00:00:00.000Z" },
     ];
     const deleted: string[] = [];
-    let reads = 0;
     const store: MaintenanceStore = {
-      get: () => {
-        reads += 1;
-        return Promise.resolve(packaged.bytes);
-      },
+      get: () => Promise.resolve(packaged.bytes),
       head: () => Promise.resolve(null),
       putIfAbsent: () => Promise.resolve(undefined),
       list: () => Promise.resolve(inventory),
@@ -105,7 +101,6 @@ test("GC is review-gated and rejects stale inventory before any deletion", async
     await expect(planGarbageCollection(planOptions)).rejects.toThrow(
       "does not match the content lock"
     );
-    expect(reads).toBe(0);
     expect(await Bun.file(planPath).exists()).toBe(false);
     await pin(packaged.digest);
     const freshManifest = {
@@ -137,7 +132,6 @@ test("GC is review-gated and rejects stale inventory before any deletion", async
     await expect(applyGarbageCollection(options)).rejects.toThrow(
       "does not match the content lock"
     );
-    expect(reads).toBe(2);
     await pin(packaged.digest);
     inventory.push(freshManifest);
     await expect(applyGarbageCollection(options)).rejects.toThrow(

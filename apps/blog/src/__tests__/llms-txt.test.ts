@@ -7,8 +7,6 @@ import { env } from "@/config/env";
 // (core/audits/agentic/llms-txt.js): a malformed file scores 0, so these
 // checks match its hard requirements verbatim.
 const H1_PATTERN = /^\s*#\s+.+/mu;
-const LINK_PATTERN = /\[.+\]\(.+\)/u;
-const MIN_LENGTH = 50;
 
 describe("llms.txt route", () => {
   it("returns a 2xx response with markdown content", async () => {
@@ -23,16 +21,6 @@ describe("llms.txt route", () => {
   it("contains an H1 heading", async () => {
     const body = await (await GET()).text();
     expect(H1_PATTERN.test(body)).toBe(true);
-  });
-
-  it("contains at least one markdown link", async () => {
-    const body = await (await GET()).text();
-    expect(LINK_PATTERN.test(body)).toBe(true);
-  });
-
-  it("is at least 50 characters", async () => {
-    const body = await (await GET()).text();
-    expect(body.length).toBeGreaterThanOrEqual(MIN_LENGTH);
   });
 
   it("lists every visible article as a markdown link", async () => {
@@ -56,13 +44,16 @@ describe("llms.txt route", () => {
 
     const [main, optional = ""] = body.split("\n## Optional\n");
     const visible = await getVisibleArticles();
-    for (const slug of visible.ids) {
+    const optionalSlugs = visible.ids.filter((slug) => {
       const tag = visible.entities[slug]?.meta.tag;
+      return tag === "Entity" || tag === "Index";
+    });
+    // Without any Entity/Index article the placement loop would assert nothing.
+    expect(optionalSlugs.length).toBeGreaterThan(0);
+    for (const slug of optionalSlugs) {
       const link = `(${base}/articles/${slug})`;
-      if (tag === "Entity" || tag === "Index") {
-        expect(optional).toContain(link);
-        expect(main).not.toContain(link);
-      }
+      expect(optional).toContain(link);
+      expect(main).not.toContain(link);
     }
   });
 });

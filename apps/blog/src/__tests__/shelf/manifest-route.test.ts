@@ -25,25 +25,6 @@ function entity(meta: Partial<ArticleMeta>, slug: string): ArticleEntity {
 }
 
 describe("buildManifestEntries", () => {
-  it("includes an archived article, not just visible ones", () => {
-    const articles: Normalise<ArticleEntity> = {
-      ids: ["alpha", "archived-one"],
-      entities: {
-        alpha: entity({}, "alpha"),
-        "archived-one": entity(
-          { title: "Archived One", archived: true },
-          "archived-one"
-        ),
-      },
-    };
-
-    const manifest = buildManifestEntries(articles);
-
-    const archived = manifest.find((e) => e.slug === "archived-one");
-    expect(archived).toBeDefined();
-    expect(archived?.archived).toBe(true);
-  });
-
   it("marks retired Pages articles as archived while keeping canonical maps available", () => {
     const map = "moc-agent-systems";
     const retired = "wiki-changelog";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 
 import {
@@ -7,9 +7,7 @@ import {
 } from "../app/(blog)/shared-metadata";
 import {
   DEFAULT_OG_IMAGE,
-  SITE_DEFAULT_TITLE,
   SITE_NAME,
-  SITE_TITLE_TEMPLATE,
   TWITTER_USERNAME,
 } from "../app/constants";
 import { env } from "../config/env";
@@ -21,15 +19,18 @@ const page = {
 };
 
 describe("shared metadata", () => {
-  test("uses wiki-first site titles", () => {
-    expect(SITE_TITLE_TEMPLATE).toBe("%s — Howardism");
-    expect(SITE_DEFAULT_TITLE).toBe("Howardism — a wiki of notes and essays");
-  });
-
-  test("advertises the site feeds", () => {
-    expect(feedAlternates).toEqual({
-      "application/rss+xml": "/rss/feed.xml",
-      "application/feed+json": "/rss/feed.json",
+  test("uses wiki-first site titles", async () => {
+    // next/font only resolves inside the Next compiler; stub the loaders.
+    const font = () => ({ className: "", variable: "" });
+    mock.module("next/font/google", () => ({
+      Fraunces: font,
+      JetBrains_Mono: font,
+      Newsreader: font,
+    }));
+    const { metadata } = await import("../app/(blog)/layout");
+    expect(metadata.title).toEqual({
+      template: "%s — Howardism",
+      default: "Howardism — a wiki of notes and essays",
     });
   });
 

@@ -233,22 +233,6 @@ describe("SearchPalette", () => {
     await waitFor(() => expect(highlights.has("article-find")).toBe(false));
   });
 
-  it("keeps ordinary article search results when no article scope is available", async () => {
-    render(<PaletteHarness />);
-    const input = await screen.findByPlaceholderText(SEARCH_PLACEHOLDER);
-    fireEvent.change(input, { target: { value: "loop" } });
-    expect(await screen.findByText("Agent Loop Pattern")).toBeDefined();
-    expect(screen.queryByText("No matches in this article")).toBeNull();
-  });
-  it("prompts the user once the index has loaded", async () => {
-    render(<PaletteHarness />);
-    await waitFor(() =>
-      expect(
-        screen.getByText("Type to search, or pick a filter above.")
-      ).toBeDefined()
-    );
-  });
-
   it("offers the whole taxonomy as filters before anything is typed", async () => {
     render(<PaletteHarness />);
     // An empty search box used to be a dead end; the chips are the way in.

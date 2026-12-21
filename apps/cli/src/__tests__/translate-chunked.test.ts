@@ -263,6 +263,9 @@ describe("runChunkedWithRetry", () => {
       )
     );
     expect(outcome.ok).toBe(false);
+    if (!outcome.ok) {
+      expect(outcome.reason).toMatch(FAILED_PART_2_RE);
+    }
   });
 
   it("runs the whole-article validation on the reassembled result", async () => {

@@ -25,8 +25,6 @@ const ALIAS = /^var\((?<name>--[\w-]+)\)$/u;
 const MIX =
   /^color-mix\(\s*in oklab,\s*var\((?<first>--[\w-]+)\) (?<weight>\d+)%\s*,\s*var\((?<second>--[\w-]+)\)\s*\)$/u;
 const LOCAL_SCALE = /--(?:reading-size|leading|measure):/u;
-const MOBILE_SCALE =
-  /@media \(max-width: 39\.999rem\)[\s\S]*?--reading-base-size: 1\.125rem;\s+--leading: 1\.7;/u;
 const CHINESE_MEASURE =
   /:lang\(zh\)\s*\{\s*--measure: var\(--measure-chinese\);/u;
 const SEARCH_ACCENT_OVERRIDE =
@@ -186,9 +184,25 @@ test("the journal search hover color preserves the shared focus outline", () => 
 
 test("journal and article prose share responsive reading tokens", () => {
   expect(journalCss).not.toMatch(LOCAL_SCALE);
-  expect(sharedCss).toContain("--reading-base-size: 1.1875rem;");
-  expect(sharedCss).toContain("--leading: 1.75;");
-  expect(sharedCss).toMatch(MOBILE_SCALE);
+
+  const desktop = new Map(
+    declarations(sharedCss, ":where(:root, [data-reading-preview])")
+  );
+  const mobile = new Map(
+    declarations(sharedCss, "@media (max-width: 39.999rem)")
+  );
+  const number = (tokens: Map<string, string>, name: string) =>
+    Number.parseFloat(tokens.get(name) ?? "");
+
+  // Small screens get a smaller, tighter reading scale than the desktop default.
+  expect(number(mobile, "--reading-base-size")).toBeGreaterThan(0);
+  expect(number(mobile, "--reading-base-size")).toBeLessThan(
+    number(desktop, "--reading-base-size")
+  );
+  expect(number(mobile, "--leading")).toBeGreaterThan(1);
+  expect(number(mobile, "--leading")).toBeLessThan(
+    number(desktop, "--leading")
+  );
   expect(sharedCss).toMatch(CHINESE_MEASURE);
   expect(sharedCss).toContain("max-inline-size: min(100%, var(--measure));");
 });

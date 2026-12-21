@@ -27,15 +27,29 @@ const concepts: OpenQuestionConcept[] = [
 ];
 
 describe("buildStanzas", () => {
-  it("flattens each concept and caches the lowercased text", () => {
-    const [loop, drift] = buildStanzas(concepts);
+  it("flattens each concept into searchable lines, matching case-insensitively", () => {
+    const stanzas = buildStanzas(concepts);
+    const [loop, drift] = stanzas;
 
-    expect(loop.haystack).toBe("agent loop pattern");
     expect(loop.lines).toHaveLength(3);
-    expect(loop.lowers).toEqual(
-      loop.lines.map((line) => line.text.toLowerCase())
-    );
     expect(drift.lines.map((line) => line.bucket)).toEqual(["wait"]);
+
+    const partial = filterStanzas(stanzas, ["partial"], null);
+    expect(partial.map((stanza) => stanza.slug)).toEqual([
+      "agent-loop-pattern",
+    ]);
+    expect(partial[0].lines.map((line) => line.text)).toEqual([
+      "Does the loop terminate on a partial result?",
+    ]);
+
+    const [mixed] = buildStanzas([
+      {
+        ...concepts[1],
+        questions: [{ kind: "wait", text: "Will the BENCHMARK be Rerun?" }],
+      },
+    ]);
+    expect(filterStanzas([mixed], ["benchmark"], null)).toHaveLength(1);
+    expect(filterStanzas([mixed], ["absent"], null)).toHaveLength(0);
   });
 });
 

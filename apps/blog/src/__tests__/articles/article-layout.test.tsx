@@ -175,15 +175,11 @@ describe("ArticleLayout metadata", () => {
     );
     const summary = container.querySelector(".article-meta summary");
     const details = summary?.closest("details");
-    const panel = container.querySelector(".article-meta__panel");
-    const citation = container.querySelector(".article-citation");
     const copy = screen.getByRole("button", { name: "Copy citation" });
     expect(
       screen.getAllByRole("button", { name: "Copy citation" })
     ).toHaveLength(1);
-    expect(details?.contains(panel)).toBe(true);
-    expect(panel?.firstElementChild).toBe(citation);
-    expect(citation?.contains(copy)).toBe(true);
+    expect(details?.contains(copy)).toBe(true);
     expect(summary?.compareDocumentPosition(copy)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     );

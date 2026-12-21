@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { afterAll, describe, expect, it } from "bun:test";
+import { afterAll, describe, expect, it, spyOn } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -60,22 +60,6 @@ describe("glossary MCP tool handlers", () => {
     db.close();
   });
 
-  it("glossary_search returns case-insensitive matches with notes", () => {
-    const db = openDb(":memory:");
-    glossaryAddHandler(db, {
-      term: "Claude Code",
-      category: "product",
-      notes: "the CLI",
-    });
-    const matches = parse(glossarySearchHandler(db, { query: "claude" })) as {
-      notes: string | null;
-      term: string;
-    }[];
-    expect(matches.map((m) => m.term)).toContain("Claude Code");
-    expect(matches[0]?.notes).toBe("the CLI");
-    db.close();
-  });
-
   it("limits search results", () => {
     const db = openDb(":memory:");
     glossaryAddHandler(db, {
@@ -128,31 +112,24 @@ describe("glossary_add batch form", () => {
     db.close();
   });
 
-  it("puts the whole batch in one transaction", async () => {
+  it("writes the whole batch in one transaction", async () => {
     const db = await openTempDb();
-    // The point of the batch form: K terms cost one transaction (and one
-    // fsync) instead of K, on top of K model round-trips instead of one.
-    let transactions = 0;
-    const counting = new Proxy(db, {
-      get(target, prop, receiver) {
-        if (prop === "transaction") {
-          transactions += 1;
-        }
-        const value = Reflect.get(target, prop, receiver) as unknown;
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-
-    const terms = Array.from({ length: 25 }, (_, i) => ({
-      term: `Term${i}`,
-      category: "tech" as const,
-    }));
-    const result = parse(glossaryAddHandler(counting, { terms })) as AddResult;
-
-    expect(result.added).toBe(25);
-    expect(transactions).toBe(1);
-    expect((parse(glossaryListHandler(db, {})) as unknown[]).length).toBe(25);
-    db.close();
+    const transaction = spyOn(db, "transaction");
+    try {
+      const result = parse(
+        glossaryAddHandler(db, {
+          terms: [
+            { term: "Bun", category: "tech" },
+            { term: "Turborepo", category: "tech" },
+          ],
+        })
+      ) as AddResult;
+      expect(result.added).toBe(2);
+      expect(transaction).toHaveBeenCalledTimes(1);
+    } finally {
+      transaction.mockRestore();
+      db.close();
+    }
   });
 
   it("keeps each entry's own notes", async () => {

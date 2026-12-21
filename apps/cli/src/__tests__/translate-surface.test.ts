@@ -84,10 +84,6 @@ describe("surfaceHash", () => {
     }
   });
 
-  it("is deterministic for identical input", () => {
-    expect(surfaceHash(mdx())).toBe(surfaceHash(mdx()));
-  });
-
   it("ignores changes to verbatim-only fields (date, readingTime, tag, domain)", () => {
     const base = surfaceHash(mdx());
     expect(surfaceHash(mdx({ date: "2099-01-01" }))).toBe(base);

@@ -50,6 +50,9 @@ describe("ArticleToc visibility threshold", () => {
     );
     expect(container.querySelector("nav")).not.toBeNull();
     expect(container.querySelectorAll("li")).toHaveLength(2);
+    expect(container.querySelector("nav")?.textContent).toContain(
+      "On this page"
+    );
   });
 
   it("can hide the duplicate label when hosted in the sheet", () => {

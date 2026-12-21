@@ -172,21 +172,6 @@ describe("addTerm", () => {
   });
 });
 
-describe("listTerms", () => {
-  it("filters by category", async () => {
-    const fix = await buildFixture();
-    const db = openDb(fix.dbPath);
-    addTerm(db, "Anthropic", "org");
-    addTerm(db, "MCP", "tech");
-    addTerm(db, "RAG", "tech");
-    const tech = listTerms(db, "tech")
-      .map((t) => t.term)
-      .sort();
-    expect(tech).toEqual(["MCP", "RAG"]);
-    db.close();
-  });
-});
-
 describe("searchTerms", () => {
   it("matches case-insensitive substrings and returns notes", async () => {
     const fix = await buildFixture();

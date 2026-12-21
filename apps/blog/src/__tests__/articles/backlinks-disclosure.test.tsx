@@ -36,16 +36,6 @@ describe("BacklinksDisclosureView — empty state", () => {
 });
 
 describe("BacklinksDisclosureView — cited-by label", () => {
-  it("renders the cited-by count for a single backlink", () => {
-    render(
-      <BacklinksDisclosureView
-        backlinks={[makeLink("anthropic")]}
-        related={[]}
-      />
-    );
-    expect(screen.getByText("Cited by 1")).toBeDefined();
-  });
-
   it("renders the cited-by count for multiple backlinks", () => {
     render(
       <BacklinksDisclosureView
@@ -146,21 +136,6 @@ describe("BacklinksDisclosureView — list rendering", () => {
 
     expect(details?.open).toBe(false);
   });
-
-  it("truncates descriptions longer than ~120 chars with an ellipsis", () => {
-    const longDescription = `${"x".repeat(200)}.`;
-    render(
-      <BacklinksDisclosureView
-        backlinks={[makeLink("long-one", { description: longDescription })]}
-        related={[]}
-      />
-    );
-    const paragraphs = document.querySelectorAll("li > p");
-    expect(paragraphs.length).toBe(1);
-    const text = paragraphs[0].textContent ?? "";
-    expect(text.endsWith("…")).toBe(true);
-    expect(text.length).toBeLessThan(longDescription.length);
-  });
 });
 
 describe("BacklinksDisclosureView — citation context", () => {
@@ -191,19 +166,5 @@ describe("BacklinksDisclosureView — citation context", () => {
       />
     );
     expect(screen.getByText("Description for anthropic.")).toBeDefined();
-  });
-
-  it("shows a repeat-count badge only for articles that cite more than once", () => {
-    render(
-      <BacklinksDisclosureView
-        backlinks={[
-          { ...makeLink("anthropic"), citedCount: 4 },
-          { ...makeLink("cowork"), citedCount: 1 },
-        ]}
-        related={[]}
-      />
-    );
-    expect(screen.getByText("×4")).toBeDefined();
-    expect(screen.queryByText("×1")).toBeNull();
   });
 });

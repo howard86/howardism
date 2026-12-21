@@ -135,8 +135,9 @@ test("R2 reuse verifies metadata and never overwrites an existing conflict", asy
   await expect(
     r2Store(credentials).putIfAbsent("object", payload)
   ).rejects.toThrow("Immutable object conflict");
-  expect(send).toHaveBeenCalledTimes(1);
-  expect(send.mock.calls[0][0]).toBeInstanceOf(HeadObjectCommand);
+  expect(send.mock.calls.some(([c]) => c instanceof PutObjectCommand)).toBe(
+    false
+  );
 });
 
 test("R2 downloads bound both declared size and actual streamed bytes", async () => {

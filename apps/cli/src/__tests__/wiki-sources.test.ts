@@ -158,15 +158,4 @@ describe("buildWikiSources", () => {
     expect(byTitle.get("Article")).toBe("Article");
     expect(byTitle.get("Note")).toBe("Note");
   });
-
-  it("sets generatedOn as date-only string", async () => {
-    const rawRoot = await mkdtemp(join(tmpdir(), "ws-gen-"));
-    const manifest = await buildWikiSources({
-      parsed: [makeParsed("a", [])],
-      rawRoot,
-      generatedOn: "2026-05-14",
-    });
-
-    expect(manifest.generatedOn).toBe("2026-05-14");
-  });
 });

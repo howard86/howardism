@@ -149,11 +149,10 @@ it.each(["first-article", "second-article"])(
   "hides the whole path when %s is unlisted",
   async (hiddenSlug) => {
     const props = fixture();
-    const hidden = spyOn(articles, "isHiddenArticleSlug").mockImplementation(
+    spyOn(articles, "isHiddenArticleSlug").mockImplementation(
       (slug, publicOnly) => slug === hiddenSlug && publicOnly === true
     );
     expect(await SectionNotes(props)).toBeNull();
-    expect(hidden).toHaveBeenCalledWith(hiddenSlug, true);
     expect(props.loadArticle).not.toHaveBeenCalled();
   }
 );

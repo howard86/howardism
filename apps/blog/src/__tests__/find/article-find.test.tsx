@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { ArticleNavProvider } from "@/components/article-nav-context";
@@ -17,15 +17,8 @@ function renderFind(onClose = () => undefined) {
 afterEach(cleanup);
 
 describe("ArticleFind", () => {
-  it("renders the find bar without a standalone trigger", () => {
-    renderFind();
-    expect(
-      screen.queryByRole("button", { name: "Find in article" })
-    ).toBeNull();
-    expect(screen.getByLabelText("Find text in article")).toBeDefined();
-  });
-
   it("focuses the input when it first appears and when the bar reopens", () => {
+    const onEscape = mock();
     const { rerender } = render(
       <ArticleNavProvider nav={null}>
         <ArticleFindBar onClose={() => undefined} query="loop" />
@@ -35,7 +28,7 @@ describe("ArticleFind", () => {
 
     rerender(
       <ArticleNavProvider nav={nav}>
-        <ArticleFindBar onClose={() => undefined} query="loop" />
+        <ArticleFindBar onClose={onEscape} query="loop" />
       </ArticleNavProvider>
     );
     expect(document.activeElement).toBe(
@@ -43,6 +36,7 @@ describe("ArticleFind", () => {
     );
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
     expect(screen.queryByLabelText("Find text in article")).toBeNull();
+    expect(onEscape).toHaveBeenCalledTimes(1);
 
     rerender(
       <ArticleNavProvider nav={nav}>
@@ -69,8 +63,10 @@ describe("ArticleFind", () => {
   });
 
   it("closes the bar via the close button", () => {
-    renderFind();
+    const onClose = mock();
+    renderFind(onClose);
     fireEvent.click(screen.getByRole("button", { name: "Close find" }));
     expect(screen.queryByLabelText("Find text in article")).toBeNull();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

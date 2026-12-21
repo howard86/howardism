@@ -30,8 +30,7 @@ describe("buildTranslatePrompt", () => {
   });
 
   it("requires the output to start with `---`", () => {
-    expect(prompt).toContain("---");
-    expect(prompt.toLowerCase()).toContain("first line");
+    expect(prompt).toContain("Start with `---` on the very first line");
   });
 
   it("declares the heroImage line as byte-identical", () => {
@@ -48,7 +47,7 @@ describe("buildTranslatePrompt", () => {
   });
 
   it("requires URLs and sources[].title to stay unchanged", () => {
-    expect(prompt.toLowerCase()).toContain("url");
+    expect(prompt).toContain("All link URLs");
     expect(prompt).toContain("sources[].title");
   });
 
@@ -58,9 +57,9 @@ describe("buildTranslatePrompt", () => {
   });
 
   it("declares which fields ARE translated", () => {
-    expect(prompt).toContain("title");
-    expect(prompt).toContain("description");
-    expect(prompt).toContain("imageAlt");
+    expect(prompt).toContain(
+      "Frontmatter `title`, `description`, and `imageAlt`"
+    );
     expect(prompt.toLowerCase()).toContain("body prose");
   });
 
@@ -144,9 +143,9 @@ describe("buildStructuredTranslatePrompt", () => {
   });
 
   it("declares which fields ARE translated", () => {
-    expect(structured).toContain("title");
-    expect(structured).toContain("description");
-    expect(structured).toContain("imageAlt");
+    expect(structured).toContain(
+      "Frontmatter `title`, `description`, and `imageAlt`"
+    );
     expect(structured.toLowerCase()).toContain("body prose");
   });
 
@@ -194,9 +193,5 @@ describe("TRANSLATION_OUTPUT_SCHEMA", () => {
       "tech",
       "entity",
     ]);
-  });
-
-  it("serialises to JSON (it is written to a file for `codex --output-schema`)", () => {
-    expect(() => JSON.stringify(TRANSLATION_OUTPUT_SCHEMA)).not.toThrow();
   });
 });

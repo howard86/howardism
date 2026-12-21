@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { settle } from "@ui-sdk/core/testing";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -86,16 +87,11 @@ describe("ArticleLinkRow", () => {
       </ul>
     );
 
-    const anchor = markup.querySelector("li > span > a");
-    expect(anchor?.textContent).toBe("Alpha Article");
-    expect(anchor?.getAttribute("href")).toBe("/articles/alpha");
-    expect(anchor?.previousElementSibling?.getAttribute("aria-hidden")).toBe(
-      "true"
-    );
-    expect(anchor?.nextElementSibling?.textContent).toBe("×3");
-    expect(anchor?.nextElementSibling?.getAttribute("title")).toBe(
-      "Links here 3 times"
-    );
-    expect(markup.querySelector("li > p")?.textContent).toBe(citation);
+    const anchor = within(markup).getByRole("link", { name: "Alpha Article" });
+    expect(anchor.getAttribute("href")).toBe("/articles/alpha");
+    expect(markup.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    const count = within(markup).getByTitle("Links here 3 times");
+    expect(count.textContent).toBe("×3");
+    expect(within(markup).getByText(citation)).not.toBeNull();
   });
 });

@@ -325,32 +325,28 @@ describe("printReport", () => {
     }
   });
 
-  it("does not throw for an empty report or a populated one", () => {
+  it("prints the empty-report message for an empty db and the model row once a run is recorded", () => {
     const db = openTrackingDb(":memory:");
     try {
-      const originalLog = console.log;
-      console.log = () => {
-        // swallow output — this is a smoke test, not a snapshot of stdout.
-      };
-      try {
-        expect(() => printReport(buildReport(db))).not.toThrow();
+      const empty = capture(() => printReport(buildReport(db)));
+      expect(empty).toContain("nothing to report");
+      expect(empty).not.toContain("gpt-5-codex");
 
-        recordRuns(db, [
-          {
-            slug: "boris-cherny",
-            sourceHash: "h1",
-            engine: "codex",
-            model: "gpt-5-codex",
-            inputTokens: 1000,
-            cachedInputTokens: 400,
-            outputTokens: 200,
-            durationMs: 1000,
-          },
-        ]);
-        expect(() => printReport(buildReport(db))).not.toThrow();
-      } finally {
-        console.log = originalLog;
-      }
+      recordRuns(db, [
+        {
+          slug: "boris-cherny",
+          sourceHash: "h1",
+          engine: "codex",
+          model: "gpt-5-codex",
+          inputTokens: 1000,
+          cachedInputTokens: 400,
+          outputTokens: 200,
+          durationMs: 1000,
+        },
+      ]);
+      const populated = capture(() => printReport(buildReport(db)));
+      expect(populated).toContain("gpt-5-codex");
+      expect(populated).not.toContain("nothing to report");
     } finally {
       db.close();
     }

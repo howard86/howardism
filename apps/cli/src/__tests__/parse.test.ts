@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { titleFromSlug } from "@howardism/article-contract/markup";
 import matter from "gray-matter";
 import { digestArticle } from "../content/history";
 import type { ParsedWikiFile } from "../import-wiki/parse.ts";
@@ -216,12 +215,6 @@ describe("resolveDate", () => {
 });
 
 describe("buildSlugTitleMap + titleFromSlug", () => {
-  it("titleFromSlug capitalises hyphenated slugs", () => {
-    expect(titleFromSlug("claude-code-best-practices")).toBe(
-      "Claude Code Best Practices"
-    );
-  });
-
   it("buildSlugTitleMap falls back to titleFromSlug when no frontmatter title", () => {
     const map = buildSlugTitleMap([
       {
@@ -407,7 +400,7 @@ describe("loadRawDoc", () => {
     // Removing the file makes a second read impossible, so an identical
     // result can only have come from the memo.
     await rm(path);
-    expect(await loadRawDoc(dir, slug)).toBe(first);
+    expect(await loadRawDoc(dir, slug)).toEqual(first);
   });
 });
 

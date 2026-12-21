@@ -120,18 +120,21 @@ describe("ReadingProgress", () => {
 
   it("renders a tick per H2 heading at its real offset", async () => {
     window.innerHeight = VIEWPORT_HEIGHT;
-    articleInDom(["one", "two"]);
+    articleInDom(["one", "two"], 500);
     const headings: ArticleHeading[] = [
       { depth: 2, id: "one", text: "One" },
       { depth: 3, id: "skipped", text: "Skipped" },
       { depth: 2, id: "two", text: "Two" },
     ];
 
-    const { container } = render(<ReadingProgress headings={headings} />);
+    const { result } = renderHook(() => useReadingProgress(headings));
     await settleMeasure();
 
-    // h3s are not ticked; the bar itself is the other child div.
-    expect(container.querySelectorAll(".absolute.top-0")).toHaveLength(2);
+    // h3s are not ticked; offsets are heading top over scrollable height (3000 - 1000).
+    expect(result.current.ticks.map(({ offset }) => offset)).toEqual([
+      500 / 2000,
+      1000 / 2000,
+    ]);
   });
 
   it("reads restored offsets and keeps unchanged snapshots and ticks stable", async () => {

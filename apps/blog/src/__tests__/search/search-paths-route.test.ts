@@ -22,15 +22,39 @@ afterEach(() => {
 });
 
 describe("Search paths feed", () => {
-  it("parses the prepared manifest and accepts the empty form", async () => {
-    const parse = spyOn(manifests, "parseJournal").mockReturnValueOnce(
+  it("accepts the empty manifest", async () => {
+    spyOn(manifests, "parseJournal").mockReturnValueOnce(
       parseJournal({ featuredEssays: [], paths: [] })
     );
 
     const response = GET();
-    expect(parse).toHaveBeenCalledWith(journalData);
     expect(response.ok).toBe(true);
     expect(await response.json()).toEqual([]);
+  });
+
+  it("serves only paths from the prepared manifest, with one note per step", async () => {
+    const [first, second] = stepsFromIndex();
+    const secondNote = { en: "Read this section next", "zh-TW": "接著讀本節" };
+    spyOn(articles, "isHiddenArticleSlug").mockReturnValue(false);
+    const parse = spyOn(manifests, "parseJournal").mockReturnValueOnce(
+      parseJournal({
+        featuredEssays: [],
+        paths: [
+          {
+            id: "prepared-path",
+            title,
+            steps: [first, { ...second, note: secondNote }],
+          },
+        ],
+      })
+    );
+
+    const response = GET();
+    expect(response.ok).toBe(true);
+    expect(parse).toHaveBeenCalledWith(journalData);
+    expect(await response.json()).toEqual([
+      { id: "prepared-path", title, notes: [note, secondNote] },
+    ]);
   });
 
   it("exposes only search text for paths whose steps are visible and indexed", async () => {
@@ -58,7 +82,7 @@ describe("Search paths feed", () => {
   it("excludes a path with an unlisted step even if the step is indexed", async () => {
     const steps = stepsFromIndex();
     const hiddenSlug = steps[1]?.slug;
-    const hidden = spyOn(articles, "isHiddenArticleSlug").mockImplementation(
+    spyOn(articles, "isHiddenArticleSlug").mockImplementation(
       (slug, publicOnly) => publicOnly === true && slug === hiddenSlug
     );
     spyOn(manifests, "parseJournal").mockReturnValueOnce(
@@ -69,6 +93,5 @@ describe("Search paths feed", () => {
     );
 
     expect(await GET().json()).toEqual([]);
-    expect(hidden).toHaveBeenCalledWith(hiddenSlug, true);
   });
 });

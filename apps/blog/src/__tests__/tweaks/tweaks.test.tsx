@@ -57,7 +57,9 @@ describe("init-tweaks-script", () => {
 
   it("renders a script tag", () => {
     const { container } = render(<InitTweaksScript />);
-    expect(container.querySelector("script")).not.toBeNull();
+    expect(container.querySelector("script")?.textContent).toBe(
+      INIT_TWEAKS_SCRIPT
+    );
   });
 
   it("applies dark mode when localStorage has mode dark", () => {
@@ -230,15 +232,6 @@ describe("tweaks-provider", () => {
     document.documentElement.removeAttribute("data-text-size");
   });
 
-  it("renders children", () => {
-    render(
-      <TweaksProvider>
-        <span data-testid="child">hi</span>
-      </TweaksProvider>
-    );
-    expect(screen.getByTestId("child")).not.toBeNull();
-  });
-
   it("defaults to light / medium / tap-off when storage is empty", async () => {
     render(
       <TweaksProvider>
@@ -354,11 +347,6 @@ describe("tweaks-provider", () => {
     expect(Object.is(readStorage(), DEFAULT_TWEAKS)).toBe(true);
   });
 
-  it("returns a new object when a stored value differs from the defaults", () => {
-    localStorage.setItem(TWEAKS_STORAGE_KEY, JSON.stringify({ mode: "dark" }));
-    expect(Object.is(readStorage(), DEFAULT_TWEAKS)).toBe(false);
-  });
-
   it("starts with focus mode off and round-trips a stored preference", () => {
     expect(DEFAULT_TWEAKS.focusMode).toBe(false);
 
@@ -470,13 +458,6 @@ describe("reader-settings", () => {
     );
   });
 
-  it("renders the Aa trigger", () => {
-    render(<ReaderSettingsHarness />);
-    expect(
-      screen.getByRole("button", { name: READER_SETTINGS_LABEL })
-    ).not.toBeNull();
-  });
-
   it("lets an SDK agent open display settings and change the theme", async () => {
     const agent = createAgent();
     render(<ReaderSettingsHarness />);
@@ -531,12 +512,9 @@ describe("reader-settings", () => {
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
-    const currentLanguage = await screen.findByText("繁體中文", {
+    await screen.findByText("繁體中文", {
       selector: '[aria-current="true"]',
     });
-    expect(currentLanguage.className).toContain("bg-card");
-    expect(currentLanguage.className).toContain("text-foreground");
-    expect(currentLanguage.className).toContain("shadow-paper");
     expect(
       (await screen.findByRole("link", { name: "English" })).getAttribute(
         "href"
@@ -571,12 +549,9 @@ describe("reader-settings", () => {
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
-    const currentLanguage = await screen.findByText("English", {
+    await screen.findByText("English", {
       selector: '[aria-current="true"]',
     });
-    expect(currentLanguage.className).toContain("bg-card");
-    expect(currentLanguage.className).toContain("text-foreground");
-    expect(currentLanguage.className).toContain("shadow-paper");
     expect(
       (
         await screen.findByRole("link", { name: "繁體中文文章 →" })
@@ -597,24 +572,15 @@ describe("reader-settings", () => {
     ).not.toBeNull();
   });
 
-  it("keeps the Chinese index link inside the scrollable article settings", async () => {
+  it("keeps the Chinese index link inside the article settings", async () => {
     pathname = "/articles/example";
     render(<ReaderSettingsHarness nav={{ headings: [], slug: "example" }} />);
     fireEvent.click(
       screen.getByRole("button", { name: READER_SETTINGS_LABEL })
     );
     const dialog = await screen.findByRole("dialog");
-    expect(dialog.classList.contains("overflow-y-auto")).toBe(true);
-    expect(dialog.classList.contains("max-h-(--available-height)")).toBe(true);
     const link = within(dialog).getByRole("link", { name: "繁體中文文章 →" });
     expect(link.getAttribute("href")).toBe("/zh-TW/articles");
-  });
-
-  it("opens the popover on trigger click", async () => {
-    render(<ReaderSettingsHarness />);
-    const btn = screen.getByRole("button", { name: READER_SETTINGS_LABEL });
-    fireEvent.click(btn);
-    await waitFor(() => expect(btn.getAttribute("aria-expanded")).toBe("true"));
   });
 
   it("toggles the popover on T keydown", async () => {

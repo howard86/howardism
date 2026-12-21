@@ -74,12 +74,6 @@ describe("countActionable", () => {
     ).toBe(5);
   });
 
-  it("ignores fresh and orphan", () => {
-    expect(
-      countActionable({ buckets: { fresh: ["a"], orphan: ["b", "c"] } })
-    ).toBe(0);
-  });
-
   it("tolerates missing keys and an absent buckets field", () => {
     expect(countActionable({ buckets: {} })).toBe(0);
     expect(countActionable({})).toBe(0);

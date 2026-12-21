@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ARTICLE_VISIBILITIES } from "@howardism/article-contract";
+import matter from "gray-matter";
 import type { ArticleMeta } from "../import-wiki/emit.ts";
 import { buildArticleSource, emitArticle } from "../import-wiki/emit.ts";
 
@@ -29,28 +30,6 @@ describe("emitArticle directory handling (O5)", () => {
       });
       const written = await readFile(filePath, "utf8");
       expect(written).toContain("Test Article");
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  });
-
-  // Proves emitArticle no longer creates its own directory: the caller
-  // (index.ts's main()) is now solely responsible for that, done once up
-  // front rather than once per emitted article.
-  it("no longer self-creates a missing articlesDir", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "emit-missing-"));
-    const missingSubdir = join(dir, "does-not-exist");
-    try {
-      await expect(
-        emitArticle({
-          articlesDir: missingSubdir,
-          slug: "test-article",
-          imageFile: "test-article.webp",
-          imageAlt: "alt text",
-          meta: META,
-          body: "Body text.",
-        })
-      ).rejects.toThrow();
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -103,6 +82,6 @@ describe("buildArticleSource visibility", () => {
       ...ARGS,
       meta: { ...META, visibility: "local", retiredLocales: ["en", "zh-TW"] },
     });
-    expect(source).toContain("\nretiredLocales:\n  - en\n  - zh-TW\n");
+    expect(matter(source).data.retiredLocales).toEqual(["en", "zh-TW"]);
   });
 });

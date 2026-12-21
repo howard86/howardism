@@ -125,6 +125,8 @@ describe("page metadata", () => {
 
     expectSiteWide(en);
     expectSiteWide(zh, "zh_TW");
+    expect(en.robots).toBeUndefined();
+    expect(zh.robots).toBeUndefined();
     expect(en.alternates).toMatchObject({ canonical: languages.en, languages });
     expect(zh.alternates).toMatchObject({
       canonical: languages["zh-TW"],

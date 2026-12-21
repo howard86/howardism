@@ -335,36 +335,6 @@ describe("article scroll chrome cost per tick", () => {
     unsubscribeFocus();
   });
 
-  it("keeps the progress bar off the layout path while scrolling", async () => {
-    window.innerHeight = VIEWPORT_HEIGHT;
-    articleInDom();
-    instrumentDocument();
-
-    let commits = 0;
-    render(
-      <Profiler
-        id="reading-progress"
-        onRender={() => {
-          commits += 1;
-        }}
-      >
-        <ReadingProgress headings={headings} />
-      </Profiler>
-    );
-
-    await settleMeasure();
-
-    resetCounters();
-    commits = 0;
-    await scrollBurst();
-
-    report("ReadingProgress", layoutReads(), commits);
-    // The gate: a scroll tick reads window.scrollY and nothing that forces
-    // layout. Geometry is measured on mount and on resize only.
-    expect(layoutReads()).toBe(0);
-    expect(commits).toBeLessThanOrEqual(SCROLL_TICKS);
-  });
-
   it("keeps the progress bar and focus plate off the layout path", async () => {
     window.innerHeight = VIEWPORT_HEIGHT;
     articleInDom();

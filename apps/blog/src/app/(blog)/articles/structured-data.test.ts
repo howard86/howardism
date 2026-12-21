@@ -140,7 +140,10 @@ describe("buildArticleBreadcrumbs", () => {
       slug: "foo",
       title: "Foo",
     });
-    expect((crumbs.itemListElement as unknown[]).length).toBe(3);
+    const names = (crumbs.itemListElement as { name: string }[]).map(
+      ({ name }) => name
+    );
+    expect(names).toEqual(["Home", "Articles", "Foo"]);
   });
 });
 

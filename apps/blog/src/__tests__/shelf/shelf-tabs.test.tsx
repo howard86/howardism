@@ -194,18 +194,6 @@ describe("ShelfTabs history tab", () => {
     expect(localStorage.getItem(HISTORY_KEY)).not.toBeNull();
   });
 
-  it("stacks the controls above the list rather than beside it", async () => {
-    seedHistory([{ slug: "alpha", pct: 0.6 }]);
-    const { container } = render(<ShelfTabs />);
-
-    await waitFor(() => screen.getByRole("link", { name: ROW_TITLE }));
-    const root = container.querySelector('[data-slot="tabs"]');
-    expect(root?.getAttribute("data-orientation")).toBe("horizontal");
-    expect(
-      root?.classList.contains("data-[orientation=horizontal]:flex-col")
-    ).toBe(true);
-  });
-
   it("switches tabs and their panels with the arrow keys", async () => {
     seedHistory([{ slug: "alpha", pct: 0.6 }]);
     seedSaved(["beta"]);

@@ -36,6 +36,7 @@ describe("sitemap", () => {
     const entries = await sitemap();
     const urls = entries.map((entry) => entry.url);
 
+    expect(urls.some((url) => new URL(url).pathname === "/")).toBe(true);
     expect(urls.some((url) => url.endsWith("/articles"))).toBe(true);
     expect(urls.length).toBeGreaterThanOrEqual(2 + TAG_SECTIONS.length);
   });
