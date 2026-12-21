@@ -1,3 +1,15 @@
+# [v2.65.0](https://github.com/howard86/howardism/compare/v2.64.0...v2.65.0) (2026-12-21)
+
+## ✨ New Features
+
+- [`d7646d04`](https://github.com/howard86/howardism/commit/d7646d04) feat(blog): streamline article openings and improve mobile typography
+- [`041d402b`](https://github.com/howard86/howardism/commit/041d402b) feat(blog): make reading controls and section navigation touch accessible
+
+## 🐛 Bug Fixes
+
+- [`396179ec`](https://github.com/howard86/howardism/commit/396179ec) fix(blog): preserve reading position across taps and resume jumps
+- [`e5199bb0`](https://github.com/howard86/howardism/commit/e5199bb0) fix(blog): cache tab icons for articles saved offline
+
 # [v2.64.0](https://github.com/howard86/howardism/compare/v2.63.0...v2.64.0) (2026-12-18)
 
 ## ✨ New Features
