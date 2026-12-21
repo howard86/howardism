@@ -64,7 +64,7 @@ describe("QuestionsBacklog", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0]?.[0]).toBe("/base/questions/backlog.json");
     expect(backlog.queryByRole("status")).toBeNull();
-    expect(container.querySelectorAll("li li").length).toBeGreaterThan(0);
+    expect(container.textContent).toContain("Does the loop terminate?");
   });
 
   it("reports a failed fetch and retries from the error state", async () => {

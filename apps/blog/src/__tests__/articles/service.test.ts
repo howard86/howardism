@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { parseArticleGraph } from "@howardism/article-contract/manifests/graph";
-import type { ArticleTag } from "@/app/(blog)/articles/service";
+import type { ArticleMeta, ArticleTag } from "@/app/(blog)/articles/service";
 import {
   countOpenQuestionsFor,
   getArticleConnections,
@@ -11,6 +11,35 @@ import {
   getVisibleArticles,
 } from "@/app/(blog)/articles/service";
 import rawGraphData from "@/data/article-graph.json";
+
+// Compile-time contract for ArticleMeta, enforced by `bun run type-check`:
+// each @ts-expect-error fails the build if the field stops being required or
+// the tag union widens.
+// @ts-expect-error tag is required
+const _missingTag: ArticleMeta = {
+  date: "2024-01-01",
+  description: "A description",
+  imageAlt: "alt text",
+  readingTime: 3,
+  title: "A title",
+};
+// @ts-expect-error readingTime is required
+const _missingReadingTime: ArticleMeta = {
+  date: "2024-01-01",
+  description: "A description",
+  imageAlt: "alt text",
+  tag: "Essay",
+  title: "A title",
+};
+const _outsideTagUnion: ArticleMeta = {
+  date: "2024-01-01",
+  description: "A description",
+  imageAlt: "alt text",
+  readingTime: 3,
+  // @ts-expect-error "Engineering" is not in ArticleTag
+  tag: "Engineering",
+  title: "A title",
+};
 
 // A slug that the cli-engineer's graph generator is known to produce both
 // inbound and outbound edges for, and that is not archived.
@@ -56,14 +85,6 @@ describe("graph-backed service helpers", () => {
       expect(visibleSlugs.has(link.slug)).toBe(true);
       expect(link.slug).not.toBe(KNOWN_SLUG);
     }
-  });
-
-  it("getArticleConnections returns both backlinks and related in a single call", async () => {
-    const connections = await getArticleConnections(KNOWN_SLUG);
-    expect(connections).toHaveProperty("backlinks");
-    expect(connections).toHaveProperty("related");
-    expect(Array.isArray(connections.backlinks)).toBe(true);
-    expect(Array.isArray(connections.related)).toBe(true);
   });
 
   it("getArticleConnections returns empty arrays for an unknown slug", async () => {

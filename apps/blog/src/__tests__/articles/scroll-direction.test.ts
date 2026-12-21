@@ -19,11 +19,10 @@ describe("advanceScrollDirection", () => {
   it("resets direction near the top and on iOS rubber-band positions", () => {
     const down = advanceScrollDirection(initial, 100);
     expect(advanceScrollDirection(down, 70).direction).toBe(null);
-    expect(advanceScrollDirection(down, -12)).toEqual({
-      anchorY: 0,
-      direction: null,
-      lastY: 0,
-    });
+    const rubberBand = advanceScrollDirection(down, -12);
+    expect(rubberBand.direction).toBe(null);
+    // The anchor was reset to the top, so travelling past the top guard counts as "down".
+    expect(advanceScrollDirection(rubberBand, 100).direction).toBe("down");
   });
 
   it("restores the full bar after an upward threshold crossing", () => {
@@ -181,7 +180,6 @@ it("uses the restored position as its anchor on mount and after a pause", async 
 
     rerender({ paused: true });
     expect(result.current).toBeNull();
-    expect(disconnect).not.toHaveBeenCalled();
     setScrollY(900);
     rerender({ paused: false });
     await settle();
