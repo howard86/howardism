@@ -1,5 +1,4 @@
 import {
-  copyFile,
   lstat,
   mkdir,
   mkdtemp,
@@ -8,7 +7,6 @@ import {
   realpath,
   rename,
   rm,
-  writeFile,
 } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
@@ -35,6 +33,8 @@ const visibilitySchema = z.object({
 });
 const IO_CONCURRENCY = 8;
 
+type ArchiveEntry = [path: string, data: string | Bun.BunFile];
+
 async function isRegularFile(path: string): Promise<boolean> {
   try {
     return (await lstat(path)).isFile() && (await realpath(path)) === path;
@@ -51,6 +51,8 @@ function isPublicArticle(raw: string, path: string): boolean {
   if (frontmatter?.index !== 0) {
     throw new Error(`Missing YAML frontmatter in ${path}`);
   }
+  // Not Bun.YAML: it keeps the last of two duplicate keys instead of throwing,
+  // so a second `visibility` line could publish a private article.
   const meta = visibilitySchema.parse(
     parseYaml(frontmatter.groups?.meta ?? "")
   );
@@ -80,25 +82,22 @@ function collectImages(raw: string, images: Map<string, string>) {
   }
 }
 
-async function stageArticle(
+/** The MDX of a public article, or undefined when it must not be archived. */
+async function readPublicArticle(
   blog: string,
-  tree: string,
   path: string,
   images: Map<string, string>
-): Promise<boolean> {
+): Promise<string | undefined> {
   const source = join(blog, "src", path);
   if (!(await isRegularFile(source))) {
-    return false;
+    return;
   }
   const raw = await readFile(source, "utf8");
   if (!isPublicArticle(raw, path)) {
-    return false;
+    return;
   }
   collectImages(raw, images);
-  const target = join(tree, path);
-  await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, raw);
-  return true;
+  return raw;
 }
 
 export async function writeMarkdownZip(
@@ -109,7 +108,6 @@ export async function writeMarkdownZip(
   const output = resolve(destination);
   await mkdir(dirname(output), { recursive: true });
   const staging = await mkdtemp(join(dirname(output), ".markdown-"));
-  const tree = join(staging, "tree");
   const archive = join(staging, "archive.zip");
   try {
     const images = new Map<string, string>();
@@ -117,53 +115,41 @@ export async function writeMarkdownZip(
     const articles = await runWithConcurrency(
       names.filter((name) => ARTICLE.test(name)),
       IO_CONCURRENCY,
-      async (name) => {
+      async (name): Promise<ArchiveEntry[]> => {
         const english = `content/articles/${name}`;
         const translated = `content/articles-zh-TW/${name}`;
-        if (!(await stageArticle(blog, tree, english, images))) {
+        const source = await readPublicArticle(blog, english, images);
+        if (source === undefined) {
           return [];
         }
-        return (await stageArticle(blog, tree, translated, images))
-          ? [english, translated]
-          : [english];
+        const translation = await readPublicArticle(blog, translated, images);
+        return translation === undefined
+          ? [[english, source]]
+          : [
+              [english, source],
+              [translated, translation],
+            ];
       }
     );
-    const articlePaths = articles.flat();
-    if (articlePaths.length === 0) {
+    const articleEntries = articles.flat();
+    if (articleEntries.length === 0) {
       throw new Error("Markdown archive requires a public article");
     }
     const assets = await runWithConcurrency(
       [...images],
       IO_CONCURRENCY,
-      async ([path, relative]) => {
+      async ([path, relative]): Promise<ArchiveEntry[]> => {
         const source = join(blog, relative);
-        if (!(await isRegularFile(source))) {
-          return [];
-        }
-        const target = join(tree, path);
-        await mkdir(dirname(target), { recursive: true });
-        await copyFile(source, target);
-        return [path];
+        return (await isRegularFile(source)) ? [[path, Bun.file(source)]] : [];
       }
     );
-    const files = [...articlePaths, ...assets.flat()].sort();
-    const zip = Bun.spawn(["zip", "-q", "-X", "-MM", "-nw", archive, "-@"], {
-      cwd: tree,
-      env: { ...process.env, ZIP: "", ZIPOPT: "" },
-      stdin: "pipe",
-      stdout: "inherit",
-      stderr: "pipe",
-    });
-    const errorOutput = new Response(zip.stderr).text();
-    zip.stdin.write(`${files.join("\n")}\n`);
-    const [code, message] = await Promise.all([
-      zip.exited,
-      errorOutput,
-      zip.stdin.end(),
-    ]);
-    if (code !== 0) {
-      throw new Error(`Markdown zip failed (${code}): ${message.trim()}`);
-    }
+    const entries = [...articleEntries, ...assets.flat()].sort(([a], [b]) =>
+      a < b ? -1 : 1
+    );
+    await Bun.write(
+      archive,
+      new Bun.Archive(Object.fromEntries(entries), { format: "zip" })
+    );
     await rename(archive, output);
   } finally {
     await rm(staging, { force: true, recursive: true });
