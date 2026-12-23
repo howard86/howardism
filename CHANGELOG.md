@@ -1,3 +1,9 @@
+# [v2.65.6](https://github.com/howard86/howardism/compare/v2.65.5...v2.65.6) (2026-12-23)
+
+## 🐛 Bug Fixes
+
+- [`579209aa`](https://github.com/howard86/howardism/commit/579209aa) fix(blog): leave collapsed text out of find in article
+
 # [v2.65.5](https://github.com/howard86/howardism/compare/v2.65.4...v2.65.5) (2026-12-23)
 
 ## 🐛 Bug Fixes
