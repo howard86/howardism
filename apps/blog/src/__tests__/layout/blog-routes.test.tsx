@@ -28,6 +28,7 @@ import NotFound from "@/app/(blog)/not-found";
 import Home from "@/app/(blog)/page";
 import Questions from "@/app/(blog)/questions/page";
 import Shelf from "@/app/(blog)/shelf/page";
+import Showreel from "@/app/(blog)/showreel/page";
 import AppRouteError from "@/app/error";
 import AppNotFound from "@/app/not-found";
 import { useArticleNav } from "@/components/article-nav-context";
@@ -122,6 +123,7 @@ describe("blog route shells", () => {
     ],
     ["/questions", Questions],
     ["/shelf", Shelf],
+    ["/showreel", Showreel],
     ["/archive", Archive],
   ] as const)("provides the shared shell for %s", async (_path, page) => {
     mount(await page());
@@ -144,6 +146,14 @@ describe("blog route shells", () => {
         .reverse()
         .map(({ no }) => no)
     );
+  });
+
+  it("links the homepage to the showreel", async () => {
+    mount(await Home());
+    const link = screen.getByRole("link", {
+      name: "Watch the 30-second showreel →",
+    });
+    expect(link.getAttribute("href")).toBe("/showreel");
   });
 
   it("provides the shared shell around the compare body", () => {

@@ -46,6 +46,7 @@ describe("sitemap", () => {
     const urls = entries.map((entry) => entry.url);
 
     expect(urls.some((url) => url.endsWith("/questions"))).toBe(true);
+    expect(urls.some((url) => url.endsWith("/showreel"))).toBe(true);
     for (const domain of DOMAIN_ORDER) {
       expect(
         urls.some((url) => url.endsWith(`/articles/domain/${domain}`))
