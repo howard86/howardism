@@ -1,3 +1,9 @@
+# [v2.65.5](https://github.com/howard86/howardism/compare/v2.65.4...v2.65.5) (2026-12-23)
+
+## 🐛 Bug Fixes
+
+- [`3937044e`](https://github.com/howard86/howardism/commit/3937044e) fix(pages): warn over 700 MB and fail only over 950 MB
+
 # [v2.65.4](https://github.com/howard86/howardism/compare/v2.65.3...v2.65.4) (2026-12-23)
 
 ## 🐛 Bug Fixes
