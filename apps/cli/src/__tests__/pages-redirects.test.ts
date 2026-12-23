@@ -52,6 +52,16 @@ describe("expandRedirects", () => {
     }
   });
 
+  it("sends the retired question index articles to the questions page", () => {
+    for (const source of [
+      "/articles/open-questions",
+      "/articles/open-questions-backlog",
+      "/zh-TW/articles/open-questions",
+    ]) {
+      expect(expanded).toContainEqual({ source, destination: "/questions" });
+    }
+  });
+
   it("expands moc-:domain per domain", () => {
     expect(expanded).toContainEqual({
       source: "/articles/moc-agent-systems",
