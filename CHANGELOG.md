@@ -1,3 +1,9 @@
+# [v2.65.3](https://github.com/howard86/howardism/compare/v2.65.2...v2.65.3) (2026-12-23)
+
+## 🐛 Bug Fixes
+
+- [`65f2656a`](https://github.com/howard86/howardism/commit/65f2656a) fix(blog): redirect the retired question index articles to /questions
+
 # [v2.65.2](https://github.com/howard86/howardism/compare/v2.65.1...v2.65.2) (2026-12-23)
 
 ## 🐛 Bug Fixes
