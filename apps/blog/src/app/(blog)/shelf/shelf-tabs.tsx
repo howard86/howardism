@@ -16,7 +16,14 @@ import {
 import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle";
 import { useRouter } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { Book3D, Bookshelf } from "@/components/book3d/book3d";
 
@@ -24,12 +31,18 @@ import { InternalLink } from "@/components/internal-link";
 
 import { SaveButton } from "@/components/save-button";
 import { buildCompareHref, MAX_COMPARE } from "@/lib/compare-ids";
-import type { ReadingEntry, SavedEntry } from "@/lib/reading-store";
+import type {
+  ReadingEntry,
+  RemovedReading,
+  SavedEntry,
+} from "@/lib/reading-store";
 import {
   getHistory,
+  getReadingDataClearVersion,
   getSaved,
   getServerReadingSnapshot,
   removeFromHistory,
+  restoreReading,
   subscribeReadingStore,
 } from "@/lib/reading-store";
 import { requestShelfManifest, useShelfManifest } from "@/lib/shelf-manifest";
@@ -67,6 +80,9 @@ const CHIP_CLASS =
   "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] transition-colors";
 const INVITE_LINK_CLASS =
   "mt-5 inline-block font-mono text-[11px] text-brand uppercase tracking-[0.16em] no-underline transition-colors hover:text-foreground";
+
+/** The server snapshot for the clear version; the marker is unread server-side. */
+const getServerClearVersion = () => "0:";
 
 type ShelfTab = "history" | "saved";
 
@@ -178,12 +194,17 @@ function RemoveRowButton({
   label,
   onRemove,
   slug,
+  title,
 }: {
   label: string;
-  onRemove: (slug: string) => void;
+  onRemove: (slug: string, title: string) => void;
   slug: string;
+  title: string;
 }) {
-  const handleClick = useCallback(() => onRemove(slug), [onRemove, slug]);
+  const handleClick = useCallback(
+    () => onRemove(slug, title),
+    [onRemove, slug, title]
+  );
   return <RemoveButton label={label} onClick={handleClick} />;
 }
 
@@ -192,9 +213,12 @@ function TombstoneRow({
   onRemove,
 }: {
   slug: string;
-  onRemove: (slug: string) => void;
+  onRemove: (slug: string, title: string) => void;
 }) {
-  const handleDismiss = useCallback(() => onRemove(slug), [onRemove, slug]);
+  const handleDismiss = useCallback(
+    () => onRemove(slug, slug),
+    [onRemove, slug]
+  );
   return (
     <li className="border-border flex items-center gap-2 border-t border-dashed py-4">
       <div className="min-w-0 flex-1">
@@ -252,21 +276,29 @@ function CompareBar({
     <div className="border-border bg-card/95 px-gutter shadow-paper-lg fixed inset-x-0 bottom-0 z-40 border-t py-3 backdrop-blur-sm">
       <div className="max-w-wide mx-auto flex items-center justify-between gap-4">
         <span className="text-foreground-subtle font-mono text-[11px] tracking-[0.16em] uppercase">
-          {count} selected
-          {count < MIN_COMPARE && (
-            <span className="ml-2 opacity-70">
-              · pick {MIN_COMPARE - count} more
-            </span>
+          {count > 0 ? (
+            <>
+              {count} selected
+              {count < MIN_COMPARE && (
+                <span className="ml-2 opacity-70">
+                  · pick {MIN_COMPARE - count} more
+                </span>
+              )}
+            </>
+          ) : (
+            "Tick two or three articles to compare"
           )}
         </span>
         <div className="flex items-center gap-2">
-          <Button
-            className="text-foreground-subtle hover:text-foreground rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase transition-colors"
-            data-appearance="editorial"
-            onClick={onClear}
-          >
-            Clear
-          </Button>
+          {count > 0 && (
+            <Button
+              className="text-foreground-subtle hover:text-foreground rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase transition-colors"
+              data-appearance="editorial"
+              onClick={onClear}
+            >
+              Clear
+            </Button>
+          )}
           <Button
             className="bg-brand text-background rounded-full px-4 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase transition-opacity hover:opacity-90 disabled:opacity-40"
             data-appearance="editorial"
@@ -286,6 +318,16 @@ const SORTS: [ShelfSort, string][] = [
   ["progress", "Progress"],
   ["longest", "Longest"],
 ];
+
+/** What the undo notice remembers: what was removed, what to call it, and the clear version it was offered under. */
+interface PendingUndo {
+  /** The clear version at removal time; a mismatch drops the notice. */
+  clearVersion: string;
+  /** What `removeFromHistory` took away. */
+  removed: RemovedReading;
+  /** The row's title, or its slug for a tombstone. */
+  title: string;
+}
 
 /** The two ways the shelf can be looked at. */
 const VIEWS: ["books" | "list", string][] = [
@@ -330,7 +372,7 @@ function buildHistoryItems({
   grouped: boolean;
   now: number;
   selection?: ListSelection;
-  onRemove: (slug: string) => void;
+  onRemove: (slug: string, title: string) => void;
 }): ReactNode[] {
   const items: ReactNode[] = [];
   const bucketCounts = grouped ? countByBucket(rows, now) : null;
@@ -363,6 +405,7 @@ function buildHistoryItems({
               label={`Remove ${row.title} from shelf`}
               onRemove={onRemove}
               slug={row.slug}
+              title={row.title}
             />
           }
           href={row.href}
@@ -545,6 +588,11 @@ export function ShelfTabs() {
     getSaved,
     getServerReadingSnapshot
   );
+  const clearVersion = useSyncExternalStore(
+    subscribeReadingStore,
+    getReadingDataClearVersion,
+    getServerClearVersion
+  );
   const hasActivity = Boolean(history?.length || saved?.length);
   const manifest = useShelfManifest(hasActivity);
   const data = useMemo(
@@ -554,46 +602,138 @@ export function ShelfTabs() {
         : null,
     [history, saved, manifest]
   );
+  const [undo, setUndo] = useState<PendingUndo | null>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const noticeId = useId();
+  const focusUndoButton = useCallback((node: HTMLButtonElement | null) => {
+    node?.focus();
+  }, []);
+
+  const handleRemove = useCallback(
+    (slug: string, title: string) => {
+      const removed = removeFromHistory(slug);
+      setUndo(
+        removed
+          ? {
+              clearVersion,
+              removed,
+              title,
+            }
+          : null
+      );
+    },
+    [clearVersion]
+  );
+  const handleUndo = useCallback(() => {
+    if (undo && undo.clearVersion === getReadingDataClearVersion()) {
+      restoreReading(undo.removed);
+    }
+    setUndo(null);
+    wrapperRef.current?.focus();
+  }, [undo]);
+  const handleDismissUndo = useCallback(() => {
+    setUndo(null);
+    wrapperRef.current?.focus();
+  }, []);
+
+  const undoOffered =
+    undo !== null &&
+    undo.clearVersion === clearVersion &&
+    history !== null &&
+    !history.some((entry) => entry.slug === undo.removed.entry.slug);
+  const undoNotice = undoOffered ? (
+    <div
+      className="border-border bg-secondary sticky bottom-4 z-30 mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3"
+      key={`${undo.removed.entry.slug}:${undo.removed.entry.lastReadAt}`}
+    >
+      <p
+        className="font-body text-foreground min-w-0 flex-1 text-[14px]"
+        id={`${noticeId}-removed`}
+        role="status"
+      >
+        Removed “{undo.title}” from your reading history.
+      </p>
+      <Button
+        aria-describedby={`${noticeId}-removed`}
+        className="text-brand hover:text-foreground rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase underline transition-colors pointer-coarse:min-h-11"
+        data-appearance="editorial"
+        onClick={handleUndo}
+        ref={focusUndoButton}
+      >
+        Undo
+      </Button>
+      <Button
+        aria-label="Dismiss"
+        className="text-foreground-subtle hover:text-foreground rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase transition-colors pointer-coarse:size-11"
+        data-appearance="editorial"
+        onClick={handleDismissUndo}
+      >
+        ×
+      </Button>
+    </div>
+  ) : null;
 
   if (history === null || saved === null) {
     return null;
   }
   if (!hasActivity || (data && !data.history.length && !data.saved.length)) {
     return (
-      <div className="border-border mt-9 border-t">
-        <EmptyState>
-          Your shelf fills itself as you read — get past the opening of any
-          article and it lands here. Start anywhere in the index, and come back
-          when you want to pick something up again.
-        </EmptyState>
-        <InternalLink className={INVITE_LINK_CLASS} href="/articles">
-          Browse all articles →
-        </InternalLink>
+      <div className="outline-none" ref={wrapperRef} tabIndex={-1}>
+        <div className="border-border mt-9 border-t">
+          <EmptyState>
+            Your shelf fills itself as you read — get past the opening of any
+            article and it lands here. Start anywhere in the index, and come
+            back when you want to pick something up again.
+          </EmptyState>
+          <InternalLink className={INVITE_LINK_CLASS} href="/articles">
+            Browse all articles →
+          </InternalLink>
+        </div>
+        {undoNotice}
       </div>
     );
   }
   if (manifest.status === "error") {
     return (
-      <div className="border-border mt-9 border-t">
-        <EmptyState role="alert">Could not load your shelf.</EmptyState>
-        <Button
-          className={INVITE_LINK_CLASS}
-          data-appearance="editorial"
-          onClick={requestShelfManifest}
-        >
-          Try again
-        </Button>
+      <div className="outline-none" ref={wrapperRef} tabIndex={-1}>
+        <div className="border-border mt-9 border-t">
+          <EmptyState role="alert">Could not load your shelf.</EmptyState>
+          <Button
+            className={INVITE_LINK_CLASS}
+            data-appearance="editorial"
+            onClick={requestShelfManifest}
+          >
+            Try again
+          </Button>
+        </div>
+        {undoNotice}
       </div>
     );
   }
   if (!data) {
-    return <EmptyState role="status">Loading your shelf…</EmptyState>;
+    return (
+      <div className="outline-none" ref={wrapperRef} tabIndex={-1}>
+        <EmptyState role="status">Loading your shelf…</EmptyState>
+        {undoNotice}
+      </div>
+    );
   }
 
-  return <ShelfLists data={data} />;
+  return (
+    <div className="outline-none" ref={wrapperRef} tabIndex={-1}>
+      <ShelfLists data={data} onRemove={handleRemove} />
+      {undoNotice}
+    </div>
+  );
 }
 
-function ShelfLists({ data }: { data: ShelfData }) {
+function ShelfLists({
+  data,
+  onRemove,
+}: {
+  data: ShelfData;
+  onRemove: (slug: string, title: string) => void;
+}) {
   const router = useRouter();
   const [tab, setTab] = useState<ShelfTab>("history");
   const [sort, setSort] = useState<ShelfSort>("recent");
@@ -665,9 +805,9 @@ function ShelfLists({ data }: { data: ShelfData }) {
         grouped,
         now: Date.now(),
         selection: rowSelection,
-        onRemove: removeFromHistory,
+        onRemove,
       }),
-    [historyRows, grouped, rowSelection]
+    [historyRows, grouped, onRemove, rowSelection]
   );
 
   const startCompare = useCallback(() => {
@@ -692,7 +832,7 @@ function ShelfLists({ data }: { data: ShelfData }) {
   }, []);
   const handleViewChange = useCallback((value: "books" | "list" | null) => {
     if (value === "books") {
-      // Books has no compare checkboxes, so leaving Select mode.
+      // Books has no compare checkboxes, so leaving compare mode.
       setCompareMode(false);
       setSelected([]);
       setView(value);
@@ -706,7 +846,7 @@ function ShelfLists({ data }: { data: ShelfData }) {
     }
   }, []);
 
-  // The compare checkboxes live on rows, so pressing "Select" always shows
+  // The compare checkboxes live on rows, so pressing "Compare" always shows
   // the list, whatever view was picked.
   const showBooks = view === "books" && !compareMode;
   const historyBooks = useMemo(
@@ -763,7 +903,7 @@ function ShelfLists({ data }: { data: ShelfData }) {
               onPressedChange={handleCompareModeChange}
               pressed={compareMode}
             >
-              {compareMode ? "Cancel" : "Select"}
+              {compareMode ? "Cancel" : "Compare"}
             </Toggle>
             <SegmentedControl
               aria-label="View"
@@ -851,13 +991,13 @@ function ShelfLists({ data }: { data: ShelfData }) {
           />
         </TabsPanel>
       </Tabs>
-      {compareMode && selected.length > 0 && (
+      {compareMode ? (
         <CompareBar
           count={selected.length}
           onClear={clearSelection}
           onCompare={startCompare}
         />
-      )}
+      ) : null}
     </>
   );
 }

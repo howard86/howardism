@@ -794,6 +794,31 @@ describe("offline reading UI", () => {
     ).toBe("This file's reading positions are invalid.");
   });
 
+  it("lets Cancel back out of the two-click clear", () => {
+    localStorage.setItem(
+      "howardism:reading-history",
+      JSON.stringify([
+        { firstReadAt: 1, lastReadAt: 2, pct: 0.5, slug: "alpha" },
+      ])
+    );
+    render(<ClearReadingData />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear reading data" }));
+    expect(
+      screen.getByRole("button", { name: "Confirm clear" })
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(
+      screen.getByRole("button", { name: "Clear reading data" })
+    ).not.toBeNull();
+    expect(localStorage.getItem("howardism:reading-history")).not.toBeNull();
+    // Cancel moves focus back to the main button, not to the body.
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Clear reading data" })
+    );
+  });
+
   it.each([
     "during download",
     "during preparation",
