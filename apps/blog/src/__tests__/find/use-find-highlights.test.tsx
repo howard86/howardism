@@ -26,7 +26,14 @@ const highlightDescriptor = Object.getOwnPropertyDescriptor(
   globalThis,
   "Highlight"
 );
-const { scrollIntoView } = Element.prototype;
+const { checkVisibility, scrollIntoView } = Element.prototype;
+
+// happy-dom has no layout and reports the content of a closed <details> as
+// visible. Browsers do not render it, apart from the summary.
+function rendersLikeABrowser(this: Element): boolean {
+  const collapsed = this.closest("details:not([open])");
+  return !collapsed || this.closest("summary")?.parentElement === collapsed;
+}
 
 beforeEach(() => {
   Object.defineProperty(globalThis, "Highlight", {
@@ -56,6 +63,7 @@ afterEach(() => {
     Reflect.deleteProperty(globalThis, "Highlight");
   }
   Element.prototype.scrollIntoView = scrollIntoView;
+  Element.prototype.checkVisibility = checkVisibility;
 });
 
 function Harness({
@@ -98,6 +106,29 @@ function Harness({
       </button>
       <button onClick={goPrev} type="button">
         prev
+      </button>
+    </div>
+  );
+}
+
+function SourcesHarness({ query }: { query: string }) {
+  const { count, current, goNext } = useFindHighlights(query, true, "first");
+  return (
+    <div>
+      <div data-article-body>
+        <details>
+          <summary>loop sources</summary>
+          <ul>
+            <li>loop in a source title</li>
+          </ul>
+        </details>
+        <p>loop in the prose</p>
+      </div>
+      <span data-testid="status">
+        {count === 0 ? "0" : `${current + 1}/${count}`}
+      </span>
+      <button onClick={goNext} type="button">
+        next
       </button>
     </div>
   );
@@ -225,6 +256,37 @@ describe("useFindHighlights", () => {
     expect(highlights.get("article-find")?.ranges).toHaveLength(3);
     remounted.rerender(<Harness active={false} query="loop" />);
     expect(highlights.size).toBe(0);
+  });
+
+  it("skips a collapsed disclosure until the reader opens it", () => {
+    const scrolledTo: string[] = [];
+    Element.prototype.checkVisibility = rendersLikeABrowser;
+    Element.prototype.scrollIntoView = function recordTarget(this: Element) {
+      scrolledTo.push(this.textContent ?? "");
+    };
+    render(<SourcesHarness query="loop" />);
+    const status = screen.getByTestId("status");
+    const sources = screen.getByRole("group") as HTMLDetailsElement;
+
+    // The summary stays visible while collapsed; the source list does not.
+    expect(status.textContent).toBe("1/2");
+    expect(scrolledTo).toEqual(["loop sources"]);
+    act(() => {
+      fireEvent.click(screen.getByText("next"));
+    });
+    expect(scrolledTo).toEqual(["loop sources", "loop in the prose"]);
+
+    act(() => {
+      sources.open = true;
+      sources.dispatchEvent(new Event("toggle"));
+    });
+    expect(status.textContent).toBe("1/3");
+
+    act(() => {
+      sources.open = false;
+      sources.dispatchEvent(new Event("toggle"));
+    });
+    expect(status.textContent).toBe("1/2");
   });
 
   it("leaves the DOM and registry alone on the server", () => {
