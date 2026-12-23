@@ -57,11 +57,15 @@ describe("TocDrawer navigation", () => {
         </ArticleNavProvider>
       );
       fireEvent.click(screen.getByRole("button", { name: "On this page" }));
-      fireEvent.click(await screen.findByText("Cited passages (1)"));
+      const dialog = await screen.findByRole("dialog", {
+        name: "On this page",
+      });
+      const drawer = within(dialog);
+      fireEvent.click(drawer.getByText("Cited passages (1)"));
       expect(
-        screen.getByRole("link", { name: "Evidence ↗" }).getAttribute("href")
+        drawer.getByRole("link", { name: "Evidence ↗" }).getAttribute("href")
       ).toBe(references[0].href);
-      const passage = screen.getByRole("link", { name: "Go to passage →" });
+      const passage = drawer.getByRole("link", { name: "Go to passage →" });
       expect(passage.getAttribute("href")).toBe("#passage-a");
       expect(fireEvent.click(passage, { ctrlKey: true })).toBe(true);
       expect(fireEvent.click(passage, { metaKey: true })).toBe(true);

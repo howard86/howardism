@@ -42,17 +42,25 @@ function anchorInDom(id: string): void {
 
 describe("ResumeReading offer chip", () => {
   it("renders no offer and leaves storage alone on the server", () => {
-    const read = spyOn(localStorage, "getItem");
-    const write = spyOn(localStorage, "setItem");
+    // Swap the global rather than spying on its methods: happy-dom's Storage is
+    // a Proxy that Bun 1.5 cannot restore a spy on, which breaks later tests.
+    const original = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "localStorage"
+    ) as PropertyDescriptor;
+    const storage = localStorage;
+    const access = mock(() => storage);
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get: access,
+    });
     try {
       expect(
         renderToString(<ResumeReading headings={headings} slug="server" />)
       ).toBe("");
-      expect(read).not.toHaveBeenCalled();
-      expect(write).not.toHaveBeenCalled();
+      expect(access).not.toHaveBeenCalled();
     } finally {
-      read.mockRestore();
-      write.mockRestore();
+      Object.defineProperty(globalThis, "localStorage", original);
     }
   });
 
