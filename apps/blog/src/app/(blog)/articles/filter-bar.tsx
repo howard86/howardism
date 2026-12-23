@@ -40,7 +40,7 @@ export function FilterBar({ sectionSlugs }: FilterBarProps) {
               key={domain}
             >
               <DomainDot domain={domain} size={6} />
-              {DOMAIN_META[domain].label.toLowerCase()}
+              {DOMAIN_META[domain].label}
             </a>
           ))}
         </div>
