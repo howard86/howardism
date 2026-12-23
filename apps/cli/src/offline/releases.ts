@@ -59,6 +59,27 @@ async function inventory(repository: string) {
   }
 }
 
+const LIST_LAG_DELAYS_MS = [1000, 2000, 4000, 8000, 16_000];
+
+/**
+ * GitHub's release list can lag behind a create or publish. Reload it until
+ * `ready` accepts it or the delays run out, then return the last list so the
+ * caller can report what is still wrong.
+ */
+export async function pollReleases(
+  load: () => Promise<Release[]>,
+  ready: (releases: Release[]) => boolean,
+  delays: readonly number[] = LIST_LAG_DELAYS_MS
+): Promise<Release[]> {
+  const releases = await load();
+  const [delay, ...rest] = delays;
+  if (delay === undefined || ready(releases)) {
+    return releases;
+  }
+  await Bun.sleep(delay);
+  return pollReleases(load, ready, rest);
+}
+
 async function publishedReleases(repository: string) {
   return (await inventory(repository)).filter(({ draft }) => !draft);
 }
@@ -494,9 +515,11 @@ async function createRelease(
       throw new Error(`Tag ${tag} already exists without a release`);
     }
     await $`gh release create ${tag} -R ${repository} --draft --target ${commit} --title ${`Issue ${no}`} --notes "Import the issue in Shelf or download the Markdown archive."`;
-    release = (await inventory(repository)).find(
-      ({ tag_name }) => tag_name === tag
+    const created = await pollReleases(
+      () => inventory(repository),
+      (releases) => releases.some(({ tag_name }) => tag_name === tag)
     );
+    release = created.find(({ tag_name }) => tag_name === tag);
     if (!release) {
       throw new Error(`Could not find draft release ${tag}`);
     }
@@ -524,27 +547,39 @@ async function publish(repository: string, prune: boolean) {
   if (!prune && process.env.CREATE === "true") {
     await verifyReleaseFiles(directory, edition);
     const sums = await Bun.file(join(directory, "SHA256SUMS")).text();
+    const files = [
+      ...currentDownloads(edition),
+      {
+        name: "edition.json",
+        bytes: Buffer.byteLength(data),
+        sha256: sha256(data),
+      },
+      {
+        name: "SHA256SUMS",
+        bytes: Buffer.byteLength(sums),
+        sha256: sha256(sums),
+      },
+    ];
     await createRelease(
       repository,
       publication,
       commit,
       no,
-      [
-        ...currentDownloads(edition),
-        {
-          name: "edition.json",
-          bytes: Buffer.byteLength(data),
-          sha256: sha256(data),
-        },
-        {
-          name: "SHA256SUMS",
-          bytes: Buffer.byteLength(sums),
-          sha256: sha256(sums),
-        },
-      ],
+      files,
       releases.find((release) => release.tag_name === tag)
     );
-    releases = await inventory(repository);
+    releases = await pollReleases(
+      () => inventory(repository),
+      (listed) =>
+        listed.some(
+          (release) =>
+            release.tag_name === tag &&
+            !release.draft &&
+            files.every((file) =>
+              matchesAsset(release, file.name, file.bytes, file.sha256)
+            )
+        )
+    );
   }
   const previous = checkDownloads(edition, releases);
   const current = releases.find((release) => release.tag_name === tag);
