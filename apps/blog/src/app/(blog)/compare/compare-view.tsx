@@ -36,9 +36,11 @@ const PANEL_CLASS =
 export function CompareView({
   articlesHref = "/articles",
   panels,
+  shelfHref = "/shelf",
 }: {
   articlesHref?: string;
   panels: ComparePanel[];
+  shelfHref?: string;
 }) {
   const [active, setActive] = useState<string | null>(null);
   const activeSlug = panels.some((panel) => panel.slug === active)
@@ -52,12 +54,20 @@ export function CompareView({
           Comparing {panels.length}{" "}
           {panels.length === 1 ? "article" : "articles"}
         </h1>
-        <InternalLink
-          className="text-foreground-subtle hover:text-brand font-mono text-[11px] tracking-[0.16em] uppercase no-underline transition-colors"
-          href={articlesHref}
-        >
-          All articles →
-        </InternalLink>
+        <div className="flex gap-x-5">
+          <InternalLink
+            className="text-foreground-subtle hover:text-brand font-mono text-[11px] tracking-[0.16em] uppercase no-underline transition-colors"
+            href={shelfHref}
+          >
+            New comparison →
+          </InternalLink>
+          <InternalLink
+            className="text-foreground-subtle hover:text-brand font-mono text-[11px] tracking-[0.16em] uppercase no-underline transition-colors"
+            href={articlesHref}
+          >
+            All articles →
+          </InternalLink>
+        </div>
       </div>
 
       <SegmentedControl

@@ -11,6 +11,8 @@ import {
 import { createNextNavigationMock } from "@/test-support/next-navigation-mock";
 
 const BASE_PATH = /^\/base(?=\/)/u;
+const TRAILING_SLASH_RE = /\/$/u;
+const QUERY_IDS_RE = /\?ids=/u;
 
 mock.module("next/navigation", () =>
   createNextNavigationMock({
@@ -108,6 +110,18 @@ describe("CompareLoader", () => {
 
     expect(screen.getByText("Nothing to compare.")).not.toBeNull();
     expect(requested).toHaveLength(0);
+  });
+
+  it("links the empty state to the shelf instead of the URL", () => {
+    stubFetch();
+    setURL("http://localhost/compare/?ids=bad%20slug,---");
+    render(<CompareLoader />);
+
+    const shelf = screen.getByRole("link", { name: "Go to your Shelf →" });
+    expect(shelf.getAttribute("href")?.replace(TRAILING_SLASH_RE, "")).toBe(
+      "/shelf"
+    );
+    expect(screen.queryByText(QUERY_IDS_RE)).toBeNull();
   });
 
   it("resolves ids into panels and loads each body", async () => {
