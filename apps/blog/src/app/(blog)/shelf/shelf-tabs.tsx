@@ -18,6 +18,8 @@ import { useRouter } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 
+import { Book3D, Bookshelf } from "@/components/book3d/book3d";
+
 import { InternalLink } from "@/components/internal-link";
 
 import { SaveButton } from "@/components/save-button";
@@ -31,12 +33,18 @@ import {
   subscribeReadingStore,
 } from "@/lib/reading-store";
 import { requestShelfManifest, useShelfManifest } from "@/lib/shelf-manifest";
-import type { ShelfManifestEntry, ShelfRow } from "@/lib/shelf-rows";
+import type {
+  LinkedShelfRow,
+  ShelfManifestEntry,
+  ShelfRow,
+} from "@/lib/shelf-rows";
 import { buildShelfRows } from "@/lib/shelf-rows";
 import type { ShelfRead, ShelfSort } from "@/lib/shelf-view";
 import {
   BUCKET_LABELS,
   bucketOf,
+  DONE_PCT,
+  isInProgress,
   SHELF_SORT_COMPARATORS,
 } from "@/lib/shelf-view";
 
@@ -279,6 +287,23 @@ const SORTS: [ShelfSort, string][] = [
   ["longest", "Longest"],
 ];
 
+/** The two ways the shelf can be looked at. */
+const VIEWS: ["books" | "list", string][] = [
+  ["list", "List"],
+  ["books", "Books"],
+];
+
+/** The cover footer of a book: progress against the article's length. */
+function bookMeta(pct: number | undefined, minutes: number): string {
+  if (pct === undefined) {
+    return `${minutes}′`;
+  }
+  if (pct >= DONE_PCT) {
+    return `✓ read · ${minutes}′`;
+  }
+  return `${Math.round(pct * 100)}% · ${minutes}′`;
+}
+
 /** How many rows fall into each recency bucket, in one pass over `rows`. */
 function countByBucket(rows: ShelfRow[], now: number): Map<number, number> {
   const counts = new Map<number, number>();
@@ -384,6 +409,131 @@ function DomainChip({
 const TAB_TRIGGER_CLASS =
   "rounded-full px-3.5 font-mono text-[11px] uppercase tracking-[0.16em]";
 
+/** What Books view leaves out, and where to find it. */
+function BooksHint({ unavailable = 0 }: { unavailable?: number }) {
+  return (
+    <p className="text-muted-foreground mt-4 text-sm">
+      Books open the article. Switch to List to remove, unsave or compare.
+      {unavailable > 0 &&
+        ` ${unavailable} unavailable ${unavailable === 1 ? "article is" : "articles are"} listed there.`}
+    </p>
+  );
+}
+
+/** The History panel: a bookshelf in Books view, rows or an empty state otherwise. */
+function HistoryPanel({
+  books,
+  filteredEmpty,
+  items,
+  unavailable,
+}: {
+  books: LinkedShelfRow[];
+  filteredEmpty: ReactNode;
+  items: ReactNode[];
+  unavailable: number;
+}) {
+  if (books.length > 0) {
+    return (
+      <div className="mt-8">
+        <Bookshelf label="Reading history">
+          {books.map((row) => (
+            <Book3D
+              accent={accentOf(row.domain)}
+              href={row.href}
+              key={row.slug}
+              label={row.label}
+              meta={bookMeta(row.pct, row.readingTime)}
+              ribbon={isInProgress(row.pct)}
+              size={row.readingTime}
+              title={row.title}
+            />
+          ))}
+        </Bookshelf>
+        <BooksHint unavailable={unavailable} />
+      </div>
+    );
+  }
+  if (items.length > 0) {
+    return <ul className="mt-3 flex list-none flex-col p-0">{items}</ul>;
+  }
+  return (
+    filteredEmpty ?? (
+      <EmptyState>
+        Nothing on your shelf yet. Read past the opening of any article and it
+        lands here automatically — saved only in this browser.
+      </EmptyState>
+    )
+  );
+}
+
+/** The Saved panel: a bookshelf in Books view, rows or an empty state otherwise. */
+function SavedPanel({
+  books,
+  filteredEmpty,
+  rows,
+  selection,
+}: {
+  books: SavedRow[];
+  filteredEmpty: ReactNode;
+  rows: SavedRow[];
+  selection?: ListSelection;
+}) {
+  if (books.length > 0) {
+    return (
+      <div className="mt-8">
+        <Bookshelf label="Saved articles">
+          {books.map((row) => (
+            <Book3D
+              accent={accentOf(row.meta.domain)}
+              href={row.meta.href}
+              key={row.meta.slug}
+              label={row.meta.label}
+              meta={bookMeta(row.pct, row.meta.readingTime)}
+              ribbon={row.pct !== undefined && isInProgress(row.pct)}
+              size={row.meta.readingTime}
+              title={row.meta.title}
+            />
+          ))}
+        </Bookshelf>
+        <BooksHint />
+      </div>
+    );
+  }
+  if (rows.length > 0) {
+    return (
+      <ul className="mt-3 flex list-none flex-col p-0">
+        {rows.map((row) => (
+          <ShelfArticleRow
+            accent={accentOf(row.meta.domain)}
+            badge={row.meta.archived ? <ArchivedBadge /> : undefined}
+            control={<SaveButton slug={row.meta.slug} />}
+            href={row.meta.href}
+            key={row.meta.slug}
+            label={row.meta.label}
+            marker={
+              row.meta.kindPrefix + String(row.accession).padStart(2, "0")
+            }
+            progress={row.pct}
+            readingTime={row.meta.readingTime}
+            selection={toRowSelection(selection, row.meta.slug, row.meta.title)}
+            tags={row.meta.tags}
+            timeText={`saved ${formatRelativeTime(row.savedAt)}`}
+            title={row.meta.title}
+          />
+        ))}
+      </ul>
+    );
+  }
+  return (
+    filteredEmpty ?? (
+      <EmptyState>
+        Nothing saved yet. Use the bookmark control on any article or listing to
+        keep it here for later.
+      </EmptyState>
+    )
+  );
+}
+
 export function ShelfTabs() {
   const history = useSyncExternalStore(
     subscribeReadingStore,
@@ -450,6 +600,7 @@ function ShelfLists({ data }: { data: ShelfData }) {
   const [domain, setDomain] = useState<WikiDomain | null>(null);
   const [compareMode, setCompareMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [view, setView] = useState<"books" | "list">("list");
 
   const selectableSlugs = useMemo(() => {
     const slugs = new Set(data.saved.map(({ meta }) => meta.slug));
@@ -539,11 +690,33 @@ function ShelfLists({ data }: { data: ShelfData }) {
       setSort(value);
     }
   }, []);
+  const handleViewChange = useCallback((value: "books" | "list" | null) => {
+    if (value === "books") {
+      // Books has no compare checkboxes, so leaving Select mode.
+      setCompareMode(false);
+      setSelected([]);
+      setView(value);
+    } else if (value === "list") {
+      setView(value);
+    }
+  }, []);
   const handleTabChange = useCallback((value: string | null) => {
     if (value === "history" || value === "saved") {
       setTab(value);
     }
   }, []);
+
+  // The compare checkboxes live on rows, so pressing "Select" always shows
+  // the list, whatever view was picked.
+  const showBooks = view === "books" && !compareMode;
+  const historyBooks = useMemo(
+    () => historyRows.filter((row) => row.kind !== "deleted"),
+    [historyRows]
+  );
+  const historyUnavailable = useMemo(
+    () => historyRows.filter((row) => row.kind === "deleted").length,
+    [historyRows]
+  );
 
   const activeDomains =
     tab === "history"
@@ -593,6 +766,24 @@ function ShelfLists({ data }: { data: ShelfData }) {
               {compareMode ? "Cancel" : "Select"}
             </Toggle>
             <SegmentedControl
+              aria-label="View"
+              className="border-border bg-card flex overflow-hidden rounded-lg border"
+              data-appearance="editorial"
+              onValueChange={handleViewChange}
+              value={compareMode ? "list" : view}
+            >
+              {VIEWS.map(([key, label]) => (
+                <SegmentedControlItem
+                  className="border-border text-foreground-subtle hover:bg-secondary hover:text-foreground data-checked:bg-accent data-checked:text-foreground border-r px-2 py-1.5 font-mono text-[10.5px] tracking-[0.1em] uppercase transition-colors last-of-type:border-r-0 sm:px-3"
+                  data-appearance="editorial"
+                  key={key}
+                  value={key}
+                >
+                  {label}
+                </SegmentedControlItem>
+              ))}
+            </SegmentedControl>
+            <SegmentedControl
               aria-label="Sort"
               className="border-border bg-card flex overflow-hidden rounded-lg border"
               data-appearance="editorial"
@@ -601,7 +792,7 @@ function ShelfLists({ data }: { data: ShelfData }) {
             >
               {SORTS.map(([key, label]) => (
                 <SegmentedControlItem
-                  className="border-border text-foreground-subtle hover:bg-secondary hover:text-foreground data-checked:bg-accent data-checked:text-foreground border-r px-3 py-1.5 font-mono text-[10.5px] tracking-[0.1em] uppercase transition-colors last-of-type:border-r-0"
+                  className="border-border text-foreground-subtle hover:bg-secondary hover:text-foreground data-checked:bg-accent data-checked:text-foreground border-r px-2 py-1.5 font-mono text-[10.5px] tracking-[0.1em] uppercase transition-colors last-of-type:border-r-0 sm:px-3"
                   data-appearance="editorial"
                   key={key}
                   value={key}
@@ -644,52 +835,20 @@ function ShelfLists({ data }: { data: ShelfData }) {
         </div>
 
         <TabsPanel value="history">
-          {historyItems.length > 0 ? (
-            <ul className="mt-3 flex list-none flex-col p-0">{historyItems}</ul>
-          ) : (
-            (filteredEmpty ?? (
-              <EmptyState>
-                Nothing on your shelf yet. Read past the opening of any article
-                and it lands here automatically — saved only in this browser.
-              </EmptyState>
-            ))
-          )}
+          <HistoryPanel
+            books={showBooks ? historyBooks : []}
+            filteredEmpty={filteredEmpty}
+            items={historyItems}
+            unavailable={historyUnavailable}
+          />
         </TabsPanel>
         <TabsPanel value="saved">
-          {savedRows.length > 0 ? (
-            <ul className="mt-3 flex list-none flex-col p-0">
-              {savedRows.map((row) => (
-                <ShelfArticleRow
-                  accent={accentOf(row.meta.domain)}
-                  badge={row.meta.archived ? <ArchivedBadge /> : undefined}
-                  control={<SaveButton slug={row.meta.slug} />}
-                  href={row.meta.href}
-                  key={row.meta.slug}
-                  label={row.meta.label}
-                  marker={
-                    row.meta.kindPrefix + String(row.accession).padStart(2, "0")
-                  }
-                  progress={row.pct}
-                  readingTime={row.meta.readingTime}
-                  selection={toRowSelection(
-                    rowSelection,
-                    row.meta.slug,
-                    row.meta.title
-                  )}
-                  tags={row.meta.tags}
-                  timeText={`saved ${formatRelativeTime(row.savedAt)}`}
-                  title={row.meta.title}
-                />
-              ))}
-            </ul>
-          ) : (
-            (filteredEmpty ?? (
-              <EmptyState>
-                Nothing saved yet. Use the bookmark control on any article or
-                listing to keep it here for later.
-              </EmptyState>
-            ))
-          )}
+          <SavedPanel
+            books={showBooks ? savedRows : []}
+            filteredEmpty={filteredEmpty}
+            rows={savedRows}
+            selection={rowSelection}
+          />
         </TabsPanel>
       </Tabs>
       {compareMode && selected.length > 0 && (

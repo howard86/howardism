@@ -207,6 +207,13 @@ describe("release archive", () => {
     expect(html).not.toContain('href="/shelf#offline-reading"');
   });
 
+  it("anchors every release at an id for the shelf to link to", () => {
+    const { container } = render(archive().children);
+    for (const { no } of archiveReleases) {
+      expect(container.querySelector(`#issue-${no}`)).not.toBeNull();
+    }
+  });
+
   it("explains unsigned availability without instructions or a Shelf import link", () => {
     render(archive().headerChildren);
 

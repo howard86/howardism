@@ -109,6 +109,10 @@ const SAVED_TAB = /^saved/iu;
 const CONTINUE_READING = /continue reading/iu;
 const RETRY = /try again/iu;
 const LOAD_ERROR = /could not load your shelf/iu;
+const VIEW_BOOKS = /books/iu;
+const HISTORY_SHELF = /reading history/iu;
+const SAVED_SHELF = /saved articles/iu;
+const COMPARE_ALPHA = /select alpha article to compare/iu;
 const agent = createAgent();
 
 function seedHistory(
@@ -492,5 +496,110 @@ describe("ShelfTabs history tab", () => {
     await waitFor(() =>
       expect(screen.getByText(FILTERED_EMPTY)).not.toBeNull()
     );
+  });
+});
+
+describe("ShelfTabs books view", () => {
+  it("replaces the history rows with books when the view is Books", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4 },
+      { slug: "gamma", pct: 0.5 },
+    ]);
+    render(<ShelfTabs />);
+    await screen.findByRole("link", { name: ROW_TITLE });
+
+    fireEvent.click(screen.getByRole("radio", { name: VIEW_BOOKS }));
+
+    const shelf = await screen.findByRole("list", { name: HISTORY_SHELF });
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(3);
+    expect(
+      screen.getByRole("link", { name: ROW_TITLE }).getAttribute("href")
+    ).toBe("/articles/alpha");
+    expect(
+      screen.getByRole("link", { name: BETA_TITLE }).getAttribute("href")
+    ).toBe("/articles/beta");
+    expect(
+      screen.getByRole("link", { name: GAMMA_TITLE }).getAttribute("href")
+    ).toBe("/articles/gamma");
+    expect(shelf.querySelectorAll("a")).toHaveLength(3);
+    expect(links[0]?.closest("li")?.parentElement).toBe(shelf);
+  });
+
+  it("shows the saved articles as books on the Saved tab", async () => {
+    seedSaved(["alpha", "beta"]);
+    seedHistory([{ slug: "alpha", pct: 0.6 }]);
+    render(<ShelfTabs />);
+    fireEvent.click(await screen.findByRole("tab", { name: SAVED_TAB }));
+
+    fireEvent.click(screen.getByRole("radio", { name: VIEW_BOOKS }));
+
+    expect(
+      await screen.findByRole("list", { name: SAVED_SHELF })
+    ).not.toBeNull();
+    expect(
+      screen.getByRole("link", { name: ROW_TITLE }).getAttribute("href")
+    ).toBe("/articles/alpha");
+    expect(
+      screen.getByRole("link", { name: BETA_TITLE }).getAttribute("href")
+    ).toBe("/articles/beta");
+  });
+
+  it("pressing Select returns to the rows even in Books view", async () => {
+    seedHistory([{ slug: "alpha", pct: 0.6 }]);
+    render(<ShelfTabs />);
+    await screen.findByRole("link", { name: ROW_TITLE });
+
+    fireEvent.click(screen.getByRole("radio", { name: VIEW_BOOKS }));
+    await screen.findByRole("list", { name: HISTORY_SHELF });
+
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("checkbox", { name: COMPARE_ALPHA })
+      ).not.toBeNull()
+    );
+    expect(screen.queryByRole("list", { name: HISTORY_SHELF })).toBeNull();
+  });
+
+  it("names the unavailable history entries under the books", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "ghost-slug", pct: 0.7 },
+    ]);
+    render(<ShelfTabs />);
+    await screen.findByRole("link", { name: ROW_TITLE });
+
+    fireEvent.click(screen.getByRole("radio", { name: VIEW_BOOKS }));
+    await screen.findByRole("list", { name: HISTORY_SHELF });
+
+    await screen.findByText("1 unavailable article is listed there.", {
+      exact: false,
+    });
+  });
+
+  it("leaves Books view and restores the checkboxes when Select is chosen again", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4 },
+    ]);
+    render(<ShelfTabs />);
+    await screen.findByRole("link", { name: ROW_TITLE });
+
+    fireEvent.click(screen.getByRole("radio", { name: VIEW_BOOKS }));
+    await screen.findByRole("list", { name: HISTORY_SHELF });
+
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("checkbox", { name: COMPARE_ALPHA })
+      ).not.toBeNull()
+    );
+
+    fireEvent.click(screen.getByRole("radio", { name: VIEW_BOOKS }));
+    await screen.findByRole("list", { name: HISTORY_SHELF });
+    expect(screen.queryByRole("checkbox", { name: COMPARE_ALPHA })).toBeNull();
   });
 });

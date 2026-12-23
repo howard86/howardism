@@ -1,0 +1,280 @@
+/*
+ * 3D books and the shelf they stand on. Pure CSS 3D: a book is a box whose
+ * spine faces the reader; hover or keyboard focus pulls it out and turns it
+ * to show the cover. Sizes come from the --bk-* custom properties set inline
+ * by <Book3D>. Colours follow the theme tokens, so light, dark and sepia all
+ * work without overrides.
+ */
+
+/* ---------- bookshelf ---------- */
+.bookshelf {
+  --shelf-row: 184px; /* book standing room */
+  --shelf-gap: 38px; /* board + air below it */
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--shelf-gap);
+  column-gap: 3px;
+  align-items: flex-end;
+  padding: 0 18px var(--shelf-gap);
+  margin: 0;
+  overflow-x: clip;
+  list-style: none;
+  background-image: linear-gradient(
+    to bottom,
+    transparent 0 var(--shelf-row),
+    color-mix(in oklab, var(--border) 55%, var(--card)) var(--shelf-row)
+      calc(var(--shelf-row) + 3px),
+    var(--border) calc(var(--shelf-row) + 3px) calc(var(--shelf-row) + 11px),
+    color-mix(in oklab, var(--foreground) 14%, transparent)
+      calc(var(--shelf-row) + 11px),
+    transparent calc(var(--shelf-row) + 22px)
+  );
+  background-repeat: repeat-y;
+  background-size: 100% calc(var(--shelf-row) + var(--shelf-gap));
+}
+.bookshelf > li {
+  display: flex;
+  align-items: flex-end;
+  height: var(--shelf-row);
+}
+
+/* ---------- book ---------- */
+.book3d {
+  --bk-t: 28px; /* thickness = spine width */
+  --bk-h: 168px; /* height */
+  --bk-w: calc(var(--bk-h) * 0.66); /* cover width */
+  --bk-c: var(--brand);
+  --bk-ink: oklch(0.99 0.005 85); /* light and sepia cloth is dark */
+  --bk-paper: oklch(0.92 0.025 85);
+  position: relative;
+  z-index: 0;
+  display: block;
+  width: var(--bk-t);
+  height: var(--bk-h);
+  color: var(--bk-ink);
+  text-decoration: none;
+  outline: none;
+  perspective: 900px;
+  perspective-origin: 50% -40%;
+}
+/* Dark-theme cloth is light, so the lettering turns dark. */
+.dark .book3d {
+  --bk-ink: var(--background);
+}
+.book3d-body {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+  transition: transform 460ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.book3d-face {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.book3d-spine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: var(--bk-t);
+  padding: 12px 0 10px;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.26),
+      rgb(255 255 255 / 0.12) 28%,
+      rgb(255 255 255 / 0.03) 62%,
+      rgb(0 0 0 / 0.28)
+    ),
+    var(--bk-c);
+  border-radius: 2px 1px 1px 2px;
+}
+.book3d-spine::before,
+.book3d-spine::after {
+  position: absolute;
+  right: 3px;
+  left: 3px;
+  height: 3px;
+  content: "";
+  border-top: 1px solid color-mix(in oklab, var(--bk-ink) 72%, transparent);
+  border-bottom: 1px solid color-mix(in oklab, var(--bk-ink) 40%, transparent);
+}
+.book3d-spine::before {
+  top: 6px;
+}
+.book3d-spine::after {
+  bottom: 6px;
+}
+.book3d-title,
+.book3d-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+.book3d-title {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-size: clamp(10px, calc(var(--bk-t) * 0.42), 13px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+.book3d-label {
+  flex: 0 0 auto;
+  max-height: 34%;
+  margin-bottom: 6px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.book3d-cover,
+.book3d-back {
+  width: var(--bk-w);
+  background:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.3),
+      rgb(0 0 0 / 0) 7%,
+      rgb(255 255 255 / 0.07) 9%,
+      rgb(0 0 0 / 0) 13%
+    ),
+    var(--bk-c);
+  transform: rotateY(90deg);
+  transform-origin: 0 50%;
+}
+.book3d-cover {
+  left: var(--bk-t);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 9px 12px 14px;
+  border-radius: 0 3px 3px 0;
+}
+.book3d-cover-label {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.book3d-cover-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  -webkit-line-clamp: 5;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.book3d-cover-meta {
+  padding-top: 6px;
+  margin-top: auto;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border-top: 1px solid color-mix(in oklab, var(--bk-ink) 45%, transparent);
+}
+.book3d-top {
+  width: var(--bk-t);
+  height: var(--bk-w);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.07) 0 1px,
+      transparent 1px 3px
+    ),
+    var(--bk-paper);
+  border-right: 2px solid var(--bk-c);
+  border-left: 2px solid var(--bk-c);
+  transform: rotateX(-90deg);
+  transform-origin: 50% 0;
+}
+.book3d-fore {
+  width: var(--bk-t);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.08) 0 1px,
+      transparent 1px 3px
+    ),
+    var(--bk-paper);
+  transform: translateZ(calc(var(--bk-w) * -1));
+}
+/* reading-progress ribbon: hangs below the paper block on the spine side */
+.book3d-ribbon {
+  position: absolute;
+  bottom: -9px;
+  left: calc(var(--bk-t) / 2 - 2.5px);
+  width: 5px;
+  height: 14px;
+  background: var(--brand);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+}
+
+/*
+ * With a pointer, a book opens to the right over its neighbours, so each row
+ * keeps room for one opened cover at its end.
+ */
+@media (hover: hover) {
+  .bookshelf {
+    padding-right: 116px;
+  }
+  .book3d:hover {
+    z-index: 5;
+  }
+  .book3d:hover .book3d-body {
+    transform: translate3d(-4px, -8px, 64px) rotateY(-56deg);
+  }
+}
+.book3d:focus-visible {
+  z-index: 5;
+}
+.book3d:focus-visible .book3d-body,
+.book3d[data-open] .book3d-body {
+  transform: translate3d(-4px, -8px, 64px) rotateY(-56deg);
+}
+.book3d[data-open] {
+  z-index: 5;
+}
+.book3d:focus-visible .book3d-spine {
+  outline: 2px solid var(--ring, var(--brand));
+  outline-offset: 2px;
+}
+
+/*
+ * Touch screens cannot hover, so books stand face-out there: the cover, with
+ * the whole title and the footer line, is readable before the tap, and the
+ * link is as wide as the cover.
+ */
+@media (hover: none) {
+  .bookshelf {
+    column-gap: 12px;
+  }
+  .book3d {
+    width: calc(var(--bk-t) * 0.24 + var(--bk-w) * 0.97);
+  }
+  .book3d .book3d-body,
+  .book3d:focus-visible .book3d-body,
+  .book3d[data-open] .book3d-body {
+    transform: rotateY(-76deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book3d-body {
+    transition: none;
+  }
+}
