@@ -1,14 +1,11 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import {
-  preparationFromLog,
-  scanBuildBytes,
-  verifyBuildPair,
-} from "../content/build-evidence";
+import { preparationFromLog, verifyBuildPair } from "../content/build-evidence";
 import {
   compareDeployments,
   semanticSnapshot,
   validateParitySpec,
 } from "../content/deployment-parity";
+import { scanBuildBytes } from "../content/scan-build-output";
 
 const digest = "a".repeat(64);
 const tree = "b".repeat(64);
