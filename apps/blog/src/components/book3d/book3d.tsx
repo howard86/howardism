@@ -2,7 +2,10 @@
  * The 3D books on the Shelf: pure CSS 3D and no hooks of its own, so the same
  * markup renders in server and client components. The links go through
  * `InternalLink` — a client component — so a book never prefetches the article
- * it points at while the shelf renders. Sizes and colour ride along as the
+ * it points at while the shelf renders. A book that points at a fragment of
+ * the page it stands on is a plain anchor instead: only the browser’s own
+ * navigation scrolls to the fragment and marks it `:target`. Sizes and colour
+ * ride along as the
  * `--bk-*` custom properties set inline; the design itself lives in
  * `book3d.css`.
  */
@@ -98,6 +101,39 @@ export function Book3D({
     "--bk-h": `${bookHeight(title)}px`,
     "--bk-c": accent,
   } as CSSProperties;
+  const body = (
+    <span className="book3d-body">
+      <span aria-hidden="true" className="book3d-face book3d-back" />
+      <span aria-hidden="true" className="book3d-face book3d-fore" />
+      <span aria-hidden="true" className="book3d-face book3d-top" />
+      <span aria-hidden="true" className="book3d-face book3d-cover">
+        <span className="book3d-cover-label">{label}</span>
+        <span className="book3d-cover-title">{title}</span>
+        {meta !== undefined && (
+          <span className="book3d-cover-meta">{meta}</span>
+        )}
+      </span>
+      <span className="book3d-face book3d-spine">
+        <span className="book3d-title">{title}</span>
+        <span aria-hidden="true" className="book3d-label">
+          {label}
+        </span>
+      </span>
+      {ribbon ? <span aria-hidden="true" className="book3d-ribbon" /> : null}
+    </span>
+  );
+  if (href.startsWith("#")) {
+    return (
+      <a
+        className="book3d"
+        data-open={open ? "" : undefined}
+        href={href}
+        style={style}
+      >
+        {body}
+      </a>
+    );
+  }
   return (
     <InternalLink
       className="book3d"
@@ -105,25 +141,7 @@ export function Book3D({
       href={href}
       style={style}
     >
-      <span className="book3d-body">
-        <span aria-hidden="true" className="book3d-face book3d-back" />
-        <span aria-hidden="true" className="book3d-face book3d-fore" />
-        <span aria-hidden="true" className="book3d-face book3d-top" />
-        <span aria-hidden="true" className="book3d-face book3d-cover">
-          <span className="book3d-cover-label">{label}</span>
-          <span className="book3d-cover-title">{title}</span>
-          {meta !== undefined && (
-            <span className="book3d-cover-meta">{meta}</span>
-          )}
-        </span>
-        <span className="book3d-face book3d-spine">
-          <span className="book3d-title">{title}</span>
-          <span aria-hidden="true" className="book3d-label">
-            {label}
-          </span>
-        </span>
-        {ribbon ? <span aria-hidden="true" className="book3d-ribbon" /> : null}
-      </span>
+      {body}
     </InternalLink>
   );
 }
