@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ArticleLayout } from "@/app/(blog)/articles/[slug]/article-layout";
@@ -41,6 +47,8 @@ afterEach(() => {
 function Providers({ children }: { children: ReactNode }) {
   return <TweaksProvider>{children}</TweaksProvider>;
 }
+
+const SAVE_FOR_LATER = /save for later/iu;
 
 const BASE_META: ArticleMeta = {
   date: "2024-01-01",
@@ -235,3 +243,50 @@ it.each([
     }
   }
 );
+
+describe("ArticleLayout end of article", () => {
+  function renderEnd(props: { locale?: "en" | "zh-TW"; meta: ArticleMeta }) {
+    const { container } = render(
+      <ArticleLayout slug="test-article" {...props}>
+        <p>Article content</p>
+      </ArticleLayout>,
+      { wrapper: Providers }
+    );
+    const end = container.querySelector("article > [data-reader-utility]");
+    if (!(end instanceof HTMLElement)) {
+      throw new Error("no end-of-article actions");
+    }
+    return within(end);
+  }
+
+  it("offers saving, more from the domain and the shelf", () => {
+    const end = renderEnd({
+      meta: { ...BASE_META, domain: "agent-systems" },
+    });
+    expect(end.getByRole("button", { name: SAVE_FOR_LATER })).toBeDefined();
+    expect(
+      end
+        .getByRole("link", { name: "More in Agent Systems →" })
+        .getAttribute("href")
+    ).toBe("/articles/domain/agent-systems");
+    expect(
+      end.getByRole("link", { name: "Your shelf →" }).getAttribute("href")
+    ).toBe("/shelf");
+  });
+
+  it("leaves out the domain link for an article without a domain", () => {
+    const end = renderEnd({ meta: BASE_META });
+    expect(end.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Your shelf →",
+    ]);
+  });
+
+  it("ends a translated article with the save button alone", () => {
+    const end = renderEnd({
+      locale: "zh-TW",
+      meta: { ...BASE_META, domain: "agent-systems" },
+    });
+    expect(end.getByRole("button", { name: SAVE_FOR_LATER })).toBeDefined();
+    expect(end.queryAllByRole("link")).toEqual([]);
+  });
+});
