@@ -124,9 +124,11 @@ its tag to bypass verification.
 
 ## Verifying a Pages release
 
-Before deploying, dispatch `content-integration.yml` for the exact commit and
-check its full-content build receipt. The workflow builds and validates the
-pinned release without deploying it.
+Before deploying, dispatch `content-integration.yml` for the exact commit. It
+builds the pinned release as `pages.yml` does, with the same size limit,
+redirects and `pages:verify`. It also scans the export for the R2 keys and
+publishing code, and deploys nothing. Check the commit, release digest and
+export size in the job summary.
 
 After `pages.yml` deploys, set `DEPLOYED_SHA` to the full commit SHA and run the
 command below from that checkout. The verifier compares the live marker with

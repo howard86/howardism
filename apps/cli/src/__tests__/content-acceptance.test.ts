@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { preparationFromLog, verifyBuildPair } from "../content/build-evidence";
 import {
   compareDeployments,
   semanticSnapshot,
@@ -7,106 +6,7 @@ import {
 } from "../content/deployment-parity";
 import { scanBuildBytes } from "../content/scan-build-output";
 
-const digest = "a".repeat(64);
-const tree = "b".repeat(64);
-const commit = "c".repeat(40);
-const lock = { schemaVersion: 1, releaseSha256: digest };
-const marker = {
-  schemaVersion: 1,
-  profile: "full",
-  applicationCommit: commit,
-  releaseSha256: digest,
-  materializedTreeSha256: tree,
-};
-const preparation = (cacheMisses: number, downloadedBytes: number) => ({
-  contentPreparation: {
-    profile: "full",
-    requiredObjects: 10,
-    cacheHits: cacheMisses === 0 ? 10 : 0,
-    cacheMisses,
-    downloadedBytes,
-    verificationFailures: 0,
-  },
-  releaseSha256: digest,
-});
 const encode = (text: string) => new TextEncoder().encode(text);
-
-it("requires exactly one machine-readable preparation receipt", () => {
-  const record = preparation(10, 100);
-  expect(
-    preparationFromLog(`build output\n${JSON.stringify(record)}\n`)
-  ).toEqual(record);
-  expect(() => preparationFromLog("build output only")).toThrow();
-  expect(() =>
-    preparationFromLog(`${JSON.stringify(record)}\n${JSON.stringify(record)}`)
-  ).toThrow();
-});
-
-it("rejects sample markers and mismatched pins", () => {
-  expect(() =>
-    verifyBuildPair(
-      preparation(10, 100),
-      preparation(0, 0),
-      marker,
-      { ...marker, profile: "sample" },
-      lock,
-      commit
-    )
-  ).toThrow();
-  expect(() =>
-    verifyBuildPair(
-      preparation(10, 100),
-      preparation(0, 0),
-      marker,
-      marker,
-      { ...lock, releaseSha256: tree },
-      commit
-    )
-  ).toThrow();
-  expect(() =>
-    verifyBuildPair(
-      preparation(10, 100),
-      preparation(0, 0),
-      marker,
-      marker,
-      lock,
-      "d".repeat(40)
-    )
-  ).toThrow();
-});
-
-it("rejects warm downloads and unexpected cold cache hits", () => {
-  expect(() =>
-    verifyBuildPair(
-      preparation(10, 100),
-      preparation(1, 1),
-      marker,
-      marker,
-      lock,
-      commit
-    )
-  ).toThrow("Warm build downloaded");
-  expect(() =>
-    verifyBuildPair(
-      preparation(0, 0),
-      preparation(0, 0),
-      marker,
-      marker,
-      lock,
-      commit
-    )
-  ).toThrow("Cold build did not reconstruct");
-  expect(
-    verifyBuildPair(
-      preparation(10, 100),
-      preparation(0, 0),
-      marker,
-      marker,
-      lock,
-      commit
-    ).releaseSha256
-  ).toBe(digest);
-});
 
 it("rejects secrets without printing them", () => {
   const secret = "very-private-token-123";
