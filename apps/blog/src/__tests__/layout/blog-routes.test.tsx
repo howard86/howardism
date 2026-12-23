@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { cleanup, render, screen } from "@testing-library/react";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server";
 import ZhArticle, {
   generateStaticParams as translatedParams,
@@ -30,6 +30,7 @@ import Questions from "@/app/(blog)/questions/page";
 import Shelf from "@/app/(blog)/shelf/page";
 import AppRouteError from "@/app/error";
 import AppNotFound from "@/app/not-found";
+import { useArticleNav } from "@/components/article-nav-context";
 import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
 
 const PLATE_HEADING = /Plate · (?<no>\d{2})/gu;
@@ -60,38 +61,19 @@ function mount(page: ReactNode) {
   return render(<TweaksProvider>{page}</TweaksProvider>);
 }
 
-interface LeakyContext {
-  _currentValue: unknown;
-  _currentValue2: unknown;
-}
-
-let grabbedContext: LeakyContext | undefined;
-
-function GrabContext() {
-  grabbedContext = (TweaksProvider({ children: null }) as ReactElement)
-    .type as unknown as LeakyContext;
-  return null;
-}
-
-/** The TweaksContext object, read off the provider element it renders. */
-function tweaksContext(): LeakyContext {
-  render(<GrabContext />);
-  cleanup();
-  if (!grabbedContext) {
-    throw new Error("Could not read the tweaks context");
-  }
-  return grabbedContext;
+/** Shows the article nav a client render sees without any provider. */
+function ArticleNavProbe() {
+  return <output aria-label="Article nav">{useArticleNav()?.slug}</output>;
 }
 
 /**
  * Server-renders a route whose tree contains async server components. React's
- * server renderer leaves the provider's value on the context object when async
- * work finishes, which makes every later client render in this process see a
- * stale TweaksProvider; put the context back exactly as it was.
+ * server renderer leaves every provider's value on its context object when async
+ * work finishes, which makes later client renders in this process see stale
+ * tweaks and article nav. It unwinds them when the next root starts rendering,
+ * so finish with an empty one.
  */
 async function serverMarkup(page: ReactNode) {
-  const context = tweaksContext();
-  const { _currentValue, _currentValue2 } = context;
   try {
     const stream = await renderToReadableStream(
       <TweaksProvider>{page}</TweaksProvider>
@@ -101,8 +83,8 @@ async function serverMarkup(page: ReactNode) {
     container.innerHTML = await new Response(stream).text();
     return container;
   } finally {
-    context._currentValue = _currentValue;
-    context._currentValue2 = _currentValue2;
+    const empty = await renderToReadableStream(null);
+    await empty.allReady;
   }
 }
 
@@ -231,5 +213,10 @@ describe("blog route shells", () => {
     expect(
       translated.querySelector('a[hreflang="en"]')?.getAttribute("href")
     ).toBe(`/articles/${slug}`);
+
+    render(<ArticleNavProbe />);
+    expect(
+      screen.getByRole("status", { name: "Article nav" }).textContent
+    ).toBe("");
   });
 });
