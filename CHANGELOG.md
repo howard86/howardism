@@ -1,3 +1,9 @@
+# [v2.65.2](https://github.com/howard86/howardism/compare/v2.65.1...v2.65.2) (2026-12-23)
+
+## 🐛 Bug Fixes
+
+- [`d0e3086c`](https://github.com/howard86/howardism/commit/d0e3086c) fix(blog): keep AI in capitals in the domain filter
+
 # [v2.65.1](https://github.com/howard86/howardism/compare/v2.65.0...v2.65.1) (2026-12-23)
 
 # [v2.65.0](https://github.com/howard86/howardism/compare/v2.64.0...v2.65.0) (2026-12-21)
