@@ -9,6 +9,7 @@ import {
   checkSums,
   pendingUploads,
   planEdition,
+  pollReleases,
   verifyReleaseFiles,
 } from "./releases";
 
@@ -226,7 +227,8 @@ esac
 async function runReleaseCli(
   args: string[],
   releases: (typeof publishedRelease)[][],
-  files: Record<string, string> = {}
+  files: Record<string, string> = {},
+  env: Record<string, string> = {}
 ) {
   const root = await mkdtemp(join(tmpdir(), "edition-cli-"));
   try {
@@ -270,6 +272,7 @@ async function runReleaseCli(
           OFFLINE_PUBLIC_KEYS: '{"fixture":"public"}',
           SITE_URL: "https://example.test/",
           TAG: tag,
+          ...env,
         },
       }
     );
@@ -531,6 +534,98 @@ test("retry verifies published assets and resumes only missing draft uploads", (
   expect(() => pendingUploads(current, downloads, "wrong-commit")).toThrow(
     badTarget
   );
+});
+
+// Each list call right after a create or publish still returns the old state.
+const laggingGh = `#!/bin/sh
+case "$*" in
+  "api --paginate --slurp repos/owner/blog/releases?per_page=100")
+    if [ -f "$STATE/lagging" ]; then
+      /bin/rm "$STATE/lagging"
+      exec /bin/cat "$STATE/before"
+    fi
+    exec /bin/cat "$STATE/now" ;;
+  "api repos/owner/blog/git/matching-refs/tags/${tag}")
+    printf '[]' ;;
+  "release create ${tag} "*)
+    /bin/cp "$STATE/now" "$STATE/before"
+    /bin/cp draft.json "$STATE/now"
+    : > "$STATE/lagging" ;;
+  "release upload ${tag} "*) ;;
+  "release edit ${tag} -R owner/blog --draft=false "*)
+    /bin/cp "$STATE/now" "$STATE/before"
+    /bin/cp published.json "$STATE/now"
+    : > "$STATE/lagging" ;;
+  "release download ${tag} -R owner/blog -p "*" -O -")
+    exec /bin/cat "reader-bundles/$7" ;;
+  *)
+    printf 'unexpected gh command: %s\\n' "$*" >&2
+    exit 99 ;;
+esac
+`;
+
+test("publish waits for a release list that lags behind its own changes", async () => {
+  const state = await mkdtemp(join(tmpdir(), "edition-state-"));
+  try {
+    await Bun.write(join(state, "now"), "[[]]");
+    const localDownloads = downloads.map((download) => ({
+      ...download,
+      bytes: Buffer.byteLength(download.name),
+      sha256: sha256(download.name),
+    }));
+    const manifest = JSON.stringify({
+      ...edition,
+      releases: [{ ...edition.releases[0], downloads: localDownloads }],
+    });
+    const sums = [
+      ...localDownloads.map(({ name, sha256: hash }) => `${hash}  ${name}`),
+      `${sha256(manifest)}  edition.json`,
+    ].join("\n");
+    const contents: Record<string, string> = {
+      ...Object.fromEntries(downloads.map(({ name }) => [name, name])),
+      "edition.json": manifest,
+      SHA256SUMS: sums,
+    };
+    const assets = Object.entries(contents).map(([name, content]) => ({
+      name,
+      size: Buffer.byteLength(content),
+      digest: `sha256:${sha256(content)}`,
+    }));
+    const result = await runReleaseCli(
+      ["publish"],
+      [],
+      {
+        gh: laggingGh,
+        "draft.json": JSON.stringify([
+          [{ ...current, draft: true, assets: [] }],
+        ]),
+        "published.json": JSON.stringify([[{ ...current, assets }]]),
+        ...Object.fromEntries(
+          Object.entries(contents).map(([name, content]) => [
+            `reader-bundles/${name}`,
+            content,
+          ])
+        ),
+      },
+      { CREATE: "true", STATE: state }
+    );
+    expect(result.stderr).toBe("");
+    expect(result.exitCode).toBe(0);
+  } finally {
+    await rm(state, { recursive: true, force: true });
+  }
+}, 30_000);
+
+test("release polling stops after its last delay and returns the final list", async () => {
+  let calls = 0;
+  const load = () => {
+    calls += 1;
+    return Promise.resolve([current]);
+  };
+  expect(await pollReleases(load, () => false, [0, 0])).toEqual([current]);
+  expect(calls).toBe(3);
+  await pollReleases(load, () => true, [0, 0]);
+  expect(calls).toBe(4);
 });
 
 test("edition contract rejects malformed checksums, dates, slugs and download origins", () => {
