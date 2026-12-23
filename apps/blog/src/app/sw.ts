@@ -140,7 +140,7 @@ worker.addEventListener("activate", (event) => {
 });
 
 worker.addEventListener("fetch", (event) => {
-  if (enabled) {
+  if (!enabled) {
     return;
   }
   const { request } = event;
