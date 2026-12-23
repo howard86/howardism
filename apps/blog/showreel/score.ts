@@ -225,7 +225,7 @@ export default function score(S: Session) {
         knock("D2", 0.95, at);
         break;
       case "turn":
-        sfx.add(S.swipe(0.5, { up: true, seed: 73 }), at + 0.1, { gain: 0.16 });
+        sfx.add(S.swipe(0.5, { up: true, seed: 73 }), at, { gain: 0.16 });
         break;
       case "slide":
         sfx.add(S.swipe(0.32, { up: false, seed: 75 }), at, { gain: 0.16 });
@@ -240,20 +240,20 @@ export default function score(S: Session) {
         );
         break;
       case "leaf":
-        leaf(at + 0.12, 90 + leaves);
+        leaf(at, 90 + leaves);
         mallets.add(
           S.mallet(ANSWER[leaves] ?? "D5", 1.2, { material: "kalimba" }),
-          at + 0.3,
+          at + 0.18,
           { gain: 0.3 }
         );
         leaves += 1;
         break;
       case "mark":
-        sfx.add(S.pop("A5", { decay: 0.05 }), at + 0.2, { gain: 0.34 });
-        sfx.add(S.click({ tone: 0.8 }), at + 0.2, { gain: 0.3 });
+        sfx.add(S.pop("A5", { decay: 0.05 }), at, { gain: 0.34 });
+        sfx.add(S.click({ tone: 0.8 }), at, { gain: 0.3 });
         break;
       case "shut":
-        knock("A2", 0.42, at + 0.36);
+        knock("A2", 0.42, at);
         break;
       case "knock":
         knock("D3", 0.4, at);

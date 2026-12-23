@@ -51,7 +51,7 @@ const tool = (name: string, ...args: string[]) => run(script(name, args));
 // the machine is busy, so the picture is rendered a few seconds at a time, each
 // part retried on its own, and the parts are joined without re-encoding.
 const PART = 5;
-const TRIES = 4;
+const TRIES = 8;
 function renderPart(start: number) {
   const file = `out/part-${String(start).padStart(2, "0")}.mp4`;
   const args = [
@@ -77,6 +77,28 @@ function renderPart(start: number) {
   return process.exit(1);
 }
 
+// The short browser jobs lose their page the same way. They are run again too,
+// but only when the job itself broke: a verdict (not deterministic) stands.
+function browserJob(job: string, ...args: string[]) {
+  for (let n = 1; n <= TRIES; n += 1) {
+    const done = spawnSync(script("render", args), {
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "pipe",
+    });
+    const said = done.stderr.toString();
+    process.stderr.write(said);
+    if (done.exitCode === 0) {
+      return;
+    }
+    if (!said.includes("render failed:")) {
+      break;
+    }
+    console.log(`${job} lost its page (try ${n} of ${TRIES})`);
+  }
+  process.exit(1);
+}
+
 const qa = (file: string, out: string) =>
   tool(
     "inspect",
@@ -96,7 +118,15 @@ const qa = (file: string, out: string) =>
 
 tool("audio", "build", "score.ts", "--out", "audio/music.wav");
 tool("audio", "check", "audio/music.wav", "--out", "qa/music");
-tool("render", ".", "--fps", FPS, "--size", SIZE, "--determinism");
+browserJob(
+  "determinism check",
+  ".",
+  "--fps",
+  FPS,
+  "--size",
+  SIZE,
+  "--determinism"
+);
 const parts: string[] = [];
 for (let start = 0; start < DUR; start += PART) {
   parts.push(renderPart(start));
@@ -132,7 +162,15 @@ run([
 for (const file of [...parts, "out/parts.txt"]) {
   rmSync(file, { force: true });
 }
-tool("render", ".", "--size", SIZE, "--text-check", "--out", "qa/text");
+browserJob(
+  "text check",
+  ".",
+  "--size",
+  SIZE,
+  "--text-check",
+  "--out",
+  "qa/text"
+);
 qa("out/final.mp4", "qa/final");
 
 if (process.argv.includes("--publish")) {
@@ -164,7 +202,7 @@ if (process.argv.includes("--publish")) {
     web,
   ]);
   qa(web, "qa/web");
-  tool("render", ".", "--size", SIZE, "--poster", "29.4");
+  browserJob("poster", ".", "--size", SIZE, "--poster", "29.4");
   run([
     "ffmpeg",
     "-v",

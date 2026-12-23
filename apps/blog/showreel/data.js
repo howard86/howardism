@@ -62,8 +62,9 @@ export const OPENED = {
   slug: "interpretability",
   // The blurb, broken where the page breaks it.
   lines: [
-    "Reading model internals:",
-    "activations and the global",
+    "Reading model",
+    "internals: activations",
+    "and the global",
     "workspace.",
   ],
 };

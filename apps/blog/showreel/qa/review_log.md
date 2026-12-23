@@ -1,8 +1,9 @@
 # Review log
 
 Film: `apps/blog/public/showreel/howardism-showreel.mp4` (30.00 s, 1920x1080,
-30 fps, H.264 + AAC, 7.61 MB), built from this directory by `build.ts --publish`
-on 2026-12-23.
+30 fps, H.264 + AAC, 7.60 MB), built from this directory by
+`build.ts --publish` on 2026-12-24 (v2). Round 1 below describes the first
+export, of 2026-12-23; Round 2 describes what changed and the file that ships.
 
 The user waived the style-frame stop and the preview-before-export stop ("Skip
 both, decide for me"). This review was done by the maker alone. No person has
@@ -106,3 +107,192 @@ PASS  true peak ≤ −1 dBTP — -1.4 dBTP
 - Playback in the site's page and in Safari and Firefox. The film was only
   decoded by ffmpeg.
 - The editor workspace was not opened.
+
+## Round 2 (v2)
+
+Four changes were asked for after the first export. Nobody has watched or
+listened to this version either.
+
+### What changed
+
+1. **Phone legibility.** Every line meant to be read now comes out at 35.5 px or
+   more on the 1080 px frame (the request was 34 px). Sizes are set per caption,
+   because each shot has its own camera distance. The open page was reset: kind
+   line cut to "Concept", blurb on four lines, row numerals replaced by dots.
+   "Articles · Questions · Search" became three rows, since one row no longer
+   fitted. The archive shot's camera pulls back a little (scale 1.9 to 1.8) to
+   keep its sub-line off the right edge.
+2. **The join at 16.3–16.7 s.** The first issue volume now starts falling at
+   15.6 s, comes into the frame from the top at about 15.95 s, falls in front of
+   the domain row and lands on the archive ledge at 16.9 s. The camera goes down
+   with it. Every frame of the shipped file from 16.00 to 16.77 s was looked at
+   (24 frames): each has the volume in it, and from about 16.5 s the archive
+   ledge as well. A first version let it fall through the row; it now passes
+   clear in front.
+3. **The domains line** reads "Every domain, a volume." No count is stated
+   anywhere in the film. All fifteen domains in `WIKI_DOMAINS` still stand on
+   the shelf, numbered 01–15 on their spines.
+4. **Text framing.** All twelve marked frames were opened. See below.
+
+Also changed:
+
+- The domains caption comes in at 7.75 s and leaves at 10.06 s. Before, it was
+  revealed while the camera was still moving and part of it was below the frame.
+- Cue times in `timeline.js` now mean "when the sound starts" (four cues had an
+  offset hidden in `score.ts`). The mix is unchanged: `audio/music.wav` has the
+  same SHA-1 as in round 1.
+- `build.ts` retries the three short browser jobs (determinism, text check,
+  poster) when the headless page is lost, as it already did for the parts. A
+  "not deterministic" verdict is not retried.
+
+### A rendering fault found on the way
+
+The determinism check failed four times in a row: "NOT deterministic at 27.9s
+(2.78% pixels differ)". The page's DOM was identical in both orders (993
+elements compared, inline styles and all). What differed was the picture:
+after the frames at 3.3, 11.1, 15 and 21.9 s, the frame at 27.9 s was captured
+with the spine of the Interpretability volume missing. Capturing the same frame
+again 2.5 s later, without touching the page, gave the right picture. So Chrome
+was being photographed before it had redrawn a face that had been turned away.
+
+Two changes, both commented in the source:
+
+- Every face is repainted on every frame (`--tick` on `.face` in `film.css`).
+  This is what fixed it: the same sequence then matched a fresh render.
+- Volumes well outside the frame are not drawn (`viewBox` in `main.js`), and the
+  inside faces of the one volume that opens are hidden while it is shut. With
+  culling on and off (`?cull=off`), 150 frames across the film were compared:
+  none differed by more than 1 level in 255.
+
+The check now passes: "deterministic: 6 frames match across render orders (3.3,
+11.1, 15, 21.9, 27.9, 29.967 s)". It passed each time it ran to the end. On this
+machine (load average 100–260 from other work) the headless page was lost in
+most attempts before the check finished. In 20 runs of 90 frames the page was
+lost three times, once with the repaint on and twice with it off, so the
+repaint does not explain the losses.
+
+### Technical check, on the shipped file
+
+`inspect.ts qa ../public/showreel/howardism-showreel.mp4 --expect-size 1920x1080
+--expect-fps 30 --expect-duration 30 --audio required`
+
+```text
+PASS  file decodes — 900 frames, 30.00s
+PASS  size — 1920x1080 (expected 1920x1080)
+PASS  fps — 30.00 (expected 30)
+PASS  duration — 30.000s (expected 30s)
+PASS  frame count matches duration × fps — 900 vs 900
+PASS  audio track present — yes
+PASS  no black frames — none
+PASS  loudness −14 ± 1.5 LUFS — -14.1 LUFS
+PASS  true peak ≤ −1 dBTP — -1.4 dBTP
+```
+
+- Frozen ≥ 0.8 s: none. Hard cuts: none. Flash frames: none.
+- Text framing (`render.ts --text-check`): 84 findings, down from 97.
+
+### Type sizes
+
+Measured in the page at 1920x1080, every 0.1 s: a rod one em tall is placed
+inside each readable element and its height on screen is read, so the figure is
+the font size as drawn, after the camera. (The text check's own "size" is the
+height of the element's box divided by 1.2; it is given too where it is lower.)
+Cap height is about 0.73 em in JetBrains Mono, so a 35.5 px line has capitals
+about 26 px tall.
+
+| Text                                                   | Drawn size (px) |
+| ------------------------------------------------------ | --------------- |
+| Headlines, shots 1–5                                   | 91–146          |
+| "Howardism" on the end card                            | 158             |
+| End-card strap "A wiki, set in plates."                | 62              |
+| Eyebrows ("01 · Domains" … "04 · Your shelf", the URL) | 37.9–40.3       |
+| "Articles", "Questions", "Search"                      | 38.8–39.2       |
+| "Batched, not scheduled"                               | 37.4            |
+| "Save offline" pill label                              | 39.7 (box 35.8) |
+| "Offline" status                                       | 41.9            |
+| Open page: "Concept", "Sources", "Open questions"      | 35.5            |
+| Open page: half-title "Howardism"                      | 35.7            |
+| Open page: "Interpretability"                          | 51.4            |
+| Open page: the four blurb lines                        | 39.0 (box 34.6) |
+
+Smallest readable text in the film: 35.5 px. No readable element was off the
+frame in any sample. In round 1 the smallest was 20.4 px.
+
+Exempt, as asked: the mono numerals and "Issue" labels on spines, and the small
+lines on covers ("Domain 07", "A wiki", "Archive", the URL at the foot). Spine
+titles and the cover titles the camera dwells on ("Howardism",
+"Interpretability") read on the phone sheet.
+
+### Text framing review
+
+All 84 findings are lettering on books. None is on a caption, the pill,
+the status or the open page. The twelve marked frames, all opened:
+
+| Frame (s)              | What is marked                                                                                   | Judgement                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| 6.6, 7.0               | Spine titles "Agent Systems", "Agent Security" and a cover foot URL at the left edge             | Acceptable: the camera is walking along the row and these volumes are leaving the frame |
+| 8.0, 8.2, 8.4          | Spine numerals 01–09 and cover eyebrows, "tiny" at 17 px                                         | Acceptable: decorative lettering in the one wide shot of the whole row; the titles read |
+| 11.0, 11.2, 11.4, 11.6 | Spine titles and numerals of the row along the bottom edge                                       | Acceptable: the row is cropped on purpose as the foreground of shot 3                   |
+| 12.8, 13.0, 13.2       | Numerals of the cropped row; at 12.8 the half-title on a leaf seen nearly edge-on while it turns | Acceptable: same crop; the leaf is in mid-turn for a few frames                         |
+
+The findings after 13.2 s have no marked frame (the tool marks the first
+twelve). They were checked in the contact sheet and in stills: the cropped row
+until 16.2 s; "Issue" on the issue spines (17 px) from 17.8 s; the archive
+ledge cropped by the top edge in shot 5, which cuts its cover eyebrows; and the
+small cover lines on the reader's shelf and on the end card.
+
+In the marked frames at 8.0 and 8.2 s the domains caption looks cut. It is
+half-way through its wipe; by 8.4 s it is whole.
+
+### Sound, measured
+
+Nobody could listen here, so these are measurements.
+
+- Mix (`audio/music.wav`), by `audio.ts check` and by ffmpeg's `ebur128`, which
+  agree: integrated loudness −14.1 LUFS, loudness range 7.8 LU, true peak
+  −1.4 dBFS. In the shipped file after AAC: −14.1 LUFS, LRA 7.9 LU, −1.4 dBTP.
+- Cue onsets, on the shipped file. Its audio was decoded to mono 48 kHz. For
+  each of the 46 cues in `timeline.js`, every 2.5 ms from 50 ms before the cue
+  to 50 ms after, the level of the next 10 ms was compared with the level of
+  the 20 ms that ended 10 ms earlier, in the full band and in a treble-weighted
+  copy (first difference). A rise of 6 dB or more counts as an onset.
+  **39 of 46 cues have one**, all between 5 ms before and 27.5 ms after the cue
+  time. By kind: thud 2/2, land 14/15, leaf 3/3, mark 1/1, shut 1/1, knock 1/1,
+  issue 11/12, shelve 3/3, press 1/1, slide 2/4, turn 0/1, open 0/1,
+  offline 0/1.
+- The seven without: five are sounds with a slow attack by design (the swipes
+  for "turn" and two "slide", the whoosh for "open", the falling sweep for
+  "offline"; rises of 0.9–3.4 dB). Two are landings that come 156 ms after the
+  one before and sit in its tail: "land 14" at 7.03 s (6.0 dB to one decimal, just
+  under the line; just over it on the uncompressed mix, where 40 of 46 pass) and "issue 8" at
+  18.59 s (4.9 dB).
+- Many cues fall on a beat where the music also plays a note, so an onset near
+  a cue is not proof that it is the effect and not the note.
+
+This is evidence that the sounds are where the picture says they are. It says
+nothing about how they sound.
+
+### What was looked at
+
+- The twelve marked text-check frames, as three sheets at half size.
+- Contact sheet and phone-size sheet of the shipped file, and the poster.
+- All 24 frames of the shipped file from 16.00 to 16.77 s.
+- Stills of the fall at 15.95, 16.1, 16.2, 16.3, 16.4, 16.55, 16.7 and 16.85 s.
+
+### Issues left
+
+1. **Nobody has watched or heard it.** Same as round 1.
+2. **Motion blur is two samples.** In a paused frame of a fast move the type is
+   doubled. It was like this in round 1; at 30 fps in motion it should read as
+   blur, but that is a judgement from stills.
+3. **The falling issue covers two or three spine titles** for about six frames
+   (16.1–16.3 s) as it passes in front of the domain row.
+4. **Rendering is fragile on a loaded machine.** The page is lost often; the
+   build retries. A failed build leaves the previous files in `public/`.
+
+### Not verified
+
+- The sound, by ear.
+- Playback in the site's page and in Safari and Firefox.
+- Directions B and C (`?dir=b`, `?dir=c`) were not rendered again after the
+  changes to type sizes and timing.

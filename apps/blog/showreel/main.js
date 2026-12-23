@@ -21,7 +21,8 @@ import { BEAT, b, DOMAIN_LANDS, DUR, ISSUE_LANDS, T } from "./timeline.js";
 
 const { W, H } = stageSize();
 const U = Math.min(W, H) / 1080; // one stage unit in pixels
-const DIR = new URLSearchParams(location.search).get("dir") || "a";
+const QUERY = new URLSearchParams(location.search);
+const DIR = QUERY.get("dir") || "a";
 const FOCAL = 2600;
 const WALL = -300; // the page stands this far behind the spines
 const AIM_Z = -100;
@@ -143,7 +144,7 @@ const live = {};
 const openedPages = {
   right(page) {
     live.progress = node("progress", page);
-    node("kind mono", page).textContent = "Interpretability · Concept";
+    node("kind mono", page).textContent = "Concept";
     const heading = document.createElement("h1");
     heading.textContent = "Interpretability";
     page.appendChild(heading);
@@ -156,13 +157,13 @@ const openedPages = {
       return span;
     });
     page.appendChild(blurb);
-    for (const width of [100, 94, 98, 62]) {
+    for (const width of [100, 94, 62]) {
       bar(page, width);
     }
-    node("kind mono", page, { margin: "20px 0 10px" }).textContent = "Sources";
-    for (const [i, width] of [88, 70, 80].entries()) {
+    node("kind mono", page, { margin: "16px 0 10px" }).textContent = "Sources";
+    for (const width of [88, 70, 80]) {
       const row = node("row", page);
-      row.append(String(i + 1));
+      node("pip", row);
       bar(row, width);
     }
   },
@@ -186,7 +187,7 @@ const openedPages = {
       node("query", page).textContent = "?";
       for (const width of [92, 76, 84]) {
         const row = node("row", page);
-        row.append("Q");
+        node("pip", row);
         bar(row, width);
       }
       return;
@@ -308,7 +309,10 @@ const veil = node("veil", world, {
 
 // ── type printed on the page ──
 
-function caption({ x, y, eyebrow, lines, size, sub, from, until }) {
+// `small` is the size of the mono lines. It differs from caption to caption
+// because the camera stands at a different distance in each shot: every one of
+// them comes out at 36 px or more on a 1080 px frame (see qa/review_log.md).
+function caption({ x, y, eyebrow, lines, size, small, sub, from, until }) {
   const box = node("caption", wall, { left: px(x), top: px(y) });
   const rows = [];
   const add = (className, content, css) => {
@@ -326,13 +330,19 @@ function caption({ x, y, eyebrow, lines, size, sub, from, until }) {
     return line;
   };
   if (eyebrow) {
-    add("eyebrow mono", eyebrow, { marginBottom: "14px" });
+    add("eyebrow mono", eyebrow, {
+      fontSize: px(small),
+      marginBottom: px(small * 0.5),
+    });
   }
   for (const line of lines) {
     add("head", line, { fontSize: px(size), paddingBottom: px(size * 0.1) });
   }
-  if (sub) {
-    add("sub mono", sub);
+  for (const [i, row] of [sub ?? []].flat().entries()) {
+    add("sub mono", row, {
+      fontSize: px(small),
+      marginTop: px(small * (i === 0 ? 0.7 : 0.22)),
+    });
   }
   return { box, rows, from, until };
 }
@@ -355,25 +365,28 @@ const captions = [
     eyebrow: "www.howard86.com",
     lines: ["A wiki, set", "*in plates.*"],
     size: 88,
+    small: 24,
     from: b(0.9),
     until: b(3.3),
   }),
   caption({
     x: 0,
-    y: 112,
+    y: 96,
     eyebrow: "01 · Domains",
-    lines: ["Fifteen domains", "of *working notes.*"],
-    size: 68,
-    from: b(11.6),
-    until: b(16.6),
+    lines: ["Every domain,", "*a volume.*"],
+    size: 80,
+    small: 33,
+    from: b(12.4),
+    until: b(16.1),
   }),
   caption({
     x: 0,
-    y: -820,
+    y: -868,
     eyebrow: "02 · Articles",
     lines: ["Notes, with", "*their sources.*"],
     size: 66,
-    sub: "Articles · Questions · Search",
+    small: 27,
+    sub: ["Articles", "Questions", "Search"],
     from: b(18.2),
     until: b(24.6),
   }),
@@ -383,6 +396,7 @@ const captions = [
     eyebrow: "03 · Archive",
     lines: ["Released in", "*numbered issues.*"],
     size: 60,
+    small: 24,
     sub: "Batched, not scheduled",
     from: b(27.4),
     until: b(34.2),
@@ -393,15 +407,17 @@ const captions = [
     eyebrow: "04 · Your shelf",
     lines: ["Save offline.", "*Keep reading.*"],
     size: 72,
+    small: 30,
     from: b(36),
     until: b(42.2),
   }),
   caption({
     x: 30,
-    y: 736,
+    y: 716,
     eyebrow: "www.howard86.com",
     lines: ["Howardism"],
     size: 116,
+    small: 29,
     from: T.title,
     until: DUR + 9,
   }),
@@ -418,7 +434,7 @@ const endStrap = caption({
 // The site's own action, drawn rather than screenshotted.
 const pillLine = node("line", wall, {
   left: "0",
-  top: "966px",
+  top: "984px",
   overflow: "hidden",
   padding: "6px 6px 6px 0",
 });
@@ -431,7 +447,7 @@ pill.append("Save offline");
 
 const statusLine = node("line", wall, {
   left: "656px",
-  top: "528px",
+  top: "500px",
   overflow: "hidden",
 });
 const status = node("status mono", statusLine);
@@ -536,8 +552,39 @@ function domainPose(t, i) {
   return { ...hopped, open: q.open, flips: q.flips, mark: q.mark };
 }
 
+// The first issue falls the whole way down the page from the domain shelf, and
+// the camera goes down with it, so the move to the archive has a subject. It
+// falls clear in front of the domain row: any nearer the wall and it would pass
+// through the volumes standing there.
+const CARRY = {
+  above: -330,
+  aside: 250,
+  forward: 380,
+  from: b(25),
+  to: ISSUE_LANDS[0],
+};
+function carriedPose(t) {
+  const k = seg(t, CARRY.from, CARRY.to);
+  if (k <= 0) {
+    return null;
+  }
+  const rest = ledgeB.y - tween(CARRY.to, CAMERA)[1];
+  // Like the domain volumes, it comes in from the right and turns to its slot.
+  const away = 1 - ease.inOutCubic(seg(t, CARRY.to - 0.6, CARRY.to));
+  return {
+    ...REST,
+    x: ledgeB.slots[0] + CARRY.aside * away,
+    y: tween(t, CAMERA)[1] + lerp(CARRY.above, rest, k ** 1.15),
+    z: CARRY.forward * away,
+    ry: -32 * away,
+  };
+}
+
 function issuePose(t, i) {
   const lands = ISSUE_LANDS[i];
+  if (i === 0 && t < lands) {
+    return carriedPose(t);
+  }
   if (t < lands - 0.34) {
     return null;
   }
@@ -550,7 +597,33 @@ function issuePose(t, i) {
   return hop(t, T.picks[0], T.shelved[0], home, to);
 }
 
-function place(book, p, shade = 1) {
+// What the camera can see, with room to spare, as a box on the page. A volume
+// outside it is taken out of the document for that frame. Headless Chrome was
+// seen to drop faces of volumes in view (a spine drawn as a hole) when every
+// volume in the film kept its layers alive, and which faces it dropped depended
+// on the frames drawn before, so the determinism check failed.
+function viewBox(aimX, aimY, scale) {
+  const atWall = FOCAL / (FOCAL / scale + AIM_Z - WALL);
+  return {
+    halfH: (H / 2 / (U * atWall)) * 1.3 + 150,
+    halfW: (W / 2 / (U * atWall)) * 1.3 + 300,
+    x: aimX,
+    y: aimY,
+  };
+}
+// ?cull=off draws every volume in every frame, to check the box is wide enough.
+const CULL = DIR === "a" && QUERY.get("cull") !== "off";
+function inView(book, p, view) {
+  const { h } = book.spec;
+  return (
+    Math.abs(p.x - view.x) < view.halfW + 320 &&
+    p.y + 60 > view.y - view.halfH &&
+    p.y - h - 80 < view.y + view.halfH
+  );
+}
+
+function place(book, pose3d, shade = 1, view = null) {
+  const p = pose3d && (!view || inView(book, pose3d, view)) ? pose3d : null;
   if (!p) {
     book.root.style.display = "none";
     book.cast.style.display = "none";
@@ -581,12 +654,12 @@ const CAMERA = [
   [T.heroTurn, [358, -214, 1.92, -9, 4], soft],
   [b(5), [200, -200, 1.74, -5, 5]],
   [b(11.6), [200, -200, 1.74, 3, 5], soft],
-  [b(13.6), [530, -84, 1.4, 7, 6]],
-  [b(16.2), [538, -88, 1.43, 8, 6], soft],
+  [b(13.6), [530, -66, 1.34, 7, 6]],
+  [b(16.2), [538, -70, 1.37, 8, 6], soft],
   [b(18.6), [512, -652, 1.7, 6, 7]],
   [b(24.6), [520, -656, 1.76, 9, 7], soft],
-  [b(27.2), [430, 470, 1.9, -7, 4]],
-  [b(34), [440, 474, 1.96, -9, 4], soft],
+  [b(27.2), [430, 470, 1.8, -7, 4]],
+  [b(34), [440, 474, 1.86, -9, 4], soft],
   [b(36.6), [550, 750, 1.5, 4, 4]],
   [b(42), [556, 754, 1.54, 6, 4], soft],
   [b(44.6), [580, 800, 1.54, 2, 3]],
@@ -627,9 +700,12 @@ window.render = (t) => {
   const [shakeX, shakeY] = shake(t, HITS, 7 * U, 0.16);
   world.style.transform = `translate3d(${W / 2 + shakeX}px,${H / 2 + shakeY}px,0) scale3d(${U},${U},${U}) translateZ(${FOCAL - FOCAL / scale}px) rotateX(${-pitch}deg) rotateY(${-yaw}deg) translate3d(${-aimX}px,${-aimY}px,${-AIM_Z}px)`;
 
-  place(hero, heroPose(t));
+  // See `.face` in film.css: a value that is different for every frame.
+  world.style.setProperty("--tick", (t / 1000).toFixed(6));
+  const view = CULL ? viewBox(aimX, aimY, scale) : null;
+  place(hero, heroPose(t), 1, view);
   domains.forEach((book, i) => {
-    place(book, domainPose(t, i));
+    place(book, domainPose(t, i), 1, view);
   });
   // Offline, the archive goes faint behind a veil of paper, and by the end
   // card it is gone. Its shadows on the wall fade with it.
@@ -640,7 +716,10 @@ window.render = (t) => {
   veil.style.opacity = veiled;
   archiveCast.style.opacity = LEDGE_CAST * (1 - veiled);
   issues.forEach((book, i) => {
-    place(book, issuePose(t, i), i === SAVED_ISSUE ? 1 : 1 - veiled);
+    const kept = i === SAVED_ISSUE;
+    // Behind a veil that has gone solid there is nothing left to draw.
+    const p = kept || veiled < 1 ? issuePose(t, i) : null;
+    place(book, p, kept ? 1 : 1 - veiled, view);
   });
 
   for (const item of captions) {

@@ -47,16 +47,18 @@ export const T = {
   title: b(44),
 };
 
-// Picture events that need a sound.
+// Picture events that need a sound. `t` is when the sound starts, which for a
+// few of them is a little after the move begins: the cover is heard when it
+// meets the block, not when it starts to swing.
 export const CUES = [
   { t: T.heroLand, sfx: "thud" },
-  { t: T.heroTurn, sfx: "turn" },
+  { t: T.heroTurn + 0.1, sfx: "turn" },
   ...DOMAIN_LANDS.map((t, i) => ({ t, sfx: "land", i })),
   { t: T.pull, sfx: "slide" },
   { t: T.open, sfx: "open" },
-  ...T.leaves.map((t) => ({ t, sfx: "leaf" })),
-  { t: T.mark, sfx: "mark" },
-  { t: T.close, sfx: "shut" },
+  ...T.leaves.map((t) => ({ t: t + 0.12, sfx: "leaf" })),
+  { t: T.mark + 0.2, sfx: "mark" },
+  { t: T.close + 0.36, sfx: "shut" },
   { t: T.home, sfx: "knock" },
   ...ISSUE_LANDS.map((t, i) => ({ t, sfx: "issue", i })),
   ...T.picks.map((t) => ({ t, sfx: "slide" })),

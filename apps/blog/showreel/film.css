@@ -55,9 +55,14 @@ body {
   transform-style: preserve-3d;
 }
 
+/* The outline is never drawn (it has no width). Its colour changes with every
+   frame, through --tick, which makes Chrome repaint each face before it shows
+   the frame. Without that, a face that had been turned away or off-screen could
+   be captured as a hole, before its tiles were drawn again. */
 .face {
   position: absolute;
   overflow: hidden;
+  outline: 0 solid rgb(0 0 0 / var(--tick, 0));
   backface-visibility: hidden;
 }
 
@@ -286,12 +291,14 @@ body {
 }
 
 .page .kind {
-  font-size: 7.5px;
+  font-size: 20px;
+  line-height: 1.2;
   color: var(--brand);
+  letter-spacing: 0.08em;
 }
 
 .page h1 {
-  margin: 10px 0 12px;
+  margin: 8px 0 10px;
   font-family: "Fraunces", serif;
   font-size: 29px;
   font-variation-settings: "opsz" 100;
@@ -301,10 +308,10 @@ body {
 }
 
 .page p {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   font-family: "Newsreader", serif;
-  font-size: 16px;
-  line-height: 1.32;
+  font-size: 22px;
+  line-height: 1.28;
 }
 
 .page .lit {
@@ -325,9 +332,13 @@ body {
   gap: 8px;
   align-items: center;
   margin: 0 0 8px;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 7.5px;
-  color: var(--subtle);
+}
+
+.page .row .pip {
+  width: 5px;
+  height: 5px;
+  background: var(--subtle);
+  border-radius: 50%;
 }
 
 .page .row .bar {
@@ -396,7 +407,6 @@ body {
 }
 
 .caption .eyebrow {
-  font-size: 17px;
   color: var(--brand);
   white-space: nowrap;
 }
@@ -425,8 +435,6 @@ body {
 }
 
 .caption .sub {
-  margin-top: 16px;
-  font-size: 16px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -436,15 +444,15 @@ body {
   display: flex;
   gap: 12px;
   align-items: center;
-  height: 58px;
-  padding: 0 26px 0 20px;
+  height: 66px;
+  padding: 0 30px 0 24px;
   font-family: "Newsreader", serif;
-  font-size: 25px;
+  font-size: 32px;
   font-weight: 500;
   color: var(--paper);
   white-space: nowrap;
   background: var(--ink);
-  border-radius: 29px;
+  border-radius: 33px;
   transform-origin: 0 50%;
 }
 
@@ -503,16 +511,16 @@ body {
   display: flex;
   gap: 10px;
   align-items: center;
-  font-size: 20px;
+  font-size: 30px;
   color: var(--subtle);
   white-space: nowrap;
 }
 
 .status .dot {
   box-sizing: border-box;
-  width: 15px;
-  height: 15px;
-  border: 2px solid var(--subtle);
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--subtle);
   border-radius: 50%;
 }
 

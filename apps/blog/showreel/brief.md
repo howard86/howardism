@@ -12,7 +12,7 @@ frame by frame.
 <inputs>
 Subject: Howardism itself, a public wiki of working notes on interaction-era AI,
   told as a tour of the site.
-One picture to remember: a cloth-bound volume leaves a shelf of fifteen, opens to
+One picture to remember: a cloth-bound volume leaves a full shelf, opens to
   a page of notes, and later stands on the reader's own shelf while the archive
   behind it goes faint.
 Material: none filmed and no screenshots. Books and interface are drawn in code.
@@ -21,7 +21,9 @@ Audience and platform: visitors to the site's /showreel page; plays inline in a
   browser, often on a phone, sometimes muted. (Inferred from the request for an
   own page.)
 Facts used, all from the repository:
-  - the fifteen wiki domains and their order (packages/article-contract, WIKI_DOMAINS)
+  - the wiki domains and their order (packages/article-contract, WIKI_DOMAINS).
+    The code lists fifteen and each gets a volume, but the film states no count:
+    when v2 was made the public site showed notes in fourteen of them.
   - domain labels and the Interpretability blurb (apps/blog articles/domain-meta.ts)
   - domain and theme colours (packages/ui globals.css, --domain-* and theme tokens)
   - home page copy: "A wiki, set in plates.", "Working notes on interaction-era
@@ -80,6 +82,9 @@ Reel Read:
     behind the books, so they sit in the same space.
   palette: paper background / ink type / terracotta for emphasis and the hero.
   type: display Fraunces at 46–116 px on the stage; labels JetBrains Mono caps.
+    Every line meant to be read (eyebrows, sub-lines, the pill, the status, the
+    words on the open page) is sized per shot so that it comes out at 34 px or
+    more on a 1080 px frame; headlines come out at 91 px or more.
   motion: snap (cubic-bezier 0.7, 0, 0.2, 1) for wipes and placements, glide
     (0.16, 1, 0.3, 1) for arrivals. No bounce and no overshoot. Books fall under
     an ease-in and stop dead with a small knock.
@@ -106,9 +111,9 @@ Grid: 96 BPM, one beat = 0.625 s, 48 beats = 30 s. Times come from timeline.js.
 | Shot | Time (s) | Picture | Words on screen | Sound |
 | --- | --- | --- | --- | --- |
 | 1 Hook | 0.00–2.50 | The Howardism volume drops onto an empty ledge, then turns spine-out | "A wiki, set in plates." | Knock; the motif is asked on kalimba |
-| 2 Domains | 2.50–10.00 | Fifteen domain volumes arrive one by one; the camera walks the row, then pulls out to all of it | "01 · Domains: Fifteen domains of working notes." | A marimba note per landing, climbing; shaker; the motif in full |
-| 3 Articles | 10.00–16.25 | One volume lifts out, turns cover-out, opens; three leaves turn; a line is marked; a bookmark goes in; it closes | "02 · Articles: Notes, with their sources." / "Articles · Questions · Search" | Thinned to pad and paper; a note per leaf |
-| 4 Archive | 16.25–21.25 | Camera moves down the page; twelve numbered issue volumes drop into a run | "03 · Archive: Released in numbered issues." / "Batched, not scheduled" | Xylophone ticks per issue; shaker returns |
+| 2 Domains | 2.50–10.00 | The domain volumes arrive one by one; the camera walks the row, then pulls out to all of it | "01 · Domains: Every domain, a volume." | A marimba note per landing, climbing; shaker; the motif in full |
+| 3 Articles | 10.00–16.25 | One volume lifts out, turns cover-out, opens; three leaves turn; a line is marked; a bookmark goes in; it closes | "02 · Articles: Notes, with their sources." / "Articles", "Questions", "Search" as three rows; on the page: "Concept", "Interpretability", its blurb, "Sources", "Open questions" | Thinned to pad and paper; a note per leaf |
+| 4 Archive | 16.25–21.25 | The first issue volume falls from the domain shelf and the camera goes down the page with it (15.6–16.9 s); twelve numbered issue volumes drop into a run | "03 · Archive: Released in numbered issues." / "Batched, not scheduled" | Xylophone ticks per issue; shaker returns |
 | 5 Your shelf | 21.25–26.25 | Three volumes hop to the reader's own ledge; "Save offline" is pressed; the archive goes faint; "Offline" | "04 · Your shelf: Save offline. Keep reading." | The shelf plays the motif on vibes; then everything behind a low-pass |
 | 6 End card | 26.25–30.00 | The Howardism volume lands on the reader's shelf, cover out; hold from 28.4 s | "www.howard86.com / Howardism / A wiki, set in plates." | Knock; the motif is answered; ring out |
 </structure>
@@ -139,5 +144,26 @@ Build: bun apps/blog/showreel/build.ts [--publish]. It renders in 5 s parts and
   joins them, because one long render lost its headless page on a busy machine.
 Export: H.264 yuv420p + AAC, +faststart. The web copy is re-encoded at CRF 24 to
   stay under 8 MB.
+Two things the page does only so that headless Chrome captures it right, both
+  explained where they are written: every face is repainted each frame
+  (`--tick` in film.css), and volumes far outside the frame are not drawn
+  (`viewBox` in main.js; `?cull=off` turns that off).
 </production>
+
+<v2>
+Changes asked for after the first export (2026-12-24):
+1. Legibility on a phone. Eyebrows, sub-lines, the pill label, the "Offline"
+   status and the end card's URL were 20–31 px on the frame; they are now 34 px
+   or more (measured, see qa/review_log.md). The open page was reset larger, its
+   blurb broken over four lines, its long kind line cut to "Concept", and the
+   row numerals replaced with dots, so nothing on it is under 34 px. The
+   "Articles · Questions · Search" line became three rows because it no longer
+   fitted on one. Lettering on spines and covers stays small on purpose.
+2. The move from the open book to the archive crossed bare paper for a few
+   frames. The first issue volume now falls the whole way with the camera.
+3. "Fifteen domains of working notes." became "Every domain, a volume." All the
+   domains in code still stand on the shelf.
+4. Cue times in timeline.js now mean "when the sound starts"; the mix itself is
+   bit-for-bit the one from v1.
+</v2>
 ```

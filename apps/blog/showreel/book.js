@@ -263,7 +263,7 @@ export function makeBook(parent, spec) {
     );
     node("endpaper-plate", endpaper.element);
     // The inside of the back board, seen as a rim round the open pages.
-    add(
+    const lining = add(
       body,
       "endpaper",
       w,
@@ -302,6 +302,15 @@ export function makeBook(parent, spec) {
       spec.pages.verso(verso.element, i);
       book.leaves.push({ group, faces: [recto, verso] });
     }
+    // Everything that only shows when the volume is open. Shut, these planes
+    // meet the spine edge-on from behind, and Chrome's depth sort was seen to
+    // draw them over it depending on what it had drawn before.
+    book.inside = [
+      endpaper.element,
+      lining.element,
+      right.element,
+      ...book.leaves.map((leaf) => leaf.group),
+    ];
     // The bookmark: two crossed planes, so it reads from the front and the side.
     const tab = node("grp", root);
     const tabH = 74;
@@ -357,12 +366,16 @@ export function pose(book, p) {
   const swing = -180 * open;
   book.lid.style.transform = `translate3d(${d / 2}px,0,${w / 2}px) rotateY(${swing}deg) translate3d(${-d / 2}px,0,${-w / 2}px)`;
   shadeFaces(book.lidFaces, rotation, swing);
+  const closed = open === 0 && !p.flips?.some((k) => k > 0);
+  for (const element of book.inside ?? []) {
+    element.style.display = closed ? "none" : "";
+  }
   book.leaves.forEach((leaf, i) => {
     const k = p.flips?.[i] ?? 0;
     // Shut, a leaf lies under the cover; turned, it lies on top of the cover.
-    const shut = d / 2 - BOARD - (i + 1);
+    const under = d / 2 - BOARD - (i + 1);
     const flat = d / 2 + BOARD + (i + 1);
-    const hinge = shut + (flat - shut) * k;
+    const hinge = under + (flat - under) * k;
     const angle = -180 * k;
     leaf.group.style.transform = `translate3d(${hinge}px,0,${w / 2}px) rotateY(${angle}deg) translate3d(0,0,${-w / 2}px)`;
     shadeFaces(leaf.faces, rotation, angle);
