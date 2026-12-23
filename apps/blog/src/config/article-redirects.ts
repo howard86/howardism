@@ -13,6 +13,23 @@ export const retiredArticleRedirects = [
     destination: "/zh-TW/articles",
     permanent: true,
   },
+  // The vault's generated question indexes are browsed on `/questions`, which
+  // has no zh-TW version.
+  {
+    source: "/articles/open-questions",
+    destination: "/questions",
+    permanent: true,
+  },
+  {
+    source: "/articles/open-questions-backlog",
+    destination: "/questions",
+    permanent: true,
+  },
+  {
+    source: "/zh-TW/articles/open-questions",
+    destination: "/questions",
+    permanent: true,
+  },
 ];
 
 const retiredArticlePaths = new Set(
