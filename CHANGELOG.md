@@ -1,3 +1,9 @@
+# [v2.65.4](https://github.com/howard86/howardism/compare/v2.65.3...v2.65.4) (2026-12-23)
+
+## 🐛 Bug Fixes
+
+- [`36c81d76`](https://github.com/howard86/howardism/commit/36c81d76) fix(offline): wait for GitHub&#x27;s release list when publishing an issue
+
 # [v2.65.3](https://github.com/howard86/howardism/compare/v2.65.2...v2.65.3) (2026-12-23)
 
 ## 🐛 Bug Fixes
