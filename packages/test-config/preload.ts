@@ -1,9 +1,8 @@
 import { mock } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { plugin } from "bun";
+import { plugin, YAML } from "bun";
 import React from "react";
-import YAML from "yaml";
 
 // Must run before anything pulls in `@testing-library/dom`: its `screen` export
 // is bound to `document.body` at module-evaluation time, so a DOM-less import
