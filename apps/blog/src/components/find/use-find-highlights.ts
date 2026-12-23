@@ -63,7 +63,20 @@ function indexTextNodes(root: HTMLElement): TextNodeEntry[] {
   return entries;
 }
 
-/** Build a Range for every case-insensitive occurrence of `query`, in order. */
+/**
+ * False for text the reader cannot see, such as the collapsed Sources list: a
+ * match there has no box to highlight or scroll to. Asked per query instead of
+ * being stored with the index, because a disclosure can open or close while
+ * the find bar is up.
+ */
+function isRendered(node: Node): boolean {
+  return node.parentElement?.checkVisibility?.() ?? true;
+}
+
+/**
+ * Build a Range for every case-insensitive occurrence of `query` in rendered
+ * text, in order.
+ */
 function collectRanges(
   document: Document,
   entries: readonly TextNodeEntry[],
@@ -74,6 +87,9 @@ function collectRanges(
 
   for (const { node, lower } of entries) {
     let from = lower.indexOf(needle);
+    if (from !== -1 && !isRendered(node)) {
+      continue;
+    }
     while (from !== -1) {
       const range = document.createRange();
       range.setStart(node, from);
@@ -176,8 +192,17 @@ function createFindController() {
     goPrev: () => move?.(-1),
     subscribe: (query: string, onChange: () => void) => {
       notify = onChange;
-      const disposeMatches = match(document, query);
+      let disposeMatches = match(document, query);
+      // Opening or closing a disclosure changes which matches are rendered.
+      // `toggle` does not bubble, so listen in the capture phase.
+      const root = indexedRoot;
+      const rematch = () => {
+        disposeMatches?.();
+        disposeMatches = match(document, query);
+      };
+      root?.addEventListener("toggle", rematch, true);
       return () => {
+        root?.removeEventListener("toggle", rematch, true);
         disposeMatches?.();
         notify = null;
       };
