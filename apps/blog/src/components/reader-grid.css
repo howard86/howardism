@@ -1,7 +1,19 @@
 .reader-grid {
   --reader-gap: clamp(1.25rem, 2.4vw, 2.25rem);
   --reader-rail: clamp(11rem, 15vw, 13rem);
-  --reader-column: min(var(--measure), var(--container-read));
+  --reader-rail-min: 9.5rem;
+  --reader-rails: 1;
+  --reader-column: var(--measure);
+  /* The article gets the measure the reader picked; the rails give up width
+     for it, down to a floor. Percentages resolve against the grid. */
+  --reader-side: clamp(
+    var(--reader-rail-min),
+    calc(
+      (100% - var(--reader-column) - var(--reader-rails) * var(--reader-gap)) /
+      var(--reader-rails)
+    ),
+    var(--reader-rail)
+  );
   --reader-sticky-offset: 7rem;
   display: grid;
   grid-template-columns: minmax(0, var(--reader-column));
@@ -226,7 +238,7 @@
 
   :root:not([data-focus-mode="true"])
     .reader-grid:has(.reader-main):has(.reader-right) {
-    grid-template-columns: minmax(0, var(--reader-column)) var(--reader-rail);
+    grid-template-columns: minmax(0, var(--reader-column)) var(--reader-side);
   }
 
   :root:not([data-focus-mode="true"]) .reader-main ~ .reader-right {
@@ -238,8 +250,9 @@
 @media (min-width: 80rem) {
   .reader-grid {
     --reader-sticky-offset: 6rem;
-    grid-template-columns: var(--reader-rail) minmax(0, var(--reader-column)) var(
-        --reader-rail
+    --reader-rails: 2;
+    grid-template-columns: var(--reader-side) minmax(0, var(--reader-column)) var(
+        --reader-side
       );
   }
 
