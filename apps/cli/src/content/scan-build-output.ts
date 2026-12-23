@@ -28,7 +28,7 @@ export function scanBuildBytes(bytes: Uint8Array, secrets: string[]): void {
   }
 }
 
-export async function scanBuildOutput(
+async function scanBuildOutput(
   roots: string[],
   secrets: string[]
 ): Promise<number> {
@@ -57,4 +57,16 @@ export async function scanBuildOutput(
     throw new Error("No deployable output was scanned");
   }
   return scanned;
+}
+
+if (import.meta.main) {
+  const { R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY } = process.env;
+  if (!(R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY)) {
+    throw new Error("R2 credentials required for output scan");
+  }
+  const scanned = await scanBuildOutput(process.argv.slice(2), [
+    R2_ACCESS_KEY_ID,
+    R2_SECRET_ACCESS_KEY,
+  ]);
+  console.log(`scan-build-output: OK (${scanned} files)`);
 }
