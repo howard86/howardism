@@ -10,11 +10,11 @@ import {
   saveOffline,
   saveOfflineMany,
 } from "@/lib/offline-store";
+import { OFFLINE_EVENT, requestKeepAllSync } from "@/lib/offline-worker";
 import {
-  OFFLINE_EVENT,
-  OFFLINE_WORKER_PATH,
-  requestKeepAllSync,
-} from "@/lib/offline-worker";
+  offlineWorkerStatus,
+  subscribeToOfflineWorker,
+} from "@/lib/offline-worker-setup";
 import {
   getHistory,
   getReadingDataClearVersion,
@@ -34,6 +34,7 @@ const IMPORT_FAILED =
   "Could not import this offline bundle. Try again or download a fresh copy.";
 const KEEP_ALL_NOTICE =
   "New issues will be kept on this device. Change this on Shelf.";
+const OFFLINE_WORKER_PENDING = "Preparing the offline reader…";
 const OFFLINE_WORKER_REQUIRED =
   "Offline reader is unavailable on this page. Reload while online and try again.";
 
@@ -55,19 +56,6 @@ export function useOfflineCryptoSupport(): boolean | null {
     hasWebCrypto,
     getServerCryptoSnapshot
   );
-}
-
-function hasOfflineController(): boolean {
-  return (
-    navigator.serviceWorker?.controller?.scriptURL ===
-    `${window.location.origin}${OFFLINE_WORKER_PATH}`
-  );
-}
-
-function subscribeToController(listener: () => void): () => void {
-  const workers = navigator.serviceWorker;
-  workers?.addEventListener("controllerchange", listener);
-  return () => workers?.removeEventListener("controllerchange", listener);
 }
 
 export function offlineUpdateMessage(updated: number): string {
@@ -200,20 +188,22 @@ export function SaveOfflineButton(target: SaveTarget & { label?: string }) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const cryptoSupported = useOfflineCryptoSupport();
-  const controlled = useSyncExternalStore(
-    subscribeToController,
-    hasOfflineController,
+  const worker = useSyncExternalStore(
+    subscribeToOfflineWorker,
+    offlineWorkerStatus,
     getServerCryptoSnapshot
   );
   let status = message;
   if (cryptoSupported === false) {
     status = OFFLINE_CRYPTO_REQUIRED;
-  } else if (controlled === false) {
+  } else if (worker === "pending") {
+    status = OFFLINE_WORKER_PENDING;
+  } else if (worker === "unavailable") {
     status = OFFLINE_WORKER_REQUIRED;
   }
 
   const save = useCallback(async () => {
-    if (!hasOfflineController()) {
+    if (offlineWorkerStatus() !== "controlled") {
       return;
     }
     setPending(true);
@@ -257,7 +247,9 @@ export function SaveOfflineButton(target: SaveTarget & { label?: string }) {
       <Button
         className={OFFLINE_ACTION_CLASS}
         data-appearance="editorial"
-        disabled={pending || cryptoSupported !== true || controlled !== true}
+        disabled={
+          pending || cryptoSupported !== true || worker !== "controlled"
+        }
         onClick={save}
       >
         {pending ? "Saving offline…" : (target.label ?? "Save offline")}

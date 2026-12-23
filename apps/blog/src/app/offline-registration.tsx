@@ -7,11 +7,8 @@ import type {
   OfflineWorkerProgress,
   OfflineWorkerUpdate,
 } from "@/lib/offline-worker";
-import {
-  OFFLINE_EVENT,
-  OFFLINE_PROGRESS,
-  OFFLINE_WORKER_PATH,
-} from "@/lib/offline-worker";
+import { OFFLINE_EVENT, OFFLINE_PROGRESS } from "@/lib/offline-worker";
+import { registerOfflineWorker } from "@/lib/offline-worker-setup";
 
 const enabled = Object.keys(offlineKeys).length > 0;
 const getSnapshot = () => null;
@@ -53,8 +50,7 @@ function subscribeToWorker(): () => void {
   workers.addEventListener("controllerchange", refresh);
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("online", refresh);
-  workers
-    .register(OFFLINE_WORKER_PATH)
+  registerOfflineWorker(workers)
     .then(() => {
       if (subscribed) {
         refresh();
