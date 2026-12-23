@@ -427,6 +427,20 @@ describe("offline reading UI", () => {
     expect(screen.getByRole("link", { name: "Second article" })).toBeTruthy();
   });
 
+  it("explains why export stays disabled with no offline articles", async () => {
+    spyOn(offlineStore, "listOffline").mockResolvedValue([]);
+    render(<ShelfOffline trailingSlash />);
+    expect(
+      await screen.findByText(
+        "Save at least one article offline first. Reading data can only be exported alongside offline articles."
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Export shelf" })
+        .disabled
+    ).toBe(true);
+  });
+
   it("imports a bundle after a preview, refreshes archived links on sync, and exports reading state only when ticked", async () => {
     globalThis.fetch = mock(() =>
       Promise.resolve(Response.json([]))
@@ -452,7 +466,9 @@ describe("offline reading UI", () => {
     });
     render(<ShelfOffline trailingSlash />);
     expect(
-      await screen.findByText("No articles saved offline yet.")
+      await screen.findByText(
+        "No articles saved offline yet. Save an article or a whole issue offline to keep a copy in this browser."
+      )
     ).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "release archive" }).getAttribute("href")
@@ -1054,7 +1070,9 @@ describe("offline reading UI", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove alpha" }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith(["alpha"]));
     expect(
-      await screen.findByText("No articles saved offline yet.")
+      await screen.findByText(
+        "No articles saved offline yet. Save an article or a whole issue offline to keep a copy in this browser."
+      )
     ).toBeTruthy();
   });
 
@@ -1268,7 +1286,9 @@ describe("offline reading UI", () => {
       fireEvent.click(
         issue.getByRole("button", { name: "Confirm remove Issue 1" })
       );
-      await screen.findByText("No articles saved offline yet.");
+      await screen.findByText(
+        "No articles saved offline yet. Save an article or a whole issue offline to keep a copy in this browser."
+      );
       expect(remove).toHaveBeenCalledWith(["alpha", "older-article"]);
       expect(document.activeElement).toBe(
         screen.getByRole("heading", { name: "Offline reading" })

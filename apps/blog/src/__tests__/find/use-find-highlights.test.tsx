@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import {
   act,
   cleanup,
@@ -293,5 +293,23 @@ describe("useFindHighlights", () => {
     const html = renderToString(<Harness active query="loop" />);
     expect(html).toContain('data-testid="status">0');
     expect(highlights.size).toBe(0);
+  });
+
+  it("scrolls instantly when reduced motion is requested", () => {
+    const matchMedia = spyOn(window, "matchMedia").mockReturnValue({
+      matches: true,
+    } as MediaQueryList);
+    const scrolls: unknown[] = [];
+    Element.prototype.scrollIntoView = ((options?: unknown) => {
+      scrolls.push(options);
+    }) as typeof Element.prototype.scrollIntoView;
+
+    try {
+      render(<Harness active query="loop" />);
+      expect(scrolls).toEqual([{ behavior: "auto", block: "center" }]);
+    } finally {
+      matchMedia.mockRestore();
+      Element.prototype.scrollIntoView = scrollIntoView;
+    }
   });
 });

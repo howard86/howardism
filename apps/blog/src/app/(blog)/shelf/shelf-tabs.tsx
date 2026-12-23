@@ -155,7 +155,7 @@ function RemoveButton({
   return (
     <Button
       aria-label={label}
-      className="text-foreground-subtle hover:bg-accent hover:text-foreground flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
+      className="text-foreground-subtle hover:bg-accent hover:text-foreground flex size-7 shrink-0 items-center justify-center rounded-full transition-colors pointer-coarse:size-11"
       data-agent-confirm={label}
       data-appearance="editorial"
       onClick={onClick}

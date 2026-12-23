@@ -12,7 +12,7 @@ import {
 import { useShelfManifest } from "@/lib/shelf-manifest";
 import type { LinkedShelfRow } from "@/lib/shelf-rows";
 import { buildShelfRows } from "@/lib/shelf-rows";
-import { isInProgress } from "@/lib/shelf-view";
+import { isResumable } from "@/lib/shelf-view";
 
 import { DOMAIN_META } from "../articles/domain-meta";
 
@@ -85,7 +85,7 @@ export function ContinueReading() {
     return buildShelfRows(history, manifest.entries)
       .filter(
         (row): row is LinkedShelfRow =>
-          row.kind === "resolved" && isInProgress(row.pct)
+          row.kind === "resolved" && isResumable(row.pct)
       )
       .slice(0, MAX_CARDS);
   }, [history, manifest]);

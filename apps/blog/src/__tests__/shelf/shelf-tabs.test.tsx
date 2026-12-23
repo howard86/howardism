@@ -395,6 +395,14 @@ describe("ShelfTabs history tab", () => {
     ).toBe("/articles/gamma");
   });
 
+  it("offers no continue-reading card for a read past the resume offer", async () => {
+    seedHistory([{ slug: "alpha", pct: 0.93 }]);
+    render(<ContinueReading />);
+
+    await waitFor(() => expect(fetchManifest).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("region", { name: CONTINUE_READING })).toBeNull();
+  });
+
   it("renders a dismissible tombstone for a slug that no longer resolves", async () => {
     seedHistory([{ slug: "ghost-slug", pct: 0.7 }]);
     render(<ShelfTabs />);

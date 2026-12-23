@@ -59,7 +59,7 @@ export function SaveButton({
         "text-foreground-subtle hover:text-brand data-pressed:text-brand inline-flex shrink-0 items-center gap-1.5 rounded-full transition-colors",
         showLabel
           ? "border-border data-pressed:border-brand/40 border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.16em] uppercase"
-          : "size-7 justify-center",
+          : "size-7 justify-center pointer-coarse:size-11",
         className
       )}
       data-agent-confirm={

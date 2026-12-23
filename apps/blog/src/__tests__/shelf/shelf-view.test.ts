@@ -6,6 +6,8 @@ import {
   computeShelfStats,
   DONE_PCT,
   isInProgress,
+  isResumable,
+  RESUME_MAX_PCT,
   SHELF_SORT_COMPARATORS,
 } from "@/lib/shelf-view";
 
@@ -94,5 +96,13 @@ describe("isInProgress", () => {
     expect(isInProgress(DONE_PCT - 0.01)).toBe(true);
     expect(isInProgress(DONE_PCT)).toBe(false);
     expect(isInProgress(1)).toBe(false);
+  });
+});
+
+describe("isResumable", () => {
+  it("accepts reads at the resume offer's ceiling and rejects reads past it", () => {
+    expect(isResumable(RESUME_MAX_PCT)).toBe(true);
+    expect(isResumable(0.9)).toBe(true);
+    expect(isResumable(0.91)).toBe(false);
   });
 });
