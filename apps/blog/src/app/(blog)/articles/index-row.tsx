@@ -43,7 +43,8 @@ const META_CLASS = "index-meta font-mono";
  * The single article-list row, used by every index on the blog. Five facts,
  * left to right: numeral marker · title (+ subject chips) · domain · date ·
  * reading · save. Columns toggle by prop so one component renders the home
- * plates, the kind plates, and the domain/tag listings.
+ * plates, the kind plates, and the domain/tag listings. Below `sm` the date
+ * drops under the title, which would otherwise wrap in a ~100px column.
  */
 export function IndexRow({
   article,
@@ -112,18 +113,23 @@ export function IndexRow({
         )}
       </div>
 
-      <div className="flex items-baseline gap-x-4">
+      <div className="contents items-baseline gap-x-4 sm:flex">
         {showDomain && meta.domain ? (
           <span className={cn(META_CLASS, "hidden sm:inline")}>
             <DomainLabel domain={meta.domain} />
           </span>
         ) : null}
-        <span className={cn(META_CLASS, "text-right tabular-nums")}>
+        <span
+          className={cn(
+            META_CLASS,
+            "col-start-2 row-start-2 mt-1.5 tabular-nums sm:mt-0"
+          )}
+        >
           <time dateTime={shownDate}>{formatDateShort(shownDate)}</time> ·{" "}
           {meta.readingTime}′
         </span>
         {showSave ? (
-          <span className="-translate-y-0.5">
+          <span className="col-start-3 row-start-1 -translate-y-0.5">
             <SaveButton slug={slug} />
           </span>
         ) : null}
