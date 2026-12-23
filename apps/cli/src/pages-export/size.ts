@@ -44,8 +44,10 @@ const TOP_ASSETS = 10;
 const TOP_PAGE_CHANGES = 15;
 const LISTED_ROUTES = 10;
 const IO_CONCURRENCY = 8;
-const MAX_EXPORT_BYTES = 700_000_000;
-const MAX_EXPORT_FILES = 7500;
+const WARN_EXPORT_BYTES = 700_000_000;
+const WARN_EXPORT_FILES = 7500;
+// GitHub limits a published Pages site to 1 GB.
+const MAX_EXPORT_BYTES = 950_000_000;
 // Budget thresholds (warn-only): a route group's first-load JS must grow by
 // more than both to warn; total gzip warns on percent alone.
 const BUDGET_JS_PERCENT = 3;
@@ -625,13 +627,32 @@ export async function measureExport(outDir: string): Promise<ExportSize> {
   };
 }
 
-export function exportBudgetViolations({ bytes, files }: ExportSize): string[] {
-  const violations: string[] = [];
+interface BudgetViolation {
+  level: "warn" | "fail";
+  message: string;
+}
+
+export function exportBudgetViolations({
+  bytes,
+  files,
+}: ExportSize): BudgetViolation[] {
+  const violations: BudgetViolation[] = [];
   if (bytes > MAX_EXPORT_BYTES) {
-    violations.push(`${bytes} bytes exceeds ${MAX_EXPORT_BYTES} bytes`);
+    violations.push({
+      level: "fail",
+      message: `${bytes} bytes exceeds ${MAX_EXPORT_BYTES} bytes`,
+    });
+  } else if (bytes > WARN_EXPORT_BYTES) {
+    violations.push({
+      level: "warn",
+      message: `${bytes} bytes exceeds ${WARN_EXPORT_BYTES} bytes`,
+    });
   }
-  if (files > MAX_EXPORT_FILES) {
-    violations.push(`${files} files exceeds ${MAX_EXPORT_FILES} files`);
+  if (files > WARN_EXPORT_FILES) {
+    violations.push({
+      level: "warn",
+      message: `${files} files exceeds ${WARN_EXPORT_FILES} files`,
+    });
   }
   return violations;
 }
@@ -639,12 +660,13 @@ export function exportBudgetViolations({ bytes, files }: ExportSize): string[] {
 async function enforceExportBudget(outDir: string) {
   const size = await measureExport(outDir);
   console.log(`export-size: ${size.files} files, ${size.bytes} bytes`);
-  const violations = exportBudgetViolations(size);
-  for (const violation of violations) {
-    console.error(`export-size: ${violation}`);
-  }
-  if (violations.length > 0) {
-    process.exitCode = 1;
+  for (const { level, message } of exportBudgetViolations(size)) {
+    if (level === "warn") {
+      console.log(`::warning title=Export size budget::${message}`);
+    } else {
+      console.error(`export-size: ${message}`);
+      process.exitCode = 1;
+    }
   }
 }
 
