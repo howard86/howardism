@@ -33,6 +33,8 @@ import AppRouteError from "@/app/error";
 import AppNotFound from "@/app/not-found";
 import { useArticleNav } from "@/components/article-nav-context";
 import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
+import { resetReadingStoreCache } from "@/lib/reading-store";
+import { resetShelfManifestCache } from "@/lib/shelf-manifest";
 
 const PLATE_HEADING = /Plate · (?<no>\d{2})/gu;
 
@@ -55,6 +57,10 @@ afterEach(() => {
     document.documentElement.setAttribute(name, value);
   }
   localStorage.clear();
+  // The Shelf route reads the reading store and asks for the manifest; both
+  // cache at module level, and a stale cache hides what the next file seeds.
+  resetReadingStoreCache();
+  resetShelfManifestCache();
 });
 
 /** Mounts a route inside the providers the (blog) root layout supplies. */
