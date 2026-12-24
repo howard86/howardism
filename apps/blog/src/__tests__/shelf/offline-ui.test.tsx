@@ -33,6 +33,10 @@ import {
   OFFLINE_PROGRESS,
   OFFLINE_WORKER_PATH,
 } from "@/lib/offline-worker";
+import {
+  registerOfflineWorker,
+  resetOfflineWorkerSetup,
+} from "@/lib/offline-worker-setup";
 import { resetReadingStoreCache } from "@/lib/reading-store";
 import { resetShelfManifestCache } from "@/lib/shelf-manifest";
 
@@ -93,6 +97,15 @@ function enableOffline(controlled = true) {
   return workers;
 }
 
+function registerWorker(
+  workers: EventTarget,
+  register: () => Promise<unknown>
+): Promise<void> {
+  return registerOfflineWorker(
+    Object.assign(workers, { register }) as unknown as ServiceWorkerContainer
+  );
+}
+
 afterEach(() => {
   cleanup();
   happyDOM.setURL(originalUrl);
@@ -121,6 +134,7 @@ afterEach(() => {
   resetReadingStoreCache();
   resetShelfManifestCache();
   resetStorageStatus();
+  resetOfflineWorkerSetup();
 });
 
 describe("offline reading UI", () => {
@@ -180,6 +194,76 @@ describe("offline reading UI", () => {
     fireEvent.click(button);
     expect(await screen.findByText("Article saved offline.")).toBeTruthy();
     expect(save).toHaveBeenCalledWith("alpha");
+  });
+
+  it("shows a progress line, not the unavailable notice, while the worker installs", async () => {
+    const workers = enableOffline(false);
+    const worker = Object.assign(new EventTarget(), { state: "installing" });
+    const setup = registerWorker(workers, () =>
+      Promise.resolve({ installing: worker })
+    );
+    const { container } = render(<SaveOfflineButton slug="alpha" />);
+    await act(() => setup);
+
+    const button = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Save offline",
+    });
+    const status = within(container).getByRole("status");
+    expect(button.disabled).toBe(true);
+    expect(status.textContent).toBe("Preparing the offline reader…");
+
+    act(() => {
+      workers.controller = {
+        postMessage: mock(),
+        scriptURL: new URL(OFFLINE_WORKER_PATH, location.origin).href,
+      };
+      workers.dispatchEvent(new Event("controllerchange"));
+      worker.state = "activated";
+      worker.dispatchEvent(new Event("statechange"));
+    });
+    expect(button.disabled).toBe(false);
+    expect(status.textContent).toBe("");
+  });
+
+  it.each([
+    [
+      "the install fails",
+      () => {
+        const worker = Object.assign(new EventTarget(), {
+          state: "installing",
+        });
+        queueMicrotask(() => {
+          worker.state = "redundant";
+          worker.dispatchEvent(new Event("statechange"));
+        });
+        return Promise.resolve({ installing: worker });
+      },
+    ],
+    ["registration is rejected", () => Promise.reject(new Error("Blocked"))],
+    [
+      "an active worker does not control the page",
+      () =>
+        Promise.resolve({
+          active: Object.assign(new EventTarget(), { state: "activated" }),
+        }),
+    ],
+  ])("says the offline reader is unavailable when %s", async (_, register) => {
+    const setup = registerWorker(enableOffline(false), register).catch(
+      () => undefined
+    );
+    const { container } = render(<SaveOfflineButton slug="alpha" />);
+    const status = within(container).getByRole("status");
+    expect(status.textContent).toBe("Preparing the offline reader…");
+
+    await act(() => setup);
+
+    expect(status.textContent).toBe(
+      "Offline reader is unavailable on this page. Reload while online and try again."
+    );
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Save offline" })
+        .disabled
+    ).toBe(true);
   });
 
   it("saves release slugs and links to the issue, Markdown and full downloads", async () => {
