@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 
-import { FragmentHistory } from "./fragment-history";
+import { FragmentHistory } from "@/components/fragment-history";
 
 afterEach(() => {
   cleanup();

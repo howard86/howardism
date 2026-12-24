@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server";
@@ -134,6 +134,19 @@ describe("blog route shells", () => {
   ] as const)("provides the shared shell for %s", async (_path, page) => {
     mount(await page());
     expectSharedShell();
+  });
+
+  it("records a jump to a fragment of the page, so Back returns to it", async () => {
+    const replaceState = spyOn(window.history, "replaceState");
+    try {
+      mount(await Home());
+      window.location.hash = "#main-content";
+      window.dispatchEvent(new Event("hashchange"));
+      expect(replaceState).toHaveBeenCalledWith(null, "", window.location.href);
+    } finally {
+      replaceState.mockRestore();
+      window.location.hash = "";
+    }
   });
 
   it("sets release archive metadata on the archive route", () => {

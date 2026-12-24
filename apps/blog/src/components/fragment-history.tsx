@@ -22,9 +22,10 @@ function nothing() {
 }
 
 /**
- * Keeps Back working on a page whose links jump to its own fragments with
- * plain anchors (which they must be for `:target` and `hashchange`). Renders
- * nothing.
+ * Keeps Back working after a jump to a fragment of the current page: a table
+ * of contents entry, a heading anchor, the skip link, an issue volume. Those
+ * are plain anchors (they must be, for `:target` and `hashchange`). Mounted
+ * once in the site shell; renders nothing.
  */
 export function FragmentHistory() {
   useSyncExternalStore(subscribe, nothing, nothing);
