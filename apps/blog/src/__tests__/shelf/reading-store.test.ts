@@ -235,6 +235,26 @@ describe("reading-store", () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a resume position written after the removal", () => {
+    localStorage.setItem(
+      perSlugKey("beta"),
+      JSON.stringify({ headingId: "old", pct: 0.4 })
+    );
+    recordProgress("beta", 0.4);
+    const removed = removeFromHistory("beta");
+    if (removed === null) {
+      throw new Error("beta should have been removed");
+    }
+    // The reader reopens the article and moves on before the undo lands.
+    const newer = JSON.stringify({ headingId: "new", pct: 0.8 });
+    localStorage.setItem(perSlugKey("beta"), newer);
+
+    restoreReading(removed);
+
+    expect(localStorage.getItem(perSlugKey("beta"))).toBe(newer);
+    expect(getHistory().map((entry) => entry.slug)).toContain("beta");
+  });
+
   it("swallows storage write errors instead of throwing (private browsing)", () => {
     const spy = spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("quota exceeded");

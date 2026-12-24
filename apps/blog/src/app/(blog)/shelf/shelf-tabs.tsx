@@ -273,7 +273,10 @@ function CompareBar({
   onClear: () => void;
 }) {
   return (
-    <div className="border-border bg-card/95 px-gutter shadow-paper-lg fixed inset-x-0 bottom-0 z-40 border-t py-3 backdrop-blur-sm">
+    <div
+      className="border-border bg-card/95 px-gutter shadow-paper-lg fixed inset-x-0 bottom-0 z-40 border-t py-3 backdrop-blur-sm"
+      data-compare-bar=""
+    >
       <div className="max-w-wide mx-auto flex items-center justify-between gap-4">
         <span className="text-foreground-subtle font-mono text-[11px] tracking-[0.16em] uppercase">
           {count > 0 ? (
@@ -609,6 +612,17 @@ export function ShelfTabs() {
     node?.focus();
   }, []);
 
+  // A re-appeared slug withdraws the pending undo for good: once the reader
+  // has the article again (even via another tab), a stale undo would restore
+  // the older entry over the newer one. Adjust state during render, the
+  // documented pattern for derived-state resets — no effect needed.
+  if (
+    undo &&
+    history?.some((entry) => entry.slug === undo.removed.entry.slug)
+  ) {
+    setUndo(null);
+  }
+
   const handleRemove = useCallback(
     (slug: string, title: string) => {
       const removed = removeFromHistory(slug);
@@ -629,21 +643,17 @@ export function ShelfTabs() {
       restoreReading(undo.removed);
     }
     setUndo(null);
-    wrapperRef.current?.focus();
+    wrapperRef.current?.focus({ preventScroll: true });
   }, [undo]);
   const handleDismissUndo = useCallback(() => {
     setUndo(null);
-    wrapperRef.current?.focus();
+    wrapperRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const undoOffered =
-    undo !== null &&
-    undo.clearVersion === clearVersion &&
-    history !== null &&
-    !history.some((entry) => entry.slug === undo.removed.entry.slug);
+  const undoOffered = undo !== null && undo.clearVersion === clearVersion;
   const undoNotice = undoOffered ? (
     <div
-      className="border-border bg-secondary sticky bottom-4 z-30 mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3"
+      className="border-border bg-secondary sticky bottom-4 z-30 mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3 group-has-[[data-compare-bar]]/shelf:bottom-20"
       key={`${undo.removed.entry.slug}:${undo.removed.entry.lastReadAt}`}
     >
       <p
@@ -678,7 +688,12 @@ export function ShelfTabs() {
   }
   if (!hasActivity || (data && !data.history.length && !data.saved.length)) {
     return (
-      <div className="outline-none" ref={wrapperRef} tabIndex={-1}>
+      <section
+        aria-label="Your shelf"
+        className="group/shelf outline-none"
+        ref={wrapperRef}
+        tabIndex={-1}
+      >
         <div className="border-border mt-9 border-t">
           <EmptyState>
             Your shelf fills itself as you read — get past the opening of any
@@ -690,12 +705,17 @@ export function ShelfTabs() {
           </InternalLink>
         </div>
         {undoNotice}
-      </div>
+      </section>
     );
   }
   if (manifest.status === "error") {
     return (
-      <div className="outline-none" ref={wrapperRef} tabIndex={-1}>
+      <section
+        aria-label="Your shelf"
+        className="group/shelf outline-none"
+        ref={wrapperRef}
+        tabIndex={-1}
+      >
         <div className="border-border mt-9 border-t">
           <EmptyState role="alert">Could not load your shelf.</EmptyState>
           <Button
@@ -707,23 +727,33 @@ export function ShelfTabs() {
           </Button>
         </div>
         {undoNotice}
-      </div>
+      </section>
     );
   }
   if (!data) {
     return (
-      <div className="outline-none" ref={wrapperRef} tabIndex={-1}>
+      <section
+        aria-label="Your shelf"
+        className="group/shelf outline-none"
+        ref={wrapperRef}
+        tabIndex={-1}
+      >
         <EmptyState role="status">Loading your shelf…</EmptyState>
         {undoNotice}
-      </div>
+      </section>
     );
   }
 
   return (
-    <div className="outline-none" ref={wrapperRef} tabIndex={-1}>
+    <section
+      aria-label="Your shelf"
+      className="group/shelf outline-none"
+      ref={wrapperRef}
+      tabIndex={-1}
+    >
       <ShelfLists data={data} onRemove={handleRemove} />
       {undoNotice}
-    </div>
+    </section>
   );
 }
 

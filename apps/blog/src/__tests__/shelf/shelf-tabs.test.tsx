@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
 import {
   act,
   cleanup,
@@ -497,24 +505,43 @@ describe("ShelfTabs history tab", () => {
     const paragraph = document.getElementById(describedBy ?? "");
     expect(paragraph?.textContent).toContain("Alpha Article");
 
-    fireEvent.click(undo);
-    await waitFor(() => expect(screen.queryByText(ROW_TITLE)).not.toBeNull());
-    expect(document.activeElement).not.toBe(document.body);
+    // Focusing the wrapper must not scroll the page (preventScroll).
+    const focusSpy = spyOn(HTMLElement.prototype, "focus");
+    try {
+      fireEvent.click(undo);
+      await waitFor(() => expect(screen.queryByText(ROW_TITLE)).not.toBeNull());
+      expect(document.activeElement).not.toBe(document.body);
+      expect(
+        focusSpy.mock.calls.some(
+          (call) =>
+            (call[0] as FocusOptions | undefined)?.preventScroll === true
+        )
+      ).toBe(true);
+      // The focus target is the named shelf group, not a nameless div.
+      expect(document.activeElement).toBe(
+        screen.getByRole("region", { name: "Your shelf" })
+      );
 
-    fireEvent.click(screen.getByRole("button", { name: REMOVE_ALPHA }));
-    const dismiss = await screen.findByRole("button", {
-      name: DISMISS_UNDO,
-    });
-    fireEvent.click(dismiss);
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
-    );
-    expect(document.activeElement).not.toBe(document.body);
-    // Dismiss leaves the removed read out of the stored history.
-    expect(getHistory().map((entry) => entry.slug)).not.toContain("alpha");
-    expect(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]")).toEqual(
-      getHistory()
-    );
+      fireEvent.click(screen.getByRole("button", { name: REMOVE_ALPHA }));
+      const dismiss = await screen.findByRole("button", {
+        name: DISMISS_UNDO,
+      });
+      fireEvent.click(dismiss);
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
+      );
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(
+        screen.getByRole("region", { name: "Your shelf" })
+      );
+      // Dismiss leaves the removed read out of the stored history.
+      expect(getHistory().map((entry) => entry.slug)).not.toContain("alpha");
+      expect(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]")).toEqual(
+        getHistory()
+      );
+    } finally {
+      focusSpy.mockRestore();
+    }
   });
 
   it("does not offer an undo for a read the reader reopened", async () => {
@@ -539,6 +566,49 @@ describe("ShelfTabs history tab", () => {
     );
     expect(getHistory()[0]?.slug).toBe("alpha");
     expect(getHistory()[0]?.pct).toBe(0.7);
+  });
+
+  it("withdraws the undo for good when another tab re-adds the removed slug", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4, ageMs: 3_600_000 },
+    ]);
+    render(<ShelfTabs />);
+
+    const remove = await waitFor(() =>
+      screen.getByRole("button", { name: REMOVE_ALPHA })
+    );
+    fireEvent.click(remove);
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    expect(undo).not.toBeNull();
+
+    // Another tab re-adds the removed read to the stored history.
+    act(() => {
+      localStorage.setItem(
+        HISTORY_KEY,
+        JSON.stringify([
+          { slug: "alpha", pct: 0.7, lastReadAt: 2, firstReadAt: 1 },
+          { slug: "beta", pct: 0.4, lastReadAt: 1, firstReadAt: 1 },
+        ])
+      );
+      window.dispatchEvent(new StorageEvent("storage", { key: HISTORY_KEY }));
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
+    );
+
+    // The withdrawal is permanent: remove the re-added read the same way and
+    // the old notice must not come back with its stale entry.
+    act(() => {
+      localStorage.setItem(
+        HISTORY_KEY,
+        JSON.stringify([
+          { slug: "beta", pct: 0.4, lastReadAt: 1, firstReadAt: 1 },
+        ])
+      );
+      window.dispatchEvent(new StorageEvent("storage", { key: HISTORY_KEY }));
+    });
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
   it("keeps a selection until its article disappears from both lists", async () => {
