@@ -107,7 +107,7 @@ history entries only. It cannot reconstruct the original signed exports.
 
 1. After recording history, run `bun run content:pack --root "$CONTENT_ROOT" --destination "$CANDIDATE"` with a new destination. Review `snapshot/` and `release.json` together. Keep the candidate digest for comparison.
 2. With publisher credentials, run `bun run content:publish --candidate "$CANDIDATE" --maintenance-root "$CONTENT_ROOT" --base "$BASE_DIGEST"` using the previous R2 digest. Reserve `--initial` for the first publication. Investigate unexpected deletions before proceeding.
-3. Check that `publishedReleaseSha256` matches the candidate. With read credentials, run `bun run content:pin --release "$DIGEST"` for that digest. Review the lock change and verify the exact commit as described below before it reaches `main`.
+3. Check that `publishedReleaseSha256` matches the candidate. With read credentials, run `bun run content:pin --release "$DIGEST"` for that digest. Review the lock change before it reaches `main`.
 4. The Pages build on `main` prepares the pin and runs `content:edition`. Configure signing in the `github-pages` environment as described in the [blog README](../../apps/blog/README.md). Without public keys the archive can deploy without downloads.
 5. For signed issues, the `bundles` job verifies and publishes downloads before deployment. A matching trusted publication can be reused even when the application commit changes. Otherwise look for `content-N-RUN-ATTEMPT` with the issue and full bundles, Markdown ZIP, `edition.json` and `SHA256SUMS`. A failed deployment can leave a valid publication available for the next run.
 6. After deployment verification, `prune` checks the live edition tag before retiring superseded full bundles. A tag mismatch means cleanup was skipped. Check the deployed revision and `/edition.json` before retrying. Historical issue bundles and ZIPs should remain available.
@@ -124,11 +124,10 @@ its tag to bypass verification.
 
 ## Verifying a Pages release
 
-Before deploying, dispatch `content-integration.yml` for the exact commit. It
-builds the pinned release as `pages.yml` does, with the same size limit,
-redirects and `pages:verify`. It also scans the export for the R2 keys and
-publishing code, and deploys nothing. Check the commit, release digest and
-export size in the job summary.
+`content-integration.yml` builds the pinned release as `pages.yml` does, with
+the same size limit, redirects and `pages:verify`. It also scans the export for
+the R2 keys and publishing code, and deploys nothing. Check the commit, release
+digest and export size in the job summary.
 
 After `pages.yml` deploys, set `DEPLOYED_SHA` to the full commit SHA and run the
 command below from that checkout. The verifier compares the live marker with
