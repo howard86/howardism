@@ -3,8 +3,7 @@
  * only the fields `ContentBuildMarkerSchema` allows (a strict object), picked
  * from `.content-state.json`: that state also holds prepare's own bookkeeping
  * (`materializedFiles`, every content file with its size), which once leaked
- * into the marker, made it 105KB, and failed `content:verify-build` and
- * `content:verify-deployment`.
+ * into the marker, made it 105KB, and failed `content:verify-deployment`.
  */
 interface ContentState {
   materializedTreeSha256: string;
