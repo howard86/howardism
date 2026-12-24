@@ -54,32 +54,36 @@ export function IssueVolumes({
     ...releases.map((release) => release.added.length + release.revised.length)
   );
   return (
-    <nav aria-labelledby="issue-volumes-heading" className="mb-10">
+    <nav aria-labelledby="issue-volumes-heading">
       <h2
-        className="font-display text-foreground mb-5 text-2xl font-medium"
+        className="font-display text-foreground mb-3 text-2xl font-medium max-sm:sr-only"
         id="issue-volumes-heading"
       >
         Issues on the shelf
       </h2>
-      <Bookshelf label="Issues">
-        {releases.map((release) => {
-          const lead =
-            leadDomain(release.added, entities) ??
-            leadDomain(release.revised, entities);
-          const articles = release.added.length + release.revised.length;
-          return (
-            <Book3D
-              accent={lead ? DOMAIN_META[lead].color : "var(--brand)"}
-              href={`#issue-${release.no}`}
-              key={release.no}
-              label={formatDateShort(release.date)}
-              meta={`${release.added.length} new · ${release.revised.length} revised`}
-              size={(articles / largest) * FULL_SIZE}
-              title={`Issue ${release.no}`}
-            />
-          );
-        })}
-      </Bookshelf>
+      <div className="overflow-x-auto overscroll-x-contain">
+        <div className="w-max min-w-full">
+          <Bookshelf label="Issues">
+            {releases.map((release) => {
+              const lead =
+                leadDomain(release.added, entities) ??
+                leadDomain(release.revised, entities);
+              const articles = release.added.length + release.revised.length;
+              return (
+                <Book3D
+                  accent={lead ? DOMAIN_META[lead].color : "var(--brand)"}
+                  href={`#issue-${release.no}`}
+                  key={release.no}
+                  label={formatDateShort(release.date)}
+                  meta={`${release.added.length} new · ${release.revised.length} revised`}
+                  size={(articles / largest) * FULL_SIZE}
+                  title={`Issue ${release.no}`}
+                />
+              );
+            })}
+          </Bookshelf>
+        </div>
+      </div>
     </nav>
   );
 }

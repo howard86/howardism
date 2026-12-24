@@ -17,8 +17,6 @@ interface KindPlateProps {
   /** Section slug used for the anchor id + tag link + kind styling. */
   slug: TagSectionSlug;
   title: string;
-  /** Total plates, for the "NN of MM" marker. */
-  total: number;
   visibleLimit: number;
 }
 
@@ -29,56 +27,35 @@ export function KindPlate({
   groups,
   navigable,
   position,
-  total,
   title,
   visibleLimit,
 }: KindPlateProps) {
   const meta = KIND_META[slug];
   const visible = articles.slice(0, visibleLimit);
   const banded = position % 2 === 0;
-  const noun = title === "Essay" ? "pieces" : "notes";
 
   return (
     <section
-      className="border-border px-gutter border-b py-10"
+      className="border-border px-gutter scroll-mt-16 border-b py-7 lg:py-10"
       id={slug}
       style={banded ? { background: "var(--card)" } : undefined}
     >
-      <div className="grid grid-cols-1 gap-x-11 gap-y-7 lg:grid-cols-[180px_1fr]">
-        {/* marker */}
+      <div className="grid grid-cols-1 gap-x-10 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
         <div>
-          <div
-            className="font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase"
-            style={{ color: meta.color }}
-          >
-            Plate · {String(position).padStart(2, "0")} of{" "}
-            {String(total).padStart(2, "0")}
-          </div>
-          <div
-            className="font-display mt-2 text-[56px] leading-[0.86] font-light tracking-[-0.045em] lg:text-[96px]"
-            style={{ color: meta.color }}
-          >
-            {articles.length}
-          </div>
-          <div className="text-foreground-subtle mt-1 font-mono text-[10.5px] tracking-[0.14em] uppercase">
-            {title.toLowerCase()} {noun}
-          </div>
-          <p className="font-body text-muted-foreground mt-4 hidden max-w-[200px] text-[14px] leading-[1.5] lg:block">
+          <h2 className="font-display text-foreground flex flex-wrap items-baseline gap-x-3 text-[clamp(1.75rem,2.5vw,2.25rem)] leading-tight font-normal tracking-tight">
+            {title}
+            <span className="text-muted-foreground font-mono text-sm tracking-normal">
+              {articles.length}
+            </span>
+          </h2>
+          <p className="font-body text-muted-foreground mt-2 hidden max-w-[24em] text-base leading-normal lg:block">
             {blurb}
           </p>
         </div>
 
-        {/* indexed rows */}
-        <div>
-          <h2 className="font-display text-foreground m-0 text-[clamp(30px,4vw,40px)] leading-[1.04] font-normal tracking-[-0.022em]">
-            {title},{" "}
-            <em className="font-light italic" style={{ color: meta.color }}>
-              in order.
-            </em>
-          </h2>
-
+        <div className="min-w-0">
           {groups ? (
-            <div className="mt-5 flex flex-col gap-7">
+            <div className="flex flex-col gap-7">
               {groups.map((group) => (
                 <DomainGroup
                   articles={group.articles}
@@ -90,7 +67,7 @@ export function KindPlate({
             </div>
           ) : (
             <>
-              <ol className="m-0 mt-5 list-none p-0">
+              <ol className="m-0 list-none p-0">
                 {visible.map((article, i) => (
                   <IndexRow
                     accent={meta.color}
@@ -106,11 +83,10 @@ export function KindPlate({
 
               {articles.length > visible.length && (
                 <a
-                  className="mt-3.5 inline-block border-b border-current pb-0.5 font-mono text-[11px] tracking-[0.18em] uppercase"
+                  className="text-foreground hover:text-brand mt-2 inline-flex min-h-11 items-center text-base underline underline-offset-4"
                   href={`/articles/tag/${slug}`}
-                  style={{ color: meta.color }}
                 >
-                  All {articles.length} {title.toLowerCase()} {noun} →
+                  All {articles.length} {title.toLowerCase()} →
                 </a>
               )}
             </>

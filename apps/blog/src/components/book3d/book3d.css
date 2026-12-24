@@ -274,12 +274,42 @@
     column-gap: 12px;
   }
   .book3d {
-    width: calc(var(--bk-t) * 0.24 + var(--bk-w) * 0.97);
+    --spine-width: calc(var(--bk-t) * 0.2);
+    width: calc(var(--spine-width) + var(--bk-w));
   }
+  /* Draw the exposed faces directly. WebKit can flatten nested, perpendicular
+     rotations into an edge-on cover in a scrolling shelf. */
   .book3d .book3d-body,
   .book3d:focus-visible .book3d-body,
   .book3d[data-open] .book3d-body {
-    transform: rotateY(-76deg);
+    transform: none;
+  }
+  .book3d-cover {
+    left: var(--spine-width);
+    transform: skewY(-1.5deg);
+  }
+  .book3d-spine {
+    top: -2px;
+    transform: skewY(12deg) scaleX(0.2);
+    transform-origin: left center;
+  }
+  .book3d-top {
+    top: -4px;
+    width: var(--bk-w);
+    height: 4px;
+    transform: skewX(66deg) skewY(-1.5deg);
+    transform-origin: left top;
+  }
+  .book3d-fore,
+  .book3d-back {
+    display: none;
+  }
+  .book3d:focus-visible {
+    outline: 2px solid var(--ring, var(--brand));
+    outline-offset: 3px;
+  }
+  .book3d:focus-visible .book3d-spine {
+    outline: none;
   }
 }
 
