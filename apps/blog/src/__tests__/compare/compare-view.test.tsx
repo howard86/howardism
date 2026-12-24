@@ -34,6 +34,13 @@ describe("CompareView", () => {
     expect(screen.getByRole("link", { name: "Alpha" })).not.toBeNull();
   });
 
+  it("links the header to a new comparison on the shelf", () => {
+    render(<CompareView panels={panels} />);
+
+    const shelf = screen.getByRole("link", { name: "New comparison →" });
+    expect(shelf.getAttribute("href")).toBe("/shelf");
+  });
+
   it("selects the first article and switches panels with the arrow keys", () => {
     render(<CompareView panels={panels} />);
 

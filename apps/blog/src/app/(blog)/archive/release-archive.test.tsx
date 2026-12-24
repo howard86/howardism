@@ -207,6 +207,28 @@ describe("release archive", () => {
     expect(html).not.toContain('href="/shelf#offline-reading"');
   });
 
+  it("anchors every release at an id for the shelf to link to", () => {
+    const { container } = render(archive().children);
+    for (const { no } of archiveReleases) {
+      expect(container.querySelector(`#issue-${no}`)).not.toBeNull();
+    }
+  });
+
+  it("opens the older issue the URL fragment names, and no other", () => {
+    window.location.hash = "#issue-1";
+    try {
+      const { container } = render(archive().children);
+      const open = [
+        ...container.querySelectorAll(
+          "li[data-release-number] > details[open]"
+        ),
+      ].map((details) => details.parentElement?.id);
+      expect(open).toEqual(["issue-1"]);
+    } finally {
+      window.location.hash = "";
+    }
+  });
+
   it("explains unsigned availability without instructions or a Shelf import link", () => {
     render(archive().headerChildren);
 

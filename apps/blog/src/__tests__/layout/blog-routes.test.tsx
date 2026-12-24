@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server";
+import JournalLayout from "@/app/(blog)/(journal)/layout";
 import ZhArticle, {
   generateStaticParams as translatedParams,
 } from "@/app/(blog)/[locale]/articles/[slug]/page";
@@ -28,10 +29,14 @@ import NotFound from "@/app/(blog)/not-found";
 import Home from "@/app/(blog)/page";
 import Questions from "@/app/(blog)/questions/page";
 import Shelf from "@/app/(blog)/shelf/page";
+import Showreel from "@/app/(blog)/showreel/page";
 import AppRouteError from "@/app/error";
 import AppNotFound from "@/app/not-found";
 import { useArticleNav } from "@/components/article-nav-context";
+import { FragmentHistory } from "@/components/fragment-history";
 import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
+import { resetReadingStoreCache } from "@/lib/reading-store";
+import { resetShelfManifestCache } from "@/lib/shelf-manifest";
 
 const PLATE_HEADING = /Plate · (?<no>\d{2})/gu;
 
@@ -54,11 +59,20 @@ afterEach(() => {
     document.documentElement.setAttribute(name, value);
   }
   localStorage.clear();
+  // The Shelf route reads the reading store and asks for the manifest; both
+  // cache at module level, and a stale cache hides what the next file seeds.
+  resetReadingStoreCache();
+  resetShelfManifestCache();
 });
 
-/** Mounts a route inside the providers the (blog) root layout supplies. */
+/** Mounts a route with the client components the (blog) root layout supplies. */
 function mount(page: ReactNode) {
-  return render(<TweaksProvider>{page}</TweaksProvider>);
+  return render(
+    <>
+      <FragmentHistory />
+      <TweaksProvider>{page}</TweaksProvider>
+    </>
+  );
 }
 
 /** Shows the article nav a client render sees without any provider. */
@@ -122,10 +136,37 @@ describe("blog route shells", () => {
     ],
     ["/questions", Questions],
     ["/shelf", Shelf],
+    ["/showreel", Showreel],
     ["/archive", Archive],
   ] as const)("provides the shared shell for %s", async (_path, page) => {
     mount(await page());
     expectSharedShell();
+  });
+
+  it("records a jump to a fragment of the page, so Back returns to it", async () => {
+    const replaceState = spyOn(window.history, "replaceState");
+    try {
+      mount(await Home());
+      window.location.hash = "#main-content";
+      window.dispatchEvent(new Event("hashchange"));
+      expect(replaceState).toHaveBeenCalledWith(null, "", window.location.href);
+    } finally {
+      replaceState.mockRestore();
+      window.location.hash = "";
+    }
+  });
+
+  it("records a jump on the journal pages, which use their own shell", () => {
+    const replaceState = spyOn(window.history, "replaceState");
+    try {
+      mount(<JournalLayout>essays</JournalLayout>);
+      window.location.hash = "#main-content";
+      window.dispatchEvent(new Event("hashchange"));
+      expect(replaceState).toHaveBeenCalledWith(null, "", window.location.href);
+    } finally {
+      replaceState.mockRestore();
+      window.location.hash = "";
+    }
   });
 
   it("sets release archive metadata on the archive route", () => {
@@ -144,6 +185,14 @@ describe("blog route shells", () => {
         .reverse()
         .map(({ no }) => no)
     );
+  });
+
+  it("links the homepage to the showreel", async () => {
+    mount(await Home());
+    const link = screen.getByRole("link", {
+      name: "Watch the 30-second showreel →",
+    });
+    expect(link.getAttribute("href")).toBe("/showreel");
   });
 
   it("provides the shared shell around the compare body", () => {

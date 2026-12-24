@@ -162,7 +162,10 @@ try {
     await page.goto(new URL(href, server.url).href);
     await page.goto(new URL("/shelf/", server.url).href);
     await page
-      .getByText("No articles saved offline yet.", { exact: true })
+      .getByText(
+        "No articles saved offline yet. Save an article or a whole issue offline to keep a copy in this browser.",
+        { exact: true }
+      )
       .waitFor();
     const total = (await publishedCatalog()).length;
     await saveAndSync(page, new URL(href, server.url), total);

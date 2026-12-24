@@ -13,8 +13,14 @@ const MONTH_MS = 31 * DAY_MS;
 /** At or above this scroll fraction a read renders as "✓ read". */
 export const DONE_PCT = 0.95;
 
-/** A read still worth resuming (the store only records reads ≥ 25%). */
+/** A read that is not finished yet (the store only records reads ≥ 25%). */
 export const isInProgress = (pct: number): boolean => pct < DONE_PCT;
+
+/** The highest scroll fraction the article's resume chip still offers. */
+export const RESUME_MAX_PCT = 0.9;
+
+/** True when a read's position falls inside the article's resume offer. */
+export const isResumable = (pct: number): boolean => pct <= RESUME_MAX_PCT;
 
 /** Group labels for the History tab, index-aligned with `bucketOf`. */
 export const BUCKET_LABELS = [

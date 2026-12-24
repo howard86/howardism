@@ -16,6 +16,7 @@ import {
   recordProgress,
   removeFromHistory,
   resetReadingStoreCache,
+  restoreReading,
   subscribeReadingStore,
   toggleSave,
 } from "@/lib/reading-store";
@@ -90,6 +91,211 @@ describe("reading-store", () => {
 
     expect(getHistory().map((entry) => entry.slug)).toEqual(["alpha"]);
     expect(localStorage.getItem(perSlugKey("beta"))).toBeNull();
+  });
+
+  it("returns the removed entry and its stored resume string", () => {
+    localStorage.setItem(
+      perSlugKey("beta"),
+      JSON.stringify({ headingId: "h", pct: 0.5 })
+    );
+    recordProgress("alpha", 0.3);
+    recordProgress("beta", 0.4);
+
+    const removed = removeFromHistory("beta");
+
+    expect(removed?.entry.slug).toBe("beta");
+    expect(removed?.entry.pct).toBe(0.4);
+    expect(removed?.resume).toBe(JSON.stringify({ headingId: "h", pct: 0.5 }));
+  });
+
+  it("returns null for a slug with no entry", () => {
+    expect(removeFromHistory("never-read")).toBeNull();
+  });
+
+  it("puts a removed read back between the older and newer reads", () => {
+    const resume = JSON.stringify({ headingId: "h", pct: 0.4 });
+    localStorage.setItem(perSlugKey("beta"), resume);
+    localStorage.setItem(
+      HISTORY_KEY,
+      JSON.stringify([
+        { slug: "gamma", pct: 0.5, lastReadAt: 30, firstReadAt: 20 },
+        { slug: "beta", pct: 0.4, lastReadAt: 20, firstReadAt: 10 },
+        { slug: "alpha", pct: 0.3, lastReadAt: 10, firstReadAt: 5 },
+      ])
+    );
+    const removed = removeFromHistory("beta");
+    if (removed === null) {
+      throw new Error("beta should have been removed");
+    }
+    expect(removed.resume).toBe(resume);
+
+    restoreReading(removed);
+
+    const history = getHistory();
+    expect(history.map((entry) => entry.slug)).toEqual([
+      "gamma",
+      "beta",
+      "alpha",
+    ]);
+    expect(history[1]).toEqual(removed.entry);
+    expect(localStorage.getItem(HISTORY_KEY)).toBe(JSON.stringify(history));
+    expect(localStorage.getItem(perSlugKey("beta"))).toBe(resume);
+  });
+
+  it("changes nothing when the slug is in history again", () => {
+    recordProgress("alpha", 0.3);
+    recordProgress("beta", 0.4);
+    const removed = removeFromHistory("beta");
+    if (removed === null) {
+      throw new Error("beta should have been removed");
+    }
+    recordProgress("beta", 0.9);
+    const newer = getHistory();
+
+    restoreReading(removed);
+
+    expect(getHistory().map((entry) => entry.slug)).toEqual(["beta", "alpha"]);
+    expect(getHistory()[0]?.pct).toBe(0.9);
+    expect(getHistory()).toEqual(newer);
+  });
+
+  it("merges an undo with another tab's writes before the storage event arrives", () => {
+    recordProgress("alpha", 0.4);
+    const removed = removeFromHistory("alpha");
+    if (removed === null) {
+      throw new Error("alpha should have been removed");
+    }
+    const newer = {
+      slug: "beta",
+      pct: 0.7,
+      lastReadAt: removed.entry.lastReadAt + 1,
+      firstReadAt: removed.entry.lastReadAt + 1,
+    };
+    localStorage.setItem(HISTORY_KEY, JSON.stringify([newer]));
+
+    restoreReading(removed);
+
+    expect(getHistory()).toEqual([newer, removed.entry]);
+    expect(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]")).toEqual([
+      newer,
+      removed.entry,
+    ]);
+  });
+
+  it("preserves a newer read of the removed article before the storage event arrives", () => {
+    recordProgress("alpha", 0.4);
+    const removed = removeFromHistory("alpha");
+    if (removed === null) {
+      throw new Error("alpha should have been removed");
+    }
+    const newer = {
+      ...removed.entry,
+      pct: 0.9,
+      lastReadAt: removed.entry.lastReadAt + 1,
+    };
+    const stored = JSON.stringify([newer]);
+    localStorage.setItem(HISTORY_KEY, stored);
+
+    restoreReading(removed);
+
+    expect(getHistory()).toEqual([newer]);
+    expect(localStorage.getItem(HISTORY_KEY)).toBe(stored);
+  });
+
+  it("drops the undo at the cap instead of writing a read that cannot fit", () => {
+    const entries = Array.from({ length: CAP }, (_, index) => ({
+      slug: `slug-${index}`,
+      pct: 0.5,
+      lastReadAt: index + 1,
+      firstReadAt: index + 1,
+    }));
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(entries));
+    localStorage.setItem(perSlugKey("slug-0"), '{"headingId":"h","pct":0.5}');
+    const removed = removeFromHistory("slug-0");
+    if (removed === null) {
+      throw new Error("slug-0 should have been removed");
+    }
+    // The reader moved on: a new read fills the freed slot.
+    recordProgress("fresh", 0.6);
+    const before = localStorage.getItem(HISTORY_KEY);
+
+    restoreReading(removed);
+
+    // The restored entry cannot fit without evicting a newer read, so the
+    // undo writes nothing at all — history and resume keys untouched.
+    expect(localStorage.getItem(HISTORY_KEY)).toBe(before);
+    expect(getHistory().map((entry) => entry.slug)).not.toContain("slug-0");
+    expect(localStorage.getItem(perSlugKey("slug-0"))).toBeNull();
+  });
+
+  it("evicts the cut entries' resume keys when an undo pushes them out", () => {
+    const entries = Array.from({ length: CAP }, (_, index) => ({
+      slug: `slug-${index}`,
+      pct: 0.5,
+      lastReadAt: index + 1,
+      firstReadAt: index + 1,
+    }));
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(entries));
+    for (let index = 0; index < CAP; index += 1) {
+      localStorage.setItem(
+        perSlugKey(`slug-${index}`),
+        JSON.stringify({ headingId: "h", pct: 0.5 })
+      );
+    }
+    // Remove from the middle, then read a new article so the cut falls on
+    // the oldest entry rather than the removed one.
+    const removed = removeFromHistory("slug-24");
+    if (removed === null) {
+      throw new Error("slug-24 should have been removed");
+    }
+    recordProgress("fresh", 0.6);
+
+    restoreReading(removed);
+
+    const history = getHistory();
+    expect(history).toHaveLength(CAP);
+    expect(history.map((entry) => entry.slug)).toContain("slug-24");
+    expect(history.map((entry) => entry.slug)).not.toContain("slug-0");
+    // The evicted oldest read loses its resume state with the entry.
+    expect(localStorage.getItem(perSlugKey("slug-0"))).toBeNull();
+    expect(localStorage.getItem(perSlugKey("slug-24"))).toBe(
+      JSON.stringify({ headingId: "h", pct: 0.5 })
+    );
+  });
+
+  it("notifies subscribers when an undo restores a read", () => {
+    recordProgress("alpha", 0.3);
+    const removed = removeFromHistory("alpha");
+    if (removed === null) {
+      throw new Error("alpha should have been removed");
+    }
+    const listener = mock(() => undefined);
+    const unsubscribe = subscribeReadingStore(listener);
+
+    restoreReading(removed);
+    unsubscribe();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a resume position written after the removal", () => {
+    localStorage.setItem(
+      perSlugKey("beta"),
+      JSON.stringify({ headingId: "old", pct: 0.4 })
+    );
+    recordProgress("beta", 0.4);
+    const removed = removeFromHistory("beta");
+    if (removed === null) {
+      throw new Error("beta should have been removed");
+    }
+    // The reader reopens the article and moves on before the undo lands.
+    const newer = JSON.stringify({ headingId: "new", pct: 0.8 });
+    localStorage.setItem(perSlugKey("beta"), newer);
+
+    restoreReading(removed);
+
+    expect(localStorage.getItem(perSlugKey("beta"))).toBe(newer);
+    expect(getHistory().map((entry) => entry.slug)).toContain("beta");
   });
 
   it("swallows storage write errors instead of throwing (private browsing)", () => {

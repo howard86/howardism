@@ -8,12 +8,12 @@ import {
   subscribeToArticleScroll,
 } from "@/hooks/use-article-scroll";
 import { perSlugKey, recordProgress } from "@/lib/reading-store";
+import { RESUME_MAX_PCT } from "@/lib/shelf-view";
 import { throttle } from "@/utils/throttle";
 
 import type { ArticleHeading } from "../service";
 
 const MIN_PCT = 0.25; // below this, "resume" isn't worth offering
-const MAX_PCT = 0.9; // above this, the reader has effectively finished
 const PERSIST_THROTTLE_MS = 2000;
 
 function prefersReducedMotion(): boolean {
@@ -56,7 +56,7 @@ function getOffer(slug: string, sectionIds: readonly string[]) {
   if (
     !saved ||
     saved.pct < MIN_PCT ||
-    saved.pct > MAX_PCT ||
+    saved.pct > RESUME_MAX_PCT ||
     !sectionIds.includes(saved.headingId) ||
     !document.getElementById(saved.headingId)
   ) {

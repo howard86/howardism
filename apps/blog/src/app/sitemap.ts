@@ -59,6 +59,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     indexEntry("/articles"),
     indexEntry("/zh-TW/articles"),
     indexEntry("/questions"),
+    indexEntry("/showreel"),
     ...TAG_SECTIONS.map((section) =>
       indexEntry(`/articles/tag/${section.slug}`)
     ),

@@ -583,6 +583,7 @@ function ExportPanel({
   const unavailable = busy || !supported;
   const cannotExport =
     unavailable || entries?.length === 0 || chosenSlugs.length === 0;
+  const needsOffline = !unavailable && entries?.length === 0;
   const shareFile =
     prepared?.entries === entries &&
     (prepared.clearVersion === null || prepared.clearVersion === clearVersion)
@@ -725,8 +726,17 @@ function ExportPanel({
           Article data before compression: {formatBytes(size)}
         </p>
       )}
+      {needsOffline ? (
+        <p className={HINT_CLASS} id="shelf-export-needs-offline">
+          Save at least one article offline first. Reading data can only be
+          exported alongside offline articles.
+        </p>
+      ) : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
+          aria-describedby={
+            needsOffline ? "shelf-export-needs-offline" : undefined
+          }
           className={OFFLINE_ACTION_CLASS}
           data-appearance="editorial"
           disabled={cannotExport}
@@ -1044,7 +1054,8 @@ export function ShelfOffline({ trailingSlash }: { trailingSlash: boolean }) {
       )}
       {!failed && entries?.length === 0 && (
         <p className="text-muted-foreground mt-3 text-sm">
-          No articles saved offline yet.
+          No articles saved offline yet. Save an article or a whole issue
+          offline to keep a copy in this browser.
         </p>
       )}
       {entries && entries.length > 0 && (

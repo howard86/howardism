@@ -214,6 +214,7 @@ function CompareResults({
     store.getServerSnapshot
   );
   const articlesHref = pathname.replace(COMPARE_PATH_RE, "/articles");
+  const shelfHref = pathname.replace(COMPARE_PATH_RE, "/shelf");
   const panels: ComparePanel[] = [];
   for (const slug of slugs) {
     const page = pages.get(slug);
@@ -227,8 +228,12 @@ function CompareResults({
     }
   }
   return panels.length > 0 ? (
-    <CompareView articlesHref={articlesHref} panels={panels} />
+    <CompareView
+      articlesHref={articlesHref}
+      panels={panels}
+      shelfHref={shelfHref}
+    />
   ) : (
-    <CompareEmpty articlesHref={articlesHref} compareHref={pathname} />
+    <CompareEmpty articlesHref={articlesHref} shelfHref={shelfHref} />
   );
 }

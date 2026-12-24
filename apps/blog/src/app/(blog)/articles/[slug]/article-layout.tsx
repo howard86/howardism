@@ -93,6 +93,48 @@ function NavLink({
   );
 }
 
+/**
+ * What a reader can do on reaching the end: keep the article, read on in its
+ * domain, or go back to their shelf. The links lead to English pages, so a
+ * translated article ends with the save button alone, as it does without
+ * previous and next.
+ */
+function ArticleEnd({
+  domain,
+  locale,
+  slug,
+}: {
+  domain: ArticleMeta["domain"];
+  locale: Locale;
+  slug: string;
+}) {
+  const links =
+    locale === "zh-TW" ? null : (
+      <>
+        {domain ? (
+          <InternalLink
+            className="py-3 underline"
+            href={`/articles/domain/${domain}`}
+          >
+            More in {DOMAIN_META[domain].label} →
+          </InternalLink>
+        ) : null}
+        <InternalLink className="py-3 underline" href="/shelf">
+          Your shelf →
+        </InternalLink>
+      </>
+    );
+  return (
+    <div
+      className="text-foreground mb-10 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm font-medium underline-offset-4"
+      data-reader-utility=""
+    >
+      <SaveButton className="min-h-11" showLabel slug={slug} />
+      {links}
+    </div>
+  );
+}
+
 /** Previous/next article pair. Absent when the article has neither neighbour. */
 function ArticleNav({ siblings }: { siblings?: SiblingNav }) {
   const { previousSlug, previousTitle, nextSlug, nextTitle } = siblings ?? {};
@@ -458,6 +500,7 @@ export function ArticleLayout({
           <article>
             {body}
             {endRule}
+            <ArticleEnd domain={meta.domain} locale={locale} slug={slug} />
             {articleTail}
           </article>
         </div>

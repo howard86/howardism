@@ -1,0 +1,564 @@
+/* Every moving value is written by render(t) in main.js. Nothing here animates:
+   no transitions, no keyframes. */
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("./fonts/Fraunces-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("./fonts/Fraunces-Italic-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+}
+
+@font-face {
+  font-family: "Newsreader";
+  src: url("./fonts/Newsreader-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/JetBrainsMono-latin.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+}
+
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+#stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+#world,
+.grp,
+.b3 {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+/* The outline is never drawn (it has no width). Its colour changes with every
+   frame, through --tick, which makes Chrome repaint each face before it shows
+   the frame. Without that, a face that had been turned away or off-screen could
+   be captured as a hole, before its tiles were drawn again. */
+.face {
+  position: absolute;
+  overflow: hidden;
+  outline: 0 solid rgb(0 0 0 / var(--tick, 0));
+  backface-visibility: hidden;
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #000;
+  opacity: 0;
+}
+
+/* ── cloth and foil ── */
+
+.cloth {
+  background-color: var(--cloth);
+  background-image: var(--weave);
+  background-size: 96px 96px;
+  background-blend-mode: multiply;
+}
+
+.edge {
+  background-image: none;
+}
+
+.spine::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  content: "";
+  background: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 30%),
+    rgb(0 0 0 / 0%) 20%,
+    rgb(255 255 255 / 12%) 46%,
+    rgb(0 0 0 / 0%) 76%,
+    rgb(0 0 0 / 26%)
+  );
+}
+
+.cover::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 9px;
+  z-index: 1;
+  width: 5px;
+  content: "";
+  background: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 0%),
+    rgb(0 0 0 / 26%),
+    rgb(255 255 255 / 10%)
+  );
+}
+
+.foil {
+  z-index: 2;
+  color: var(--foil);
+}
+
+.mono {
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.rule {
+  position: absolute;
+  right: 14%;
+  left: 14%;
+  height: 1.5px;
+  background: var(--foil);
+  opacity: 0.85;
+}
+
+.mark {
+  position: absolute;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  background: var(--foil);
+  opacity: 0.85;
+  transform: rotate(45deg);
+}
+
+.spine-label {
+  position: absolute;
+  right: 0;
+  left: 0;
+  text-align: center;
+  letter-spacing: 0.06em;
+}
+
+.spine-title {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Fraunces", serif;
+  font-variation-settings: "opsz" 40;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transform: rotate(90deg);
+}
+
+.band {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brand);
+}
+
+.numeral {
+  font-family: "Fraunces", serif;
+  font-variation-settings: "opsz" 40;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--foil);
+}
+
+.frame {
+  position: absolute;
+  inset: 16px 16px 16px 24px;
+  border: 1.5px solid var(--foil);
+  opacity: 0.75;
+}
+
+.cover-eyebrow {
+  position: absolute;
+  top: 36px;
+  left: 40px;
+  font-size: 8.5px;
+}
+
+.cover-title {
+  position: absolute;
+  top: 26%;
+  right: 22px;
+  left: 40px;
+  font-family: "Fraunces", serif;
+  font-variation-settings: "opsz" 144;
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+
+.cover-strap {
+  position: absolute;
+  top: 44%;
+  right: 30px;
+  left: 40px;
+  font-family: "Fraunces", serif;
+  font-size: 19px;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.cover-foot {
+  position: absolute;
+  bottom: 34px;
+  left: 40px;
+  font-size: 7.5px;
+}
+
+/* ── paper ── */
+
+.paper {
+  background-color: var(--pages);
+}
+
+.fore,
+.top {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgb(70 45 20 / 18%) 0 1px,
+    rgb(0 0 0 / 0%) 1px 3.5px
+  );
+}
+
+.page {
+  box-sizing: border-box;
+  padding: 26px 24px 22px;
+  color: var(--ink);
+  background-color: var(--card);
+  background-image: linear-gradient(
+    90deg,
+    rgb(60 40 20 / 16%),
+    rgb(60 40 20 / 0%) 12%
+  );
+  border: 1px solid rgb(70 45 20 / 14%);
+}
+
+.page.verso-side {
+  background-image: linear-gradient(
+    270deg,
+    rgb(60 40 20 / 16%),
+    rgb(60 40 20 / 0%) 12%
+  );
+}
+
+.endpaper {
+  background-color: var(--brand-soft);
+  background-image: var(--weave);
+  background-size: 96px 96px;
+  background-blend-mode: multiply;
+}
+
+.endpaper-plate {
+  position: absolute;
+  inset: 30% 22% 30% 20%;
+  border: 1.5px solid var(--brand);
+  opacity: 0.55;
+}
+
+.tab {
+  background: var(--brand);
+  backface-visibility: visible;
+}
+
+.page .kind {
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--brand);
+  letter-spacing: 0.08em;
+}
+
+.page h1 {
+  margin: 8px 0 10px;
+  font-family: "Fraunces", serif;
+  font-size: 29px;
+  font-variation-settings: "opsz" 100;
+  font-weight: 450;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+}
+
+.page p {
+  margin: 0 0 12px;
+  font-family: "Newsreader", serif;
+  font-size: 22px;
+  line-height: 1.28;
+}
+
+.page .lit {
+  white-space: nowrap;
+  background-image: linear-gradient(var(--brand-soft), var(--brand-soft));
+  background-repeat: no-repeat;
+}
+
+.page .bar {
+  height: 5px;
+  margin: 0 0 8px;
+  background: var(--greek);
+  border-radius: 2px;
+}
+
+.page .row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 8px;
+}
+
+.page .row .pip {
+  width: 5px;
+  height: 5px;
+  background: var(--subtle);
+  border-radius: 50%;
+}
+
+.page .row .bar {
+  flex: 1;
+  margin: 0;
+}
+
+.page .progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background: var(--brand);
+}
+
+.page .half {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0 28px;
+}
+
+.page .half b {
+  font-family: "Fraunces", serif;
+  font-size: 26px;
+  font-weight: 450;
+  letter-spacing: -0.02em;
+}
+
+.page .query {
+  margin: 4px 0 10px;
+  font-family: "Fraunces", serif;
+  font-size: 64px;
+  font-style: italic;
+  font-weight: 300;
+  line-height: 0.9;
+  color: var(--brand);
+}
+
+/* ── the page behind the shelves ── */
+
+.wall,
+.wall > * {
+  position: absolute;
+}
+
+.cast {
+  background: var(--cast);
+  border-radius: 3px;
+}
+
+.ledge-top {
+  background: var(--ledge-top);
+}
+
+.ledge-front {
+  background: var(--ledge);
+}
+
+.caption {
+  color: var(--ink);
+}
+
+.caption .eyebrow {
+  color: var(--brand);
+  white-space: nowrap;
+}
+
+.caption .line {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.caption .line > span {
+  display: block;
+}
+
+.caption .head {
+  font-family: "Fraunces", serif;
+  font-variation-settings: "opsz" 144;
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+
+.caption .head em {
+  font-style: italic;
+  font-weight: 350;
+  color: var(--brand);
+}
+
+.caption .sub {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pill {
+  box-sizing: border-box;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  height: 66px;
+  padding: 0 30px 0 24px;
+  font-family: "Newsreader", serif;
+  font-size: 32px;
+  font-weight: 500;
+  color: var(--paper);
+  white-space: nowrap;
+  background: var(--ink);
+  border-radius: 33px;
+  transform-origin: 0 50%;
+}
+
+.pill .glyph {
+  position: relative;
+  width: 22px;
+  height: 22px;
+}
+
+.pill .glyph > div {
+  position: absolute;
+  inset: 0;
+}
+
+.pill .arrow::before {
+  position: absolute;
+  top: 0;
+  left: 9.5px;
+  width: 3px;
+  height: 15px;
+  content: "";
+  background: var(--paper);
+}
+
+.pill .arrow::after {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 9px;
+  height: 9px;
+  content: "";
+  border-right: 3px solid var(--paper);
+  border-bottom: 3px solid var(--paper);
+  transform: rotate(45deg);
+}
+
+.pill .glyph > .tray {
+  top: auto;
+  height: 3px;
+  background: var(--paper);
+}
+
+.pill .tick::after {
+  position: absolute;
+  top: 1px;
+  left: 6px;
+  width: 8px;
+  height: 15px;
+  content: "";
+  border-right: 3.5px solid var(--brand-on-ink);
+  border-bottom: 3.5px solid var(--brand-on-ink);
+  transform: rotate(40deg);
+}
+
+.status {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 30px;
+  color: var(--subtle);
+  white-space: nowrap;
+}
+
+.status .dot {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--subtle);
+  border-radius: 50%;
+}
+
+.veil {
+  position: absolute;
+  background: var(--paper);
+}
+
+/* ── the two directions not taken (see brief.md) ── */
+
+.dir-b #stage {
+  background: radial-gradient(
+    ellipse 62% 70% at 46% 40%,
+    oklch(0.36 0.03 255) 0%,
+    oklch(0.2 0.02 260) 55%,
+    oklch(0.13 0.015 260) 100%
+  );
+}
+
+.dir-b .cloth {
+  background-image:
+    linear-gradient(180deg, rgb(255 255 255 / 14%), rgb(0 0 0 / 30%)),
+    var(--weave);
+  background-size:
+    100% 100%,
+    96px 96px;
+}
+
+.dir-c .cloth,
+.dir-c .endpaper {
+  background-image: none;
+}
+
+.dir-c .spine::before,
+.dir-c .cover::before {
+  display: none;
+}
+
+.dir-c .cast {
+  border-radius: 0;
+}

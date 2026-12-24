@@ -4,10 +4,10 @@ import { InternalLink } from "@/components/internal-link";
 
 export function CompareEmpty({
   articlesHref,
-  compareHref,
+  shelfHref,
 }: {
   articlesHref: string;
-  compareHref: string;
+  shelfHref: string;
 }) {
   return (
     <div className="max-w-read px-gutter mx-auto py-20 text-center">
@@ -15,21 +15,29 @@ export function CompareEmpty({
         Nothing to compare.
       </h1>
       <p className="font-body text-muted-foreground mt-3 text-[15px] leading-[1.6]">
-        Add up to three article slugs to the URL — e.g.{" "}
-        <code className="bg-muted rounded-sm px-1.5 py-0.5 font-mono text-[13px]">
-          {compareHref}?ids=slug-a,slug-b
-        </code>
-        .
+        Pick two or three articles on your Shelf: press Compare, tick the
+        articles, then open them side by side.
       </p>
-      <InternalLink
-        className={cn(
-          "mt-6 inline-block font-mono text-[11px] tracking-[0.16em] uppercase",
-          "text-brand hover:text-foreground no-underline transition-colors"
-        )}
-        href={articlesHref}
-      >
-        Browse all articles →
-      </InternalLink>
+      <div className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-1">
+        <InternalLink
+          className={cn(
+            "font-mono text-[11px] tracking-[0.16em] uppercase",
+            "text-brand hover:text-foreground py-3 no-underline transition-colors"
+          )}
+          href={shelfHref}
+        >
+          Go to your Shelf →
+        </InternalLink>
+        <InternalLink
+          className={cn(
+            "font-mono text-[11px] tracking-[0.16em] uppercase",
+            "text-brand hover:text-foreground py-3 no-underline transition-colors"
+          )}
+          href={articlesHref}
+        >
+          Browse all articles →
+        </InternalLink>
+      </div>
     </div>
   );
 }

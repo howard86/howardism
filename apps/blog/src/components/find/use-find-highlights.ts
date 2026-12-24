@@ -12,6 +12,12 @@ const HIGHLIGHT_ACTIVE = "article-find-active";
 const BODY_SELECTOR = "[data-article-body]";
 const MIN_QUERY_LENGTH = 2;
 
+function prefersReducedMotion(): boolean {
+  return (
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+  );
+}
+
 // Injected at runtime rather than living in globals.css: Turbopack's build-time
 // CSS parser does not recognise the `::highlight()` pseudo-element and drops the
 // rules. Browsers parse them fine, so we add them to <head> on first use.
@@ -107,7 +113,7 @@ const getServerSnapshot = () => NO_MATCHES;
 function showMatch(range: Range): void {
   range.startContainer.parentElement?.scrollIntoView({
     block: "center",
-    behavior: "smooth",
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
   });
 }
 

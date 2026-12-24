@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
 import {
   act,
   cleanup,
@@ -15,6 +23,7 @@ import { ShelfStats } from "@/app/(blog)/shelf/shelf-stats";
 import { ShelfTabs } from "@/app/(blog)/shelf/shelf-tabs";
 import {
   clearReadingData,
+  getHistory,
   recordProgress,
   resetReadingStoreCache,
 } from "@/lib/reading-store";
@@ -88,6 +97,7 @@ beforeEach(() => {
 
 const HISTORY_KEY = "howardism:reading-history";
 const SAVED_KEY = "howardism:reading-saved";
+const CLEAR_KEY = "howardism:reading-cleared";
 const ROW_TITLE = /Alpha Article/iu;
 const BETA_TITLE = /Beta Article/iu;
 const GAMMA_TITLE = /Gamma Article/iu;
@@ -98,6 +108,7 @@ const TOMBSTONE = /no longer available/iu;
 const ARCHIVED_TAG = /archived/iu;
 const REMOVE_ALPHA = /remove alpha article from shelf/iu;
 const DISMISS_GHOST = /dismiss ghost-slug/iu;
+const REMOVED_NOTICE = /removed “Alpha Article” from your reading history/iu;
 const PROGRESS_SORT = /^progress$/iu;
 const BROWSE_LINK = /browse all articles/iu;
 const AGENT_SYSTEMS_CHIP = /agent systems/iu;
@@ -109,6 +120,11 @@ const SAVED_TAB = /^saved/iu;
 const CONTINUE_READING = /continue reading/iu;
 const RETRY = /try again/iu;
 const LOAD_ERROR = /could not load your shelf/iu;
+const VIEW_BOOKS = /books/iu;
+const HISTORY_SHELF = /reading history/iu;
+const SAVED_SHELF = /saved articles/iu;
+const COMPARE_ALPHA = /select alpha article to compare/iu;
+const DISMISS_UNDO = /^dismiss$/iu;
 const agent = createAgent();
 
 function seedHistory(
@@ -336,8 +352,263 @@ describe("ShelfTabs history tab", () => {
     );
     fireEvent.click(remove);
 
-    await waitFor(() => expect(screen.queryByText(ROW_TITLE)).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: ROW_TITLE })).toBeNull()
+    );
     expect(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]")).toEqual([]);
+  });
+
+  it("offers an undo that puts the removed read back", async () => {
+    const seeded = [
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4, ageMs: 3_600_000 },
+    ];
+    seedHistory(seeded);
+    const seededStored = localStorage.getItem(HISTORY_KEY);
+    render(<ShelfTabs />);
+
+    const remove = await waitFor(() =>
+      screen.getByRole("button", { name: REMOVE_ALPHA })
+    );
+    fireEvent.click(remove);
+
+    const status = await screen.findByText(REMOVED_NOTICE);
+    expect(status.getAttribute("role")).toBe("status");
+    expect(screen.getByRole("button", { name: "Undo" })).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(screen.queryByText(ROW_TITLE)).not.toBeNull());
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(localStorage.getItem(HISTORY_KEY)).toBe(seededStored);
+  });
+
+  it("keeps the empty shelf and the undo together after removing the only read", async () => {
+    seedHistory([{ slug: "alpha", pct: 0.6 }]);
+    render(<ShelfTabs />);
+
+    const remove = await waitFor(() =>
+      screen.getByRole("button", { name: REMOVE_ALPHA })
+    );
+    fireEvent.click(remove);
+
+    expect(await screen.findByText(EMPTY_STATE)).not.toBeNull();
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    expect(screen.getByText(REMOVED_NOTICE)).not.toBeNull();
+    fireEvent.click(undo);
+
+    await waitFor(() => expect(screen.queryByText(ROW_TITLE)).not.toBeNull());
+    expect(screen.queryByText(EMPTY_STATE)).toBeNull();
+  });
+
+  it("drops the undo when reading data is cleared", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4, ageMs: 3_600_000 },
+    ]);
+    render(
+      <>
+        <ClearReadingData />
+        <ShelfTabs />
+      </>
+    );
+
+    const remove = await waitFor(() =>
+      screen.getByRole("button", { name: REMOVE_ALPHA })
+    );
+    fireEvent.click(remove);
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    expect(undo).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: CLEAR_DATA }));
+    fireEvent.click(screen.getByRole("button", { name: CONFIRM_CLEAR }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
+    );
+    expect(screen.getByText(EMPTY_STATE)).not.toBeNull();
+  });
+
+  it("drops the undo when another tab clears the reading data", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4, ageMs: 3_600_000 },
+    ]);
+    render(<ShelfTabs />);
+
+    const remove = await waitFor(() =>
+      screen.getByRole("button", { name: REMOVE_ALPHA })
+    );
+    fireEvent.click(remove);
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    expect(undo).not.toBeNull();
+
+    // Another tab ran "Clear reading data": its storage event lands here.
+    act(() => {
+      localStorage.removeItem(HISTORY_KEY);
+      localStorage.setItem(CLEAR_KEY, `${Date.now()}:other-tab`);
+      window.dispatchEvent(new StorageEvent("storage", { key: CLEAR_KEY }));
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
+    );
+  });
+
+  it("refuses an undo when another tab cleared without a storage event", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4, ageMs: 3_600_000 },
+    ]);
+    render(<ShelfTabs />);
+
+    const remove = await waitFor(() =>
+      screen.getByRole("button", { name: REMOVE_ALPHA })
+    );
+    fireEvent.click(remove);
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    expect(undo).not.toBeNull();
+
+    // The other tab's clear marker changes with no event for this tab.
+    localStorage.removeItem(HISTORY_KEY);
+    localStorage.setItem(CLEAR_KEY, `${Date.now()}:quiet-clear`);
+
+    fireEvent.click(undo);
+
+    // The undo is refused: the stored history stays as the other tab's clear
+    // left it (the key removed outright), so nothing was written back.
+    expect(localStorage.getItem(HISTORY_KEY)).toBeNull();
+  });
+
+  it("focuses the Undo button when the notice appears and the shelf after undo or dismiss", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4, ageMs: 3_600_000 },
+    ]);
+    render(<ShelfTabs />);
+
+    const remove = await waitFor(() =>
+      screen.getByRole("button", { name: REMOVE_ALPHA })
+    );
+    fireEvent.click(remove);
+
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    expect(document.activeElement).toBe(undo);
+    expect(
+      screen
+        .getByText(REMOVED_NOTICE)
+        .closest("div")
+        ?.parentElement?.querySelector("button[aria-describedby]")
+    ).not.toBeNull();
+    // The accessible description of the Undo button names the removed read.
+    const describedBy = undo.getAttribute("aria-describedby");
+    expect(describedBy).not.toBeNull();
+    const paragraph = document.getElementById(describedBy ?? "");
+    expect(paragraph?.textContent).toContain("Alpha Article");
+
+    // Focusing the wrapper must not scroll the page (preventScroll).
+    const focusSpy = spyOn(HTMLElement.prototype, "focus");
+    try {
+      fireEvent.click(undo);
+      await waitFor(() => expect(screen.queryByText(ROW_TITLE)).not.toBeNull());
+      expect(document.activeElement).not.toBe(document.body);
+      expect(
+        focusSpy.mock.calls.some(
+          (call) =>
+            (call[0] as FocusOptions | undefined)?.preventScroll === true
+        )
+      ).toBe(true);
+      // The focus target is the named shelf group, not a nameless div.
+      expect(document.activeElement).toBe(
+        screen.getByRole("region", { name: "Your shelf" })
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: REMOVE_ALPHA }));
+      const dismiss = await screen.findByRole("button", {
+        name: DISMISS_UNDO,
+      });
+      fireEvent.click(dismiss);
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
+      );
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(
+        screen.getByRole("region", { name: "Your shelf" })
+      );
+      // Dismiss leaves the removed read out of the stored history.
+      expect(getHistory().map((entry) => entry.slug)).not.toContain("alpha");
+      expect(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]")).toEqual(
+        getHistory()
+      );
+    } finally {
+      focusSpy.mockRestore();
+    }
+  });
+
+  it("does not offer an undo for a read the reader reopened", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4, ageMs: 3_600_000 },
+    ]);
+    render(<ShelfTabs />);
+
+    const remove = await waitFor(() =>
+      screen.getByRole("button", { name: REMOVE_ALPHA })
+    );
+    fireEvent.click(remove);
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    expect(undo).not.toBeNull();
+
+    // The reader reopens the article, so the removed slug is back in history.
+    act(() => recordProgress("alpha", 0.7));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
+    );
+    expect(getHistory()[0]?.slug).toBe("alpha");
+    expect(getHistory()[0]?.pct).toBe(0.7);
+  });
+
+  it("withdraws the undo for good when another tab re-adds the removed slug", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4, ageMs: 3_600_000 },
+    ]);
+    render(<ShelfTabs />);
+
+    const remove = await waitFor(() =>
+      screen.getByRole("button", { name: REMOVE_ALPHA })
+    );
+    fireEvent.click(remove);
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    expect(undo).not.toBeNull();
+
+    // Another tab re-adds the removed read to the stored history.
+    act(() => {
+      localStorage.setItem(
+        HISTORY_KEY,
+        JSON.stringify([
+          { slug: "alpha", pct: 0.7, lastReadAt: 2, firstReadAt: 1 },
+          { slug: "beta", pct: 0.4, lastReadAt: 1, firstReadAt: 1 },
+        ])
+      );
+      window.dispatchEvent(new StorageEvent("storage", { key: HISTORY_KEY }));
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
+    );
+
+    // The withdrawal is permanent: remove the re-added read the same way and
+    // the old notice must not come back with its stale entry.
+    act(() => {
+      localStorage.setItem(
+        HISTORY_KEY,
+        JSON.stringify([
+          { slug: "beta", pct: 0.4, lastReadAt: 1, firstReadAt: 1 },
+        ])
+      );
+      window.dispatchEvent(new StorageEvent("storage", { key: HISTORY_KEY }));
+    });
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
   it("keeps a selection until its article disappears from both lists", async () => {
@@ -353,7 +624,7 @@ describe("ShelfTabs history tab", () => {
       screen.getByRole("checkbox", {
         name: `Select ${title} Article to compare`,
       });
-    fireEvent.click(await screen.findByRole("button", { name: "Select" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Compare" }));
     fireEvent.click(checkbox("Alpha"));
     fireEvent.click(checkbox("Beta"));
     fireEvent.click(checkbox("Gamma"));
@@ -393,6 +664,14 @@ describe("ShelfTabs history tab", () => {
     expect(
       screen.getByRole("link", { name: GAMMA_TITLE }).getAttribute("href")
     ).toBe("/articles/gamma");
+  });
+
+  it("offers no continue-reading card for a read past the resume offer", async () => {
+    seedHistory([{ slug: "alpha", pct: 0.93 }]);
+    render(<ContinueReading />);
+
+    await waitFor(() => expect(fetchManifest).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("region", { name: CONTINUE_READING })).toBeNull();
   });
 
   it("renders a dismissible tombstone for a slug that no longer resolves", async () => {
@@ -484,5 +763,110 @@ describe("ShelfTabs history tab", () => {
     await waitFor(() =>
       expect(screen.getByText(FILTERED_EMPTY)).not.toBeNull()
     );
+  });
+});
+
+describe("ShelfTabs books view", () => {
+  it("replaces the history rows with books when the view is Books", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4 },
+      { slug: "gamma", pct: 0.5 },
+    ]);
+    render(<ShelfTabs />);
+    await screen.findByRole("link", { name: ROW_TITLE });
+
+    fireEvent.click(screen.getByRole("radio", { name: VIEW_BOOKS }));
+
+    const shelf = await screen.findByRole("list", { name: HISTORY_SHELF });
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(3);
+    expect(
+      screen.getByRole("link", { name: ROW_TITLE }).getAttribute("href")
+    ).toBe("/articles/alpha");
+    expect(
+      screen.getByRole("link", { name: BETA_TITLE }).getAttribute("href")
+    ).toBe("/articles/beta");
+    expect(
+      screen.getByRole("link", { name: GAMMA_TITLE }).getAttribute("href")
+    ).toBe("/articles/gamma");
+    expect(shelf.querySelectorAll("a")).toHaveLength(3);
+    expect(links[0]?.closest("li")?.parentElement).toBe(shelf);
+  });
+
+  it("shows the saved articles as books on the Saved tab", async () => {
+    seedSaved(["alpha", "beta"]);
+    seedHistory([{ slug: "alpha", pct: 0.6 }]);
+    render(<ShelfTabs />);
+    fireEvent.click(await screen.findByRole("tab", { name: SAVED_TAB }));
+
+    fireEvent.click(screen.getByRole("radio", { name: VIEW_BOOKS }));
+
+    expect(
+      await screen.findByRole("list", { name: SAVED_SHELF })
+    ).not.toBeNull();
+    expect(
+      screen.getByRole("link", { name: ROW_TITLE }).getAttribute("href")
+    ).toBe("/articles/alpha");
+    expect(
+      screen.getByRole("link", { name: BETA_TITLE }).getAttribute("href")
+    ).toBe("/articles/beta");
+  });
+
+  it("pressing Compare returns to the rows even in Books view", async () => {
+    seedHistory([{ slug: "alpha", pct: 0.6 }]);
+    render(<ShelfTabs />);
+    await screen.findByRole("link", { name: ROW_TITLE });
+
+    fireEvent.click(screen.getByRole("radio", { name: VIEW_BOOKS }));
+    await screen.findByRole("list", { name: HISTORY_SHELF });
+
+    fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("checkbox", { name: COMPARE_ALPHA })
+      ).not.toBeNull()
+    );
+    expect(screen.queryByRole("list", { name: HISTORY_SHELF })).toBeNull();
+  });
+
+  it("names the unavailable history entries under the books", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "ghost-slug", pct: 0.7 },
+    ]);
+    render(<ShelfTabs />);
+    await screen.findByRole("link", { name: ROW_TITLE });
+
+    fireEvent.click(screen.getByRole("radio", { name: VIEW_BOOKS }));
+    await screen.findByRole("list", { name: HISTORY_SHELF });
+
+    await screen.findByText("1 unavailable article is listed there.", {
+      exact: false,
+    });
+  });
+
+  it("leaves Books view and restores the checkboxes when Compare is chosen again", async () => {
+    seedHistory([
+      { slug: "alpha", pct: 0.6 },
+      { slug: "beta", pct: 0.4 },
+    ]);
+    render(<ShelfTabs />);
+    await screen.findByRole("link", { name: ROW_TITLE });
+
+    fireEvent.click(screen.getByRole("radio", { name: VIEW_BOOKS }));
+    await screen.findByRole("list", { name: HISTORY_SHELF });
+
+    fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("checkbox", { name: COMPARE_ALPHA })
+      ).not.toBeNull()
+    );
+
+    fireEvent.click(screen.getByRole("radio", { name: VIEW_BOOKS }));
+    await screen.findByRole("list", { name: HISTORY_SHELF });
+    expect(screen.queryByRole("checkbox", { name: COMPARE_ALPHA })).toBeNull();
   });
 });

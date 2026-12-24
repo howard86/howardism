@@ -8,14 +8,22 @@ export default function NotFound() {
         404
       </h1>
       <p className="font-body text-muted-foreground mt-4 max-w-prose">
-        That article does not exist. It may have been renamed or moved.
+        This page does not exist. It may have been renamed or moved.
       </p>
-      <InternalLink
-        className="text-primary mt-8 text-sm font-medium underline-offset-4 hover:underline"
-        href="/articles"
-      >
-        Back to the index
-      </InternalLink>
+      <div className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-medium">
+        <InternalLink
+          className="text-primary underline-offset-4 hover:underline"
+          href="/articles"
+        >
+          Browse all articles
+        </InternalLink>
+        <InternalLink
+          className="text-primary underline-offset-4 hover:underline"
+          href="/"
+        >
+          Go to the homepage
+        </InternalLink>
+      </div>
     </Container>
   );
 }

@@ -11,6 +11,8 @@ import type { ArticleEntity } from "../articles/service";
 import { buildPageMetadata } from "../shared-metadata";
 import { ArchiveDownload, ArchiveDownloadStatus } from "./archives-links";
 import { EditionStatus } from "./edition-status";
+import { IssueVolumes } from "./issue-volumes";
+import { OlderIssue } from "./older-issue";
 import type { ArchiveRelease } from "./release-archive";
 
 const DESCRIPTION = "Browse the articles published or revised in each release.";
@@ -195,6 +197,7 @@ export function ArchiveIndex({
       title="Release archive"
       width="index"
     >
+      <IssueVolumes entities={entities} releases={releases} />
       {releases.length === 0 && (
         <p className="text-muted-foreground mt-9">
           No releases are available yet.
@@ -202,8 +205,9 @@ export function ArchiveIndex({
       )}
       {recent.map((release) => (
         <section
-          className="border-border mt-9 border-t pt-5 first-of-type:mt-0"
+          className="border-border target:bg-secondary mt-9 scroll-mt-20 border-t pt-5 first-of-type:mt-0"
           data-release-number={release.no}
+          id={`issue-${release.no}`}
           key={release.no}
         >
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
@@ -227,25 +231,30 @@ export function ArchiveIndex({
           <ul className="border-border border-b">
             {older.map((release) => (
               <li
-                className="border-border border-t py-4"
+                className="border-border target:bg-secondary scroll-mt-20 border-t py-4"
                 data-release-number={release.no}
+                id={`issue-${release.no}`}
                 key={release.no}
               >
-                <details className="group">
-                  <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-4 gap-y-2 py-2 hover:underline [&::-webkit-details-marker]:hidden">
-                    <span className="font-display text-xl">
-                      <span
-                        aria-hidden="true"
-                        className="mr-2 inline-block group-open:rotate-90"
-                      >
-                        ▸
+                <OlderIssue
+                  id={`issue-${release.no}`}
+                  summary={
+                    <>
+                      <span className="font-display text-xl">
+                        <span
+                          aria-hidden="true"
+                          className="mr-2 inline-block group-open:rotate-90"
+                        >
+                          ▸
+                        </span>
+                        Issue {release.no}
                       </span>
-                      Issue {release.no}
-                    </span>
-                    <ReleaseSummary release={release} />
-                  </summary>
+                      <ReleaseSummary release={release} />
+                    </>
+                  }
+                >
                   <ReleaseContents entities={entities} release={release} />
-                </details>
+                </OlderIssue>
               </li>
             ))}
           </ul>

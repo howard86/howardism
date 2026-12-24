@@ -1,5 +1,6 @@
 import { SITE_NAME } from "@/app/constants";
 import { DomainDot } from "@/components/howardism/domain-dot";
+import { InternalLink } from "@/components/internal-link";
 import JsonLd from "@/components/json-ld";
 import { env } from "@/config/env";
 import { formatDateShort } from "@/utils/time";
@@ -177,20 +178,37 @@ export default async function Home() {
       }))
     : undefined;
 
+  const introLinks = (
+    <div className="text-foreground mt-4 flex flex-wrap gap-x-6 text-sm font-medium underline-offset-4">
+      <InternalLink className="py-3 underline" href="/showreel">
+        Watch the 30-second showreel →
+      </InternalLink>
+      <InternalLink className="py-3 underline" href="/archive">
+        Release archive →
+      </InternalLink>
+    </div>
+  );
+
   const intro = latest ? (
-    <p className="font-body text-muted-foreground mt-6 max-w-[760px] text-[clamp(16px,2.2vw,18.5px)] leading-[1.55]">
-      Working notes on interaction-era AI, kept publicly. A release lands when a
-      batch of sources is finished. Most of the work is revision: each source
-      adds about one note and rewrites a dozen that it touches.
-    </p>
+    <>
+      <p className="font-body text-muted-foreground mt-6 max-w-[760px] text-[clamp(16px,2.2vw,18.5px)] leading-[1.55]">
+        Working notes on interaction-era AI, kept publicly. A release lands when
+        a batch of sources is finished. Most of the work is revision: each
+        source adds about one note and rewrites a dozen that it touches.
+      </p>
+      {introLinks}
+    </>
   ) : (
-    <p className="font-body text-muted-foreground mt-6 max-w-[760px] text-[clamp(16px,2.2vw,18.5px)] leading-[1.55]">
-      Working notes on interaction-era AI, kept publicly. Each plate is a
-      domain; each domain carries its brightest notes and the source I&apos;m
-      currently digesting. {total} notes across {sourceCount} sources
-      {newestDate ? `, last filed ${formatDateShort(newestDate)}` : ""}. Updated
-      whenever a batch finishes — not on a schedule.
-    </p>
+    <>
+      <p className="font-body text-muted-foreground mt-6 max-w-[760px] text-[clamp(16px,2.2vw,18.5px)] leading-[1.55]">
+        Working notes on interaction-era AI, kept publicly. Each plate is a
+        domain; each domain carries its brightest notes and the source I&apos;m
+        currently digesting. {total} notes across {sourceCount} sources
+        {newestDate ? `, last filed ${formatDateShort(newestDate)}` : ""}.
+        Updated whenever a batch finishes — not on a schedule.
+      </p>
+      {introLinks}
+    </>
   );
 
   const figures = latest ? (

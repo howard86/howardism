@@ -183,6 +183,25 @@ export function resetReadingStoreCache(): void {
   savedSlugSetCache = null;
 }
 
+function readStoredHistory(): readonly ReadingEntry[] {
+  const raw = localStorage.getItem(HISTORY_KEY);
+  if (!raw) {
+    return EMPTY_HISTORY;
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return EMPTY_HISTORY;
+    }
+    return parsed.flatMap((value: unknown) => {
+      const entry = parseReadingEntry(value);
+      return entry ? [entry] : [];
+    });
+  } catch {
+    return EMPTY_HISTORY;
+  }
+}
+
 /**
  * Reading history, most-recent-first. Returns `[]` when storage is
  * unavailable (private browsing) or the stored value is missing/corrupt.
@@ -192,20 +211,7 @@ export function getHistory(): readonly ReadingEntry[] {
     return historyCache;
   }
   try {
-    const raw = localStorage.getItem(HISTORY_KEY);
-    if (!raw) {
-      historyCache = EMPTY_HISTORY;
-      return historyCache;
-    }
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      historyCache = EMPTY_HISTORY;
-      return historyCache;
-    }
-    historyCache = parsed.flatMap((value: unknown) => {
-      const entry = parseReadingEntry(value);
-      return entry ? [entry] : [];
-    });
+    historyCache = readStoredHistory();
   } catch {
     historyCache = EMPTY_HISTORY;
   }
@@ -425,21 +431,87 @@ export function recordProgress(slug: string, pct: number): void {
   notifyReadingStore();
 }
 
+/** What `removeFromHistory` took away: enough to put it back. */
+export interface RemovedReading {
+  entry: ReadingEntry;
+  /** The raw stored resume position for the slug, or null when there was none. */
+  resume: string | null;
+}
+
 /**
  * Forget a single read: drop it from the history index and delete its per-slug
  * resume state. Backs both the per-row "remove" control and the "dismiss" on a
  * no-longer-available tombstone. Storage errors are silently ignored.
+ *
+ * Returns what was taken away — the history entry and its raw stored resume
+ * position (or `null` for an unknown slug) — so the caller can offer an undo.
  */
-export function removeFromHistory(slug: string): void {
-  const next = getHistory().filter((entry) => entry.slug !== slug);
+export function removeFromHistory(slug: string): RemovedReading | null {
+  const history = getHistory();
+  const current = history.find((entry) => entry.slug === slug);
+  const next = history.filter((entry) => entry.slug !== slug);
   historyCache = next;
+  let resume: string | null = null;
   try {
+    resume = localStorage.getItem(perSlugKey(slug));
     localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
     localStorage.removeItem(perSlugKey(slug));
   } catch {
     // ignore storage errors (quota / private mode)
   }
   notifyReadingStore();
+  return current ? { entry: current, resume } : null;
+}
+
+/**
+ * Put back a read that `removeFromHistory` took away, restoring its resume
+ * position when the reader hasn't rewritten it since. A no-op when the slug is
+ * in history again (the reader re-opened the article), so the newer entry wins,
+ * or when the cap pushes the entry back out before it can land: the cut
+ * entries' resume keys are dropped with them, like `recordProgress` does.
+ * Storage errors are silently ignored, like the other writers.
+ */
+export function restoreReading(removed: RemovedReading): void {
+  const { entry, resume } = removed;
+  const previous = getHistory();
+  let current = previous;
+  let canPersist = false;
+  try {
+    // Another tab may have written history before its storage event arrives.
+    current = readStoredHistory();
+    canPersist = true;
+  } catch {
+    // Keep the undo in memory when the stored history cannot be read.
+  }
+  const compareReads = (left: ReadingEntry, right: ReadingEntry) =>
+    right.lastReadAt - left.lastReadAt;
+  const alreadyPresent = current.some((read) => read.slug === entry.slug);
+  const candidates = alreadyPresent
+    ? current
+    : [...current, entry].sort(compareReads);
+  const next = candidates.slice(0, MAX_HISTORY);
+  const restored =
+    !alreadyPresent && next.some((read) => read.slug === entry.slug);
+  historyCache = restored ? next : current;
+  if (restored && canPersist) {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+      for (const dropped of candidates.slice(MAX_HISTORY)) {
+        localStorage.removeItem(perSlugKey(dropped.slug));
+      }
+      if (
+        resume !== null &&
+        localStorage.getItem(perSlugKey(entry.slug)) === null
+      ) {
+        localStorage.setItem(perSlugKey(entry.slug), resume);
+      }
+    } catch {
+      // ignore storage errors (quota / private mode)
+    }
+  }
+  if (historyCache !== previous) {
+    notifyReadingStore();
+  }
 }
 
 /* ── save-for-later (deliberate, uncapped, separate from history) ── */

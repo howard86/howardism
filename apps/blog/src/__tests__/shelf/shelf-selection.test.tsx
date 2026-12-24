@@ -84,7 +84,7 @@ const checkbox = (title: string) =>
 
 /** Enter compare mode via the controls-bar toggle (off by default). */
 async function enterCompareMode(): Promise<void> {
-  fireEvent.click(await screen.findByRole("button", { name: "Select" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Compare" }));
 }
 
 afterEach(() => {
@@ -97,6 +97,21 @@ afterEach(() => {
 });
 
 describe("Shelf compare selection", () => {
+  it("shows the prompt and a disabled Compare button with nothing ticked", async () => {
+    seedHistory(["a", "b"]);
+    render(<ShelfTabs />);
+    await screen.findByRole("link", { name: ALPHA_LINK });
+
+    await enterCompareMode();
+
+    expect(
+      screen.getByText("Tick two or three articles to compare")
+    ).not.toBeNull();
+    const compare = screen.getByRole("button", { name: COMPARE_BUTTON });
+    expect(compare.hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+  });
+
   it("only shows checkboxes while compare mode is on, clearing on exit", async () => {
     seedHistory(["a"]);
     render(<ShelfTabs />);
@@ -107,6 +122,11 @@ describe("Shelf compare selection", () => {
     await enterCompareMode();
     fireEvent.click(checkbox("Alpha"));
     expect(screen.getByText(ONE_SELECTED)).not.toBeNull();
+    expect(
+      screen
+        .getByRole("button", { name: "Compare (1) →" })
+        .hasAttribute("disabled")
+    ).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("checkbox")).toBeNull();
