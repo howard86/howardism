@@ -40,16 +40,16 @@ jobs:
           fi
 
           shopt -s inherit_errexit
-          head=$(git rev-parse HEAD^2)
+          branch_head=$(git rev-parse HEAD^2)
           manifest_without_version() { git show "$1:package.json" | jq 'del(.version)'; }
-          head_manifest=$(manifest_without_version "$head")
+          merged_manifest=$(manifest_without_version HEAD)
 
           # Tests count as build inputs because `next build` type-checks them.
           build_inputs_changed_since() {
-            git diff --name-only --no-renames "$1" "$head" -- . \
+            git diff --name-only --no-renames "$1" HEAD -- . \
               ':!docs' ':!README.md' ':!CHANGELOG.md' ':!package.json' ':!.github/workflows'
-            git diff --name-only "$1" "$head" -- .github/workflows/content-integration.yml
-            if [ "$(manifest_without_version "$1")" != "$head_manifest" ]; then echo package.json; fi
+            git diff --name-only "$1" HEAD -- .github/workflows/content-integration.yml
+            if [ "$(manifest_without_version "$1")" != "$merged_manifest" ]; then echo package.json; fi
           }
 
           builds=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/content-integration.yml/runs?status=success&per_page=100" \
@@ -66,6 +66,11 @@ jobs:
             newest=${newest:-"The newest full build, $url, had other versions of:"$'\n'"$changed"}
           done
           echo "$newest"
+          behind=$(build_inputs_changed_since "$branch_head")
+          if [ -n "$behind" ]; then
+            printf '::error title=Branch is behind its base::Do not approve the merge until this check is green.%%0AThe base has newer build files than %s. Rebase the branch, then follow the new run of this check.\n' "$branch_head"
+            exit 1
+          fi
           printf '::error title=No full Pages build::No full Pages build for %s. Do not approve the merge until this check is green.%%0AStart a build and approve its run:%%0Agh workflow run content-integration.yml --ref %q%%0AWhen it passes, run:%%0Agh run rerun %s\n' \
-            "$head" "$HEAD_REF" "$GITHUB_RUN_ID"
+            "$branch_head" "$HEAD_REF" "$GITHUB_RUN_ID"
           exit 1
