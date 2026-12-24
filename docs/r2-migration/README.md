@@ -139,10 +139,7 @@ bun run content:verify-deployment --url https://www.howard86.com --commit "$DEPL
 ```
 
 Check the deployed article and translation routes, graph interaction, and
-search in a browser. If you have separate baseline and candidate HTTPS origins,
-you can also use `content:verify-parity` with probes matched to both exports.
-The historical probes in `docs/r2-migration/parity-probes.json` need review for
-the current article URLs, trailing slashes, and asset paths.
+search in a browser.
 
 ## Cutover
 
