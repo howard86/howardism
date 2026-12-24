@@ -280,6 +280,43 @@ describe("watchPlaces", () => {
     expect(scrollY).toBe(1200);
   });
 
+  test("stops waiting for a late page when the reader takes over", async () => {
+    readThenLeave(
+      "late-taken",
+      `${ORIGIN}/questions/?q=agent#main-content`,
+      1200
+    );
+    pageHeight = 800;
+    await comeBackTo("late-taken", `${ORIGIN}/questions/?q=agent#main-content`);
+
+    window.dispatchEvent(new Event("wheel"));
+    pageHeight = 6000;
+    await nextFrame();
+    await nextFrame();
+
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  test("still comes back when the site bar's height has come back", async () => {
+    readThenLeave("bar-shown", `${ORIGIN}/archive/#issue-5`, 1200);
+    pageHeight = 5964;
+
+    await comeBackTo("bar-shown", `${ORIGIN}/archive/#issue-5`);
+
+    expect(scrollY).toBe(1200);
+  });
+
+  test("does not pull the reader back when the second is over", async () => {
+    readThenLeave("left-alone", `${ORIGIN}/archive/#issue-5`, 1200);
+    await comeBackTo("left-alone", `${ORIGIN}/archive/#issue-5`);
+
+    window.dispatchEvent(new Event("wheel"));
+    scrollY = 640;
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+
+    expect(scrollY).toBe(640);
+  });
+
   test("gives the place up when the layout changes while it is held", async () => {
     readThenLeave("changed", `${ORIGIN}/archive/#issue-5`, 1200);
     await comeBackTo("changed", `${ORIGIN}/archive/#issue-5`);
