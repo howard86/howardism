@@ -234,14 +234,86 @@ describe("watchPlaces", () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
-  test("leaves the page alone when it comes back with another layout", async () => {
-    readThenLeave("other-layout", `${ORIGIN}/archive/#issue-5`, 1200);
+  test("leaves the page alone when it comes back shorter", async () => {
+    readThenLeave("shorter", `${ORIGIN}/archive/#issue-5`, 1200);
     // An issue that was open then is folded now.
     pageHeight = 4800;
 
-    await comeBackTo("other-layout", `${ORIGIN}/archive/#issue-5`);
+    await comeBackTo("shorter", `${ORIGIN}/archive/#issue-5`);
+    scrollPageTo(640);
 
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  test("leaves the page alone when it comes back taller", async () => {
+    readThenLeave("taller", `${ORIGIN}/archive/#issue-5`, 1200);
+    pageHeight = 7200;
+
+    await comeBackTo("taller", `${ORIGIN}/archive/#issue-5`);
+    // Back to the old height, but the place was already given up.
+    pageHeight = 6000;
+    scrollPageTo(640);
+
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  test("takes a difference just past the site bar's height for another layout", async () => {
+    readThenLeave("just-past", `${ORIGIN}/archive/#issue-5`, 1200);
+    pageHeight = 6100;
+
+    await comeBackTo("just-past", `${ORIGIN}/archive/#issue-5`);
+
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  test("comes back once a page that fills in late has its height", async () => {
+    readThenLeave("late", `${ORIGIN}/questions/?q=agent#main-content`, 1200);
+    // The list is not there yet.
+    pageHeight = 800;
+    await comeBackTo("late", `${ORIGIN}/questions/?q=agent#main-content`);
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    pageHeight = 6000;
+    await nextFrame();
+    await nextFrame();
+
+    expect(scrollY).toBe(1200);
+  });
+
+  test("gives the place up when the layout changes while it is held", async () => {
+    readThenLeave("changed", `${ORIGIN}/archive/#issue-5`, 1200);
+    await comeBackTo("changed", `${ORIGIN}/archive/#issue-5`);
+
+    pageHeight = 7200;
+    scrollPageTo(640);
+
+    expect(scrollY).toBe(640);
+  });
+
+  test("puts the page right once more when the second is over", async () => {
+    readThenLeave("last-word", `${ORIGIN}/archive/#issue-5`, 1200);
+    await comeBackTo("last-word", `${ORIGIN}/archive/#issue-5`);
+
+    // Moved without a scroll event to answer.
+    scrollY = 640;
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+
+    expect(scrollY).toBe(1200);
+  });
+
+  test("lets go even when the reader's action is kept from spreading", async () => {
+    readThenLeave("kept", `${ORIGIN}/archive/#issue-5`, 1200);
+    await comeBackTo("kept", `${ORIGIN}/archive/#issue-5`);
+    const button = document.createElement("button");
+    button.addEventListener("pointerdown", (event) => event.stopPropagation());
+    document.body.append(button);
+    try {
+      button.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      scrollPageTo(640);
+      expect(scrollY).toBe(640);
+    } finally {
+      button.remove();
+    }
   });
 
   test("still comes back when only the site bar's height has gone", async () => {

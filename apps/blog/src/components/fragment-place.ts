@@ -72,10 +72,19 @@ function notePlace() {
  * had time to finish.
  */
 function hold(place: Place) {
+  let frame = 0;
   const keep = () => {
-    if (Math.abs(pageHeight() - place.height) > SAME_LAYOUT_PX) {
+    const grown = pageHeight() - place.height;
+    if (grown > SAME_LAYOUT_PX) {
       // Not the page as it was left: the place would point somewhere else.
       stop();
+      return;
+    }
+    if (grown < -SAME_LAYOUT_PX) {
+      // Shorter: a list that is still arriving, or a part now folded. Look
+      // again at the next frame; a folded part just runs the time out.
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(keep);
       return;
     }
     if (Math.abs(window.scrollY - place.top) > 1) {
@@ -100,7 +109,7 @@ function hold(place: Place) {
     release?.();
   }, HOLD_MS);
   // The page being returned to is on screen by the next frame.
-  const frame = requestAnimationFrame(keep);
+  frame = requestAnimationFrame(keep);
   release = stop;
 }
 

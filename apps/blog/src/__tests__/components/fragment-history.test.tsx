@@ -30,6 +30,87 @@ function followFragment(hash: string) {
   window.dispatchEvent(new Event("hashchange"));
 }
 
+describe("FragmentHistory and the place the reader left", () => {
+  const scrollYBefore = Object.getOwnPropertyDescriptor(window, "scrollY");
+  let scrollY = 0;
+  let navigation = new EventTarget() as EventTarget & {
+    currentEntry: { key: string; url: string } | null;
+  };
+  let scrollTo = spyOn(window, "scrollTo");
+
+  function move(type: string, key: string, url: string) {
+    const from = navigation.currentEntry;
+    navigation.currentEntry = { key, url };
+    setURL(url);
+    navigation.dispatchEvent(
+      Object.assign(new Event("currententrychange"), {
+        from,
+        navigationType: type,
+      })
+    );
+  }
+
+  /** A fragment entry, scrolled on, left for another page, come back to. */
+  async function readLeaveAndComeBack(key: string) {
+    move("push", key, "http://localhost/archive/#issue-5");
+    scrollY = 1200;
+    window.dispatchEvent(new Event("scroll"));
+    move("push", `${key}-next`, "http://localhost/articles/some-note/");
+    scrollY = 0;
+    move("traverse", key, "http://localhost/archive/#issue-5");
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve());
+    });
+  }
+
+  beforeEach(() => {
+    scrollY = 0;
+    navigation = Object.assign(new EventTarget(), { currentEntry: null });
+    Object.defineProperty(window, "navigation", {
+      configurable: true,
+      get: () => navigation,
+    });
+    Object.defineProperty(window, "scrollY", {
+      configurable: true,
+      get: () => scrollY,
+    });
+    scrollTo = spyOn(window, "scrollTo").mockImplementation(((
+      options: ScrollToOptions
+    ) => {
+      scrollY = options.top ?? scrollY;
+    }) as typeof window.scrollTo);
+  });
+
+  afterEach(() => {
+    // Ends a hold that is still running.
+    window.dispatchEvent(new Event("wheel"));
+    scrollTo.mockRestore();
+    Reflect.deleteProperty(window, "navigation");
+    if (scrollYBefore) {
+      Object.defineProperty(window, "scrollY", scrollYBefore);
+    } else {
+      Reflect.deleteProperty(window, "scrollY");
+    }
+  });
+
+  test("brings the reader back there while it is on the page", async () => {
+    render(<FragmentHistory />);
+
+    await readLeaveAndComeBack("mounted");
+
+    expect(scrollY).toBe(1200);
+  });
+
+  test("leaves the page alone once it is off the page", async () => {
+    render(<FragmentHistory />);
+    cleanup();
+
+    await readLeaveAndComeBack("unmounted");
+
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+});
+
 describe("FragmentHistory", () => {
   test("gives a jump's entry the state the router wrote for the page", () => {
     window.history.replaceState(ROUTER_STATE, "");
