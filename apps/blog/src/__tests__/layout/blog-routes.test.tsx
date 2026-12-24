@@ -33,6 +33,7 @@ import Showreel from "@/app/(blog)/showreel/page";
 import AppRouteError from "@/app/error";
 import AppNotFound from "@/app/not-found";
 import { useArticleNav } from "@/components/article-nav-context";
+import { FragmentHistory } from "@/components/fragment-history";
 import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
 import { resetReadingStoreCache } from "@/lib/reading-store";
 import { resetShelfManifestCache } from "@/lib/shelf-manifest";
@@ -64,9 +65,14 @@ afterEach(() => {
   resetShelfManifestCache();
 });
 
-/** Mounts a route inside the providers the (blog) root layout supplies. */
+/** Mounts a route with the client components the (blog) root layout supplies. */
 function mount(page: ReactNode) {
-  return render(<TweaksProvider>{page}</TweaksProvider>);
+  return render(
+    <>
+      <FragmentHistory />
+      <TweaksProvider>{page}</TweaksProvider>
+    </>
+  );
 }
 
 /** Shows the article nav a client render sees without any provider. */

@@ -159,6 +159,49 @@ describe("reading-store", () => {
     expect(getHistory()).toEqual(newer);
   });
 
+  it("merges an undo with another tab's writes before the storage event arrives", () => {
+    recordProgress("alpha", 0.4);
+    const removed = removeFromHistory("alpha");
+    if (removed === null) {
+      throw new Error("alpha should have been removed");
+    }
+    const newer = {
+      slug: "beta",
+      pct: 0.7,
+      lastReadAt: removed.entry.lastReadAt + 1,
+      firstReadAt: removed.entry.lastReadAt + 1,
+    };
+    localStorage.setItem(HISTORY_KEY, JSON.stringify([newer]));
+
+    restoreReading(removed);
+
+    expect(getHistory()).toEqual([newer, removed.entry]);
+    expect(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]")).toEqual([
+      newer,
+      removed.entry,
+    ]);
+  });
+
+  it("preserves a newer read of the removed article before the storage event arrives", () => {
+    recordProgress("alpha", 0.4);
+    const removed = removeFromHistory("alpha");
+    if (removed === null) {
+      throw new Error("alpha should have been removed");
+    }
+    const newer = {
+      ...removed.entry,
+      pct: 0.9,
+      lastReadAt: removed.entry.lastReadAt + 1,
+    };
+    const stored = JSON.stringify([newer]);
+    localStorage.setItem(HISTORY_KEY, stored);
+
+    restoreReading(removed);
+
+    expect(getHistory()).toEqual([newer]);
+    expect(localStorage.getItem(HISTORY_KEY)).toBe(stored);
+  });
+
   it("drops the undo at the cap instead of writing a read that cannot fit", () => {
     const entries = Array.from({ length: CAP }, (_, index) => ({
       slug: `slug-${index}`,

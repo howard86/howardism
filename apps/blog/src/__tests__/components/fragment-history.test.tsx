@@ -109,6 +109,18 @@ describe("FragmentHistory and the place the reader left", () => {
 
     expect(scrollTo).not.toHaveBeenCalled();
   });
+
+  test("releases an active scroll restoration on unmount", async () => {
+    const { unmount } = render(<FragmentHistory />);
+    await readLeaveAndComeBack("active-at-unmount");
+    expect(scrollY).toBe(1200);
+
+    unmount();
+    scrollY = 640;
+    window.dispatchEvent(new Event("scroll"));
+
+    expect(scrollY).toBe(640);
+  });
 });
 
 describe("FragmentHistory", () => {

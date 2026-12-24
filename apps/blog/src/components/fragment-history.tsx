@@ -62,8 +62,8 @@ function nothing() {
  * Keeps Back working after a jump to a fragment of the current page: a table
  * of contents entry, a heading anchor, the skip link, an issue volume. Those
  * are plain anchors (they must be, for `:target` and `hashchange`). Back then
- * shows the right page, at the place the reader left it. Mounted by each site
- * shell; renders nothing.
+ * shows the right page, at the place the reader left it. The root layout keeps
+ * this mounted while the router replaces the page content.
  */
 export function FragmentHistory() {
   useSyncExternalStore(subscribe, nothing, nothing);

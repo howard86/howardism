@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, JetBrains_Mono, Newsreader } from "next/font/google";
 import type { ChildrenProps } from "react";
 
+import { FragmentHistory } from "@/components/fragment-history";
 import GoogleAnalytics from "@/components/google-analytics";
 import { InitTweaksScript } from "@/components/tweaks/init-tweaks-script";
 import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
@@ -131,6 +132,7 @@ export default function RootLayout({ children }: ChildrenProps) {
         <InitTweaksScript />
       </head>
       <body>
+        <FragmentHistory />
         {isPagesExport ? <OfflineRegistration /> : null}
         <TweaksProvider>
           <div className="fixed inset-0 flex justify-center sm:px-8">

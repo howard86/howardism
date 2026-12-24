@@ -183,6 +183,25 @@ export function resetReadingStoreCache(): void {
   savedSlugSetCache = null;
 }
 
+function readStoredHistory(): readonly ReadingEntry[] {
+  const raw = localStorage.getItem(HISTORY_KEY);
+  if (!raw) {
+    return EMPTY_HISTORY;
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return EMPTY_HISTORY;
+    }
+    return parsed.flatMap((value: unknown) => {
+      const entry = parseReadingEntry(value);
+      return entry ? [entry] : [];
+    });
+  } catch {
+    return EMPTY_HISTORY;
+  }
+}
+
 /**
  * Reading history, most-recent-first. Returns `[]` when storage is
  * unavailable (private browsing) or the stored value is missing/corrupt.
@@ -192,20 +211,7 @@ export function getHistory(): readonly ReadingEntry[] {
     return historyCache;
   }
   try {
-    const raw = localStorage.getItem(HISTORY_KEY);
-    if (!raw) {
-      historyCache = EMPTY_HISTORY;
-      return historyCache;
-    }
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      historyCache = EMPTY_HISTORY;
-      return historyCache;
-    }
-    historyCache = parsed.flatMap((value: unknown) => {
-      const entry = parseReadingEntry(value);
-      return entry ? [entry] : [];
-    });
+    historyCache = readStoredHistory();
   } catch {
     historyCache = EMPTY_HISTORY;
   }
@@ -467,34 +473,45 @@ export function removeFromHistory(slug: string): RemovedReading | null {
  */
 export function restoreReading(removed: RemovedReading): void {
   const { entry, resume } = removed;
-  const current = getHistory();
-  if (current.some((historyEntry) => historyEntry.slug === entry.slug)) {
-    return;
+  const previous = getHistory();
+  let current = previous;
+  let canPersist = false;
+  try {
+    // Another tab may have written history before its storage event arrives.
+    current = readStoredHistory();
+    canPersist = true;
+  } catch {
+    // Keep the undo in memory when the stored history cannot be read.
   }
   const compareReads = (left: ReadingEntry, right: ReadingEntry) =>
     right.lastReadAt - left.lastReadAt;
-  const candidates = [...current, entry].sort(compareReads);
+  const alreadyPresent = current.some((read) => read.slug === entry.slug);
+  const candidates = alreadyPresent
+    ? current
+    : [...current, entry].sort(compareReads);
   const next = candidates.slice(0, MAX_HISTORY);
-  if (!next.some((kept) => kept.slug === entry.slug)) {
-    return;
-  }
-  const evicted = candidates.slice(MAX_HISTORY);
-  historyCache = next;
-  try {
-    for (const dropped of evicted) {
-      localStorage.removeItem(perSlugKey(dropped.slug));
+  const restored =
+    !alreadyPresent && next.some((read) => read.slug === entry.slug);
+  historyCache = restored ? next : current;
+  if (restored && canPersist) {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+      for (const dropped of candidates.slice(MAX_HISTORY)) {
+        localStorage.removeItem(perSlugKey(dropped.slug));
+      }
+      if (
+        resume !== null &&
+        localStorage.getItem(perSlugKey(entry.slug)) === null
+      ) {
+        localStorage.setItem(perSlugKey(entry.slug), resume);
+      }
+    } catch {
+      // ignore storage errors (quota / private mode)
     }
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-    if (
-      resume !== null &&
-      localStorage.getItem(perSlugKey(entry.slug)) === null
-    ) {
-      localStorage.setItem(perSlugKey(entry.slug), resume);
-    }
-  } catch {
-    // ignore storage errors (quota / private mode)
   }
-  notifyReadingStore();
+  if (historyCache !== previous) {
+    notifyReadingStore();
+  }
 }
 
 /* ── save-for-later (deliberate, uncapped, separate from history) ── */

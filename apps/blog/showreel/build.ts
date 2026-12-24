@@ -4,12 +4,13 @@
 //   bun apps/blog/showreel/build.ts --publish  the same, then copy into public/
 // It needs the motion-showreel skill (set SKILL to its directory if it is not
 // at ~/.claude/skills/motion-showreel), Google Chrome and ffmpeg.
-import { mkdirSync, rmSync, statSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { spawnSync, write } from "bun";
 
+import { publishShowreel } from "./publish";
 import { DUR } from "./score";
 
 const skill =
@@ -36,7 +37,8 @@ function attempt(command: string[]) {
 function run(command: string[]) {
   const code = attempt(command);
   if (code !== 0) {
-    process.exit(code ?? 1);
+    process.exitCode = code ?? 1;
+    throw new Error(`${command[0]} failed (exit ${code ?? 1})`);
   }
 }
 
@@ -96,7 +98,7 @@ function browserJob(job: string, ...args: string[]) {
     }
     console.log(`${job} lost its page (try ${n} of ${TRIES})`);
   }
-  process.exit(1);
+  throw new Error(`${job} failed`);
 }
 
 const qa = (file: string, out: string) =>
@@ -176,44 +178,46 @@ qa("out/final.mp4", "qa/final");
 if (process.argv.includes("--publish")) {
   // The web copy: same picture, a little more compression, moov atom first so
   // it starts playing before it has finished downloading.
-  mkdirSync(publicDir, { recursive: true });
-  const web = join(publicDir, "howardism-showreel.mp4");
-  run([
-    "ffmpeg",
-    "-v",
-    "error",
-    "-y",
-    "-i",
-    film,
-    "-c:v",
-    "libx264",
-    "-preset",
-    "slow",
-    "-crf",
-    WEB_CRF,
-    "-pix_fmt",
-    "yuv420p",
-    "-c:a",
-    "aac",
-    "-b:a",
-    "160k",
-    "-movflags",
-    "+faststart",
-    web,
-  ]);
-  qa(web, "qa/web");
-  browserJob("poster", ".", "--size", SIZE, "--poster", "29.4");
-  run([
-    "ffmpeg",
-    "-v",
-    "error",
-    "-y",
-    "-i",
-    "out/poster.png",
-    "-q:v",
-    "4",
-    join(publicDir, "poster.jpg"),
-  ]);
-  const megabytes = (statSync(web).size / 1e6).toFixed(2);
-  console.log(`published ${web} (${megabytes} MB) and poster.jpg`);
+  const bytes = publishShowreel(publicDir, (video, poster) => {
+    run([
+      "ffmpeg",
+      "-v",
+      "error",
+      "-y",
+      "-i",
+      film,
+      "-c:v",
+      "libx264",
+      "-preset",
+      "slow",
+      "-crf",
+      WEB_CRF,
+      "-pix_fmt",
+      "yuv420p",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "160k",
+      "-movflags",
+      "+faststart",
+      video,
+    ]);
+    qa(video, "qa/web");
+    browserJob("poster", ".", "--size", SIZE, "--poster", "29.4");
+    run([
+      "ffmpeg",
+      "-v",
+      "error",
+      "-y",
+      "-i",
+      "out/poster.png",
+      "-q:v",
+      "4",
+      poster,
+    ]);
+  });
+  const megabytes = (bytes / 1e6).toFixed(2);
+  console.log(
+    `published howardism-showreel.mp4 (${megabytes} MB) and poster.jpg`
+  );
 }

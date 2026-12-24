@@ -152,5 +152,6 @@ export function watchPlaces() {
   return () => {
     window.removeEventListener("scroll", notePlace);
     navigation.removeEventListener("currententrychange", onEntryChange);
+    release?.();
   };
 }
