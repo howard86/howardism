@@ -1,0 +1,85 @@
+name: Content release check
+# Fails a content release until `content-integration.yml` has passed for it. That
+# build needs R2 keys and an approval, so this job only looks for its result.
+# The delivery app can require only a check that reports on every pull request, so
+# there is no path filter. A pull request that keeps the content lock passes.
+on:
+  pull_request:
+    branches: [ "main" ]
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: content-release-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  content-release-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Require a full build when the content lock changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          lock=apps/blog/content.lock.json
+          # HEAD is the merge of the pull request into its base. This runs before
+          # any API call, so an API outage blocks only content releases.
+          if git diff --quiet HEAD^1 HEAD -- "$lock"; then
+            echo "Passed: this pull request does not change $lock." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          shopt -s inherit_errexit
+          merged_base=$(git rev-parse HEAD^1)
+          branch_head=$(git rev-parse HEAD^2)
+          manifest_without_version() { git show "$1:package.json" | jq 'del(.version)'; }
+
+          # Tests count as build inputs because `next build` type-checks them.
+          build_inputs_changed() {
+            git diff --name-only --no-renames "$1" "$2" -- . \
+              ':!docs' ':!README.md' ':!CHANGELOG.md' ':!package.json' ':!.github/workflows'
+            git diff --name-only "$1" "$2" -- .github/workflows/content-integration.yml
+            local from to
+            from=$(manifest_without_version "$1")
+            to=$(manifest_without_version "$2")
+            if [ "$from" != "$to" ]; then echo package.json; fi
+          }
+
+          # A re-run gets the merge commit of the original event, and GitHub updates
+          # refs/pull/N/merge late, so read the base branch itself.
+          git fetch --quiet --depth 1 origin "refs/heads/$GITHUB_BASE_REF"
+          live_base=$(git rev-parse FETCH_HEAD)
+          behind=$(build_inputs_changed "$branch_head" HEAD; build_inputs_changed "$merged_base" "$live_base")
+          if [ -n "$behind" ]; then
+            printf '%s has newer versions of:\n%s\n' "$GITHUB_BASE_REF" "$behind"
+            printf '::error title=Branch is behind %s::Do not approve the merge until this check is green.%%0ABring the branch up to date with %s, then follow the new run of this check.\n' "$GITHUB_BASE_REF" "$GITHUB_BASE_REF"
+            exit 1
+          fi
+
+          builds=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/content-integration.yml/runs?status=success&per_page=100" \
+            --jq '.workflow_runs[] | "\(.head_sha)=\(.html_url)"')
+          newest=
+          for build in $builds; do
+            sha=${build%%=*} url=${build#*=}
+            git fetch --quiet --depth 1 origin "$sha" || continue
+            changed=$(build_inputs_changed "$sha" HEAD)
+            if [ -z "$changed" ]; then
+              echo "This content release may now be approved in the delivery app. Bring the branch up to date with $GITHUB_BASE_REF just before you approve. If that starts a new run of this check, wait until it is green. Full Pages build of the same files: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            newest=${newest:-"The newest full build, $url, had other versions of:"$'\n'"$changed"}
+          done
+          echo "$newest"
+          printf '::error title=No full Pages build::No full Pages build for %s. Do not approve the merge until this check is green.%%0ABring the branch up to date with %s, then start a build and approve its run:%%0Agh workflow run content-integration.yml --ref %q%%0AWhen it passes, run:%%0Agh run rerun %s\n' \
+            "$branch_head" "$GITHUB_BASE_REF" "$HEAD_REF" "$GITHUB_RUN_ID"
+          exit 1
