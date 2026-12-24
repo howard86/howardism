@@ -132,7 +132,11 @@ const nextConfig: NextConfig = {
         output: "export" as const,
         ...(isPagesExport ? { trailingSlash: true } : {}),
       }
-    : { redirects: () => redirects }),
+    : {
+        // Otherwise /zh-tw/:path* also matches its /zh-TW/:path* destination.
+        experimental: { caseSensitiveRoutes: true },
+        redirects: () => redirects,
+      }),
   reactStrictMode: true,
   outputFileTracingRoot: join(
     dirname(fileURLToPath(import.meta.url)),
