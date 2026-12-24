@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server";
+import JournalLayout from "@/app/(blog)/(journal)/layout";
 import ZhArticle, {
   generateStaticParams as translatedParams,
 } from "@/app/(blog)/[locale]/articles/[slug]/page";
@@ -140,6 +141,19 @@ describe("blog route shells", () => {
     const replaceState = spyOn(window.history, "replaceState");
     try {
       mount(await Home());
+      window.location.hash = "#main-content";
+      window.dispatchEvent(new Event("hashchange"));
+      expect(replaceState).toHaveBeenCalledWith(null, "", window.location.href);
+    } finally {
+      replaceState.mockRestore();
+      window.location.hash = "";
+    }
+  });
+
+  it("records a jump on the journal pages, which use their own shell", () => {
+    const replaceState = spyOn(window.history, "replaceState");
+    try {
+      mount(<JournalLayout>essays</JournalLayout>);
       window.location.hash = "#main-content";
       window.dispatchEvent(new Event("hashchange"));
       expect(replaceState).toHaveBeenCalledWith(null, "", window.location.href);

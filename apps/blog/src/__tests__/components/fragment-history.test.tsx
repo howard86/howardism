@@ -64,6 +64,31 @@ describe("FragmentHistory", () => {
     expect(window.history.state).toEqual(ROUTER_STATE);
   });
 
+  test("uses the state of an entry the reader came back to", () => {
+    render(<FragmentHistory />);
+    window.history.replaceState(ROUTER_STATE, "");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+
+    followFragment("#issue-4");
+
+    expect(window.history.state).toEqual(ROUTER_STATE);
+  });
+
+  test("reads the state even when the clicked element keeps its click", () => {
+    render(<FragmentHistory />);
+    window.history.replaceState(ROUTER_STATE, "");
+    const button = document.createElement("button");
+    button.addEventListener("click", (event) => event.stopPropagation());
+    document.body.append(button);
+    try {
+      fireEvent.click(button);
+      followFragment("#issue-4");
+      expect(window.history.state).toEqual(ROUTER_STATE);
+    } finally {
+      button.remove();
+    }
+  });
+
   test("asks the router to record the entry when it has no state to give", () => {
     render(<FragmentHistory />);
     const replaceState = spyOn(window.history, "replaceState");
@@ -88,6 +113,17 @@ describe("FragmentHistory", () => {
     expect(window.history.state).not.toEqual(ROUTER_STATE);
   });
 
+  test("does not give one search's state to another search", () => {
+    window.history.replaceState(ROUTER_STATE, "", "/questions/?q=agent");
+    render(<FragmentHistory />);
+    window.history.pushState(null, "", "/questions/?q=evals");
+
+    followFragment("#main-content");
+
+    expect(window.location.search).toBe("?q=evals");
+    expect(window.history.state).not.toEqual(ROUTER_STATE);
+  });
+
   test("leaves an entry alone that already has its state", () => {
     const entry = { __NA: true, tree: ["", { children: ["shelf", {}] }] };
     window.history.replaceState(ROUTER_STATE, "");
@@ -103,9 +139,12 @@ describe("FragmentHistory", () => {
     window.history.replaceState(ROUTER_STATE, "");
     render(<FragmentHistory />);
     cleanup();
-
-    followFragment("#issue-4");
-
-    expect(window.history.state).toBeNull();
+    const replaceState = spyOn(window.history, "replaceState");
+    try {
+      followFragment("#issue-4");
+      expect(replaceState.mock.calls).toEqual([]);
+    } finally {
+      replaceState.mockRestore();
+    }
   });
 });
