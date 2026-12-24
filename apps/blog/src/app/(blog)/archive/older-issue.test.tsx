@@ -98,6 +98,16 @@ describe("OlderIssue", () => {
     expect(isOpen("issue-2")).toBe(false);
   });
 
+  test("stays folded when its link is opened in another tab", () => {
+    const { isOpen, volume } = renderIssues();
+    fireEvent.click(volume, { metaKey: true });
+    fireEvent.click(volume, { ctrlKey: true });
+    fireEvent.click(volume, { button: 1 });
+    expect(isOpen("issue-3")).toBe(false);
+    fireEvent.click(volume);
+    expect(isOpen("issue-3")).toBe(true);
+  });
+
   test("forgets earlier requests once the archive has left the screen", () => {
     const first = renderIssues();
     goTo("#issue-3");

@@ -24,7 +24,14 @@ function onHashChange() {
 }
 
 function onClick(event: MouseEvent) {
-  if (!(event.target instanceof Element)) {
+  // A click that opens the link elsewhere asks nothing of this page.
+  const elsewhere =
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey;
+  if (elsewhere || !(event.target instanceof Element)) {
     return;
   }
   const hash = event.target.closest("a[href^='#']")?.getAttribute("href");

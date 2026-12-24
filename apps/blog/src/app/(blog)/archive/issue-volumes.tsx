@@ -3,6 +3,7 @@ import { formatDateShort } from "@/utils/time";
 
 import { DOMAIN_META, DOMAIN_ORDER } from "../articles/domain-meta";
 import type { ArticleDomain, ArticleEntity } from "../articles/service";
+import { FragmentHistory } from "./fragment-history";
 import type { ArchiveRelease } from "./release-archive";
 
 /** The domain with the most articles among `slugs`; ties go to the earlier entry of DOMAIN_ORDER; undefined when no article has a domain. */
@@ -61,6 +62,7 @@ export function IssueVolumes({
       >
         Issues on the shelf
       </h2>
+      <FragmentHistory />
       <Bookshelf label="Issues">
         {releases.map((release) => {
           const lead =
