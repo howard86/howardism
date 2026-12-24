@@ -1,3 +1,9 @@
+# [v2.65.7](https://github.com/howard86/howardism/compare/v2.65.6...v2.65.7) (2026-12-24)
+
+## 🐛 Bug Fixes
+
+- [`bbd76a47`](https://github.com/howard86/howardism/commit/bbd76a47) fix(blog): hold the offline notice while the worker installs
+
 # [v2.65.6](https://github.com/howard86/howardism/compare/v2.65.5...v2.65.6) (2026-12-23)
 
 ## 🐛 Bug Fixes
