@@ -1,3 +1,25 @@
+# [v2.66.0](https://github.com/howard86/howardism/compare/v2.65.9...v2.66.0) (2026-12-24)
+
+## ✨ New Features
+
+- [`2aa18de8`](https://github.com/howard86/howardism/commit/2aa18de8) feat(blog): stand shelf articles and archive issues up as 3D books
+- [`00fb8231`](https://github.com/howard86/howardism/commit/00fb8231) feat(blog): add a 30-second showreel film and its /showreel page
+- [`35942a04`](https://github.com/howard86/howardism/commit/35942a04) feat(blog): end articles with save, domain and shelf links
+- [`3acfac45`](https://github.com/howard86/howardism/commit/3acfac45) feat(blog): point the compare page back at the Shelf
+- [`9e97316a`](https://github.com/howard86/howardism/commit/9e97316a) feat(blog): undo a Shelf removal and label Compare
+
+## 🐛 Bug Fixes
+
+- [`9b1b0617`](https://github.com/howard86/howardism/commit/9b1b0617) fix(blog): repair six reader-facing rough edges
+- [`b74c86bb`](https://github.com/howard86/howardism/commit/b74c86bb) fix(blog): make the 3D books follow the pointer and the fragment
+- [`fe77cef1`](https://github.com/howard86/howardism/commit/fe77cef1) fix(blog): let a keyboard-opened book&#x27;s cover lead to that book
+- [`cba62d29`](https://github.com/howard86/howardism/commit/cba62d29) fix(blog): keep Back working after jumping to an issue
+- [`3adf8643`](https://github.com/howard86/howardism/commit/3adf8643) fix(blog): keep the Shelf&#x27;s undo notice clear, calm and named
+- [`abf29401`](https://github.com/howard86/howardism/commit/abf29401) fix(blog): keep Back working after any jump within a page
+- [`54a4534a`](https://github.com/howard86/howardism/commit/54a4534a) fix(blog): record a jump within a page without starting a navigation
+- [`ad25d749`](https://github.com/howard86/howardism/commit/ad25d749) fix(blog): come back to the place left after a jump within a page
+- [`2cbfdaf0`](https://github.com/howard86/howardism/commit/2cbfdaf0) fix(blog): wait for a page that fills in late before placing it
+
 # [v2.65.9](https://github.com/howard86/howardism/compare/v2.65.8...v2.65.9) (2026-12-24)
 
 ## 🐛 Bug Fixes
