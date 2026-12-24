@@ -1,3 +1,9 @@
+# [v2.65.8](https://github.com/howard86/howardism/compare/v2.65.7...v2.65.8) (2026-12-24)
+
+## 🐛 Bug Fixes
+
+- [`fc73a818`](https://github.com/howard86/howardism/commit/fc73a818) fix(blog): give the article the reading width the reader picks
+
 # [v2.65.7](https://github.com/howard86/howardism/compare/v2.65.6...v2.65.7) (2026-12-24)
 
 ## 🐛 Bug Fixes
