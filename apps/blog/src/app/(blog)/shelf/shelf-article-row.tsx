@@ -53,9 +53,9 @@ export function toRowSelection(
 
 /** Grid templates; the compare checkbox prepends a column when selection is on. */
 const GRID_PLAIN =
-  "grid-cols-[40px_1fr_28px] md:grid-cols-[52px_1fr_150px_112px_116px_28px]";
+  "grid-cols-[40px_minmax(0,1fr)_auto] md:grid-cols-[52px_minmax(0,1fr)_150px_112px_116px_auto]";
 const GRID_SELECT =
-  "grid-cols-[18px_40px_1fr_28px] md:grid-cols-[18px_52px_1fr_150px_112px_116px_28px]";
+  "grid-cols-[18px_40px_minmax(0,1fr)_auto] md:grid-cols-[18px_52px_minmax(0,1fr)_150px_112px_116px_auto]";
 
 function ProgressFacts({ pct }: { pct: number }) {
   if (pct >= DONE_PCT * 100) {
@@ -169,7 +169,7 @@ export function ShelfArticleRow({
       <div className="min-w-0">
         <span className="flex flex-wrap items-baseline gap-2">
           <InternalLink
-            className="font-display text-foreground text-[17px] leading-[1.25] font-medium tracking-[-0.012em] no-underline transition-colors group-hover:text-[var(--dc)] md:text-[19px]"
+            className="font-display text-foreground text-[17px] leading-[1.25] font-medium tracking-[-0.012em] wrap-anywhere no-underline transition-colors group-hover:text-[var(--dc)] md:text-[19px]"
             href={href}
           >
             {title}
@@ -182,7 +182,7 @@ export function ShelfArticleRow({
               <span
                 className={cn(
                   MICRO_CLASS,
-                  "border-border rounded-sm border px-1.5 py-0.5"
+                  "border-border max-w-full rounded-sm border px-1.5 py-0.5 wrap-anywhere"
                 )}
                 key={tag}
               >
@@ -227,7 +227,7 @@ export function ShelfArticleRow({
         {pct !== null && <ProgressFacts pct={pct} />}
       </span>
       <span
-        className={`hidden text-right md:block ${META_CLASS} whitespace-nowrap`}
+        className={`hidden text-right leading-relaxed text-balance md:block ${META_CLASS}`}
       >
         {timeText} · {readingTime}′
       </span>

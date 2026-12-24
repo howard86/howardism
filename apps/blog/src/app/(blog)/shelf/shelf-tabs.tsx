@@ -765,7 +765,9 @@ function ShelfLists({
   onRemove: (slug: string, title: string) => void;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<ShelfTab>("history");
+  const [tab, setTab] = useState<ShelfTab>(
+    data.history.length === 0 && data.saved.length > 0 ? "saved" : "history"
+  );
   const [sort, setSort] = useState<ShelfSort>("recent");
   const [domain, setDomain] = useState<WikiDomain | null>(null);
   const [compareMode, setCompareMode] = useState(false);

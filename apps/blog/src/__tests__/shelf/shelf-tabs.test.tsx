@@ -333,10 +333,17 @@ describe("ShelfTabs history tab", () => {
     expect(fetchManifest).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the per-tab empty state when the other list has entries", async () => {
+  it("opens Saved when only bookmarks exist and lets the reader switch to empty History", async () => {
     seedSaved(["alpha"]);
     render(<ShelfTabs />);
 
+    const saved = await screen.findByRole("tab", { name: SAVED_TAB });
+    expect(saved.getAttribute("aria-selected")).toBe("true");
+    expect(
+      screen.getByRole("link", { name: "Alpha Article" }).getAttribute("href")
+    ).toBe("/articles/alpha");
+
+    fireEvent.click(screen.getByRole("tab", { name: HISTORY_TAB }));
     await waitFor(() =>
       expect(screen.getByText(TAB_EMPTY_STATE)).not.toBeNull()
     );
