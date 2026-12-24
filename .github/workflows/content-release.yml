@@ -40,17 +40,31 @@ jobs:
           fi
 
           shopt -s inherit_errexit
+          merged_base=$(git rev-parse HEAD^1)
           branch_head=$(git rev-parse HEAD^2)
           manifest_without_version() { git show "$1:package.json" | jq 'del(.version)'; }
-          merged_manifest=$(manifest_without_version HEAD)
 
           # Tests count as build inputs because `next build` type-checks them.
-          build_inputs_changed_since() {
-            git diff --name-only --no-renames "$1" HEAD -- . \
+          build_inputs_changed() {
+            git diff --name-only --no-renames "$1" "$2" -- . \
               ':!docs' ':!README.md' ':!CHANGELOG.md' ':!package.json' ':!.github/workflows'
-            git diff --name-only "$1" HEAD -- .github/workflows/content-integration.yml
-            if [ "$(manifest_without_version "$1")" != "$merged_manifest" ]; then echo package.json; fi
+            git diff --name-only "$1" "$2" -- .github/workflows/content-integration.yml
+            local from to
+            from=$(manifest_without_version "$1")
+            to=$(manifest_without_version "$2")
+            if [ "$from" != "$to" ]; then echo package.json; fi
           }
+
+          # A re-run gets the merge commit of the original event, and GitHub updates
+          # refs/pull/N/merge late, so read the base branch itself.
+          git fetch --quiet --depth 1 origin "refs/heads/$GITHUB_BASE_REF"
+          live_base=$(git rev-parse FETCH_HEAD)
+          behind=$(build_inputs_changed "$branch_head" HEAD; build_inputs_changed "$merged_base" "$live_base")
+          if [ -n "$behind" ]; then
+            printf '%s has newer versions of:\n%s\n' "$GITHUB_BASE_REF" "$behind"
+            printf '::error title=Branch is behind %s::Do not approve the merge until this check is green.%%0ABring the branch up to date with %s, then follow the new run of this check.\n' "$GITHUB_BASE_REF" "$GITHUB_BASE_REF"
+            exit 1
+          fi
 
           builds=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/content-integration.yml/runs?status=success&per_page=100" \
             --jq '.workflow_runs[] | "\(.head_sha)=\(.html_url)"')
@@ -58,7 +72,7 @@ jobs:
           for build in $builds; do
             sha=${build%%=*} url=${build#*=}
             git fetch --quiet --depth 1 origin "$sha" || continue
-            changed=$(build_inputs_changed_since "$sha")
+            changed=$(build_inputs_changed "$sha" HEAD)
             if [ -z "$changed" ]; then
               echo "This content release may now be approved in the delivery app. Full Pages build of the same files: $url" | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -66,11 +80,6 @@ jobs:
             newest=${newest:-"The newest full build, $url, had other versions of:"$'\n'"$changed"}
           done
           echo "$newest"
-          behind=$(build_inputs_changed_since "$branch_head")
-          if [ -n "$behind" ]; then
-            printf '::error title=Branch is behind its base::Do not approve the merge until this check is green.%%0AThe base has newer build files than %s. Rebase the branch, then follow the new run of this check.\n' "$branch_head"
-            exit 1
-          fi
           printf '::error title=No full Pages build::No full Pages build for %s. Do not approve the merge until this check is green.%%0AStart a build and approve its run:%%0Agh workflow run content-integration.yml --ref %q%%0AWhen it passes, run:%%0Agh run rerun %s\n' \
             "$branch_head" "$HEAD_REF" "$GITHUB_RUN_ID"
           exit 1
