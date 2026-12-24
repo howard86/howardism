@@ -60,12 +60,12 @@ jobs:
             git fetch --quiet --depth 1 origin "$sha" || continue
             changed=$(build_inputs_changed_since "$sha")
             if [ -z "$changed" ]; then
-              echo "Full Pages build of the same files: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "This content release may now be approved in the delivery app. Full Pages build of the same files: $url" | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             newest=${newest:-"The newest full build, $url, had other versions of:"$'\n'"$changed"}
           done
           echo "$newest"
-          printf '::error title=No full Pages build::No full Pages build for %s. Start one and approve it:%%0Agh workflow run content-integration.yml --ref %q%%0AWhen it passes, run:%%0Agh run rerun %s\n' \
+          printf '::error title=No full Pages build::No full Pages build for %s. Do not approve the merge until this check is green.%%0AStart a build and approve its run:%%0Agh workflow run content-integration.yml --ref %q%%0AWhen it passes, run:%%0Agh run rerun %s\n' \
             "$head" "$HEAD_REF" "$GITHUB_RUN_ID"
           exit 1
