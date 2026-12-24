@@ -102,6 +102,8 @@ describe("OlderIssue", () => {
     const { isOpen, volume } = renderIssues();
     fireEvent.click(volume, { metaKey: true });
     fireEvent.click(volume, { ctrlKey: true });
+    fireEvent.click(volume, { shiftKey: true });
+    fireEvent.click(volume, { altKey: true });
     fireEvent.click(volume, { button: 1 });
     expect(isOpen("issue-3")).toBe(false);
     fireEvent.click(volume);

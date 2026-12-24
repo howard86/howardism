@@ -1,41 +1,111 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { cleanup, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 
 import { FragmentHistory } from "@/components/fragment-history";
 
-afterEach(() => {
-  cleanup();
-  window.location.hash = "";
+const ROUTER_STATE = { __NA: true, tree: ["", { children: ["archive", {}] }] };
+
+const setURL = (url: string) =>
+  (
+    window as unknown as { happyDOM: { setURL: (next: string) => void } }
+  ).happyDOM.setURL(url);
+
+let startUrl = "";
+
+beforeEach(() => {
+  startUrl = window.location.href;
+  // Paths only apply to a real origin, not to the default blank page.
+  setURL("http://localhost/archive/");
 });
 
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "");
+  setURL(startUrl);
+});
+
+/** What a browser leaves behind a fragment link: a new entry with no state. */
 function followFragment(hash: string) {
-  window.location.hash = hash;
+  window.history.pushState(null, "", hash);
   window.dispatchEvent(new Event("hashchange"));
 }
 
 describe("FragmentHistory", () => {
-  test("records the entry a fragment jump added, so the router knows it", () => {
+  test("gives a jump's entry the state the router wrote for the page", () => {
+    window.history.replaceState(ROUTER_STATE, "");
+    render(<FragmentHistory />);
+
+    followFragment("#issue-4");
+
+    expect(window.history.state).toEqual(ROUTER_STATE);
+    expect(window.location.hash).toBe("#issue-4");
+  });
+
+  test("passes no URL with that state, so no navigation is started", () => {
+    window.history.replaceState(ROUTER_STATE, "");
+    render(<FragmentHistory />);
     const replaceState = spyOn(window.history, "replaceState");
     try {
-      render(<FragmentHistory />);
       followFragment("#issue-4");
-      expect(replaceState).toHaveBeenCalledTimes(1);
-      expect(replaceState).toHaveBeenCalledWith(null, "", window.location.href);
-      expect(window.location.hash).toBe("#issue-4");
+      expect(replaceState.mock.calls).toEqual([[ROUTER_STATE, ""]]);
     } finally {
       replaceState.mockRestore();
     }
   });
 
-  test("leaves history alone once it is off the page", () => {
+  test("uses the state as it is when the link is clicked", () => {
+    render(<FragmentHistory />);
+    // The router writes its state after the page is on screen.
+    window.history.replaceState(ROUTER_STATE, "");
+
+    fireEvent.click(document.body);
+    followFragment("#issue-4");
+
+    expect(window.history.state).toEqual(ROUTER_STATE);
+  });
+
+  test("asks the router to record the entry when it has no state to give", () => {
+    render(<FragmentHistory />);
     const replaceState = spyOn(window.history, "replaceState");
     try {
-      render(<FragmentHistory />);
-      cleanup();
       followFragment("#issue-4");
-      expect(replaceState).not.toHaveBeenCalled();
+      expect(replaceState.mock.calls).toEqual([
+        [null, "", window.location.href],
+      ]);
     } finally {
       replaceState.mockRestore();
     }
+  });
+
+  test("does not give one page's state to another page", () => {
+    window.history.replaceState(ROUTER_STATE, "");
+    render(<FragmentHistory />);
+    window.history.pushState(null, "", "/shelf/");
+
+    followFragment("#shelf-export");
+
+    expect(window.location.pathname).toBe("/shelf/");
+    expect(window.history.state).not.toEqual(ROUTER_STATE);
+  });
+
+  test("leaves an entry alone that already has its state", () => {
+    const entry = { __NA: true, tree: ["", { children: ["shelf", {}] }] };
+    window.history.replaceState(ROUTER_STATE, "");
+    render(<FragmentHistory />);
+    window.history.pushState(entry, "", "#issue-4");
+
+    window.dispatchEvent(new Event("hashchange"));
+
+    expect(window.history.state).toEqual(entry);
+  });
+
+  test("leaves history alone once it is off the page", () => {
+    window.history.replaceState(ROUTER_STATE, "");
+    render(<FragmentHistory />);
+    cleanup();
+
+    followFragment("#issue-4");
+
+    expect(window.history.state).toBeNull();
   });
 });

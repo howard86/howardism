@@ -3,18 +3,51 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * A fragment link the browser follows by itself adds a history entry the
- * router knows nothing about. Coming Back to that entry from another page
- * changes the URL and leaves the other page on screen. Recording the entry
- * again through the History API lets the router attach its state to it.
+ * The router's history state for the page on screen, kept from before a jump.
+ * A fragment link the browser follows by itself adds a history entry without
+ * that state, and the router ignores an entry it has no state for: coming
+ * Back to it from another page changes the URL and leaves the other page on
+ * screen.
  */
+let known: { page: string; state: unknown } | null = null;
+
+function currentPage() {
+  return window.location.pathname + window.location.search;
+}
+
+function remember() {
+  const { state } = window.history;
+  if (state !== null) {
+    known = { page: currentPage(), state };
+  }
+}
+
 function recordEntry() {
+  if (window.history.state !== null) {
+    return;
+  }
+  if (known?.page === currentPage()) {
+    // The same page, so the same state. The router stores state it wrote
+    // itself as it is; a URL here would make it start a navigation of its
+    // own, which cancels a link the reader has just followed.
+    window.history.replaceState(known.state, "");
+    return;
+  }
   window.history.replaceState(null, "", window.location.href);
 }
 
 function subscribe() {
+  remember();
+  // Capture: the state has to be read before the click's jump replaces it.
+  document.addEventListener("click", remember, true);
+  window.addEventListener("popstate", remember);
   window.addEventListener("hashchange", recordEntry);
-  return () => window.removeEventListener("hashchange", recordEntry);
+  return () => {
+    document.removeEventListener("click", remember, true);
+    window.removeEventListener("popstate", remember);
+    window.removeEventListener("hashchange", recordEntry);
+    known = null;
+  };
 }
 
 function nothing() {
@@ -25,7 +58,7 @@ function nothing() {
  * Keeps Back working after a jump to a fragment of the current page: a table
  * of contents entry, a heading anchor, the skip link, an issue volume. Those
  * are plain anchors (they must be, for `:target` and `hashchange`). Mounted
- * once in the site shell; renders nothing.
+ * by each site shell; renders nothing.
  */
 export function FragmentHistory() {
   useSyncExternalStore(subscribe, nothing, nothing);
