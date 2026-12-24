@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import { watchPlaces } from "./fragment-place";
+
 /**
  * The router's history state for the page on screen, kept from before a jump.
  * A fragment link the browser follows by itself adds a history entry without
@@ -38,11 +40,13 @@ function recordEntry() {
 
 function subscribe() {
   remember();
+  const unwatchPlaces = watchPlaces();
   // Capture: the state has to be read before the click's jump replaces it.
   document.addEventListener("click", remember, true);
   window.addEventListener("popstate", remember);
   window.addEventListener("hashchange", recordEntry);
   return () => {
+    unwatchPlaces();
     document.removeEventListener("click", remember, true);
     window.removeEventListener("popstate", remember);
     window.removeEventListener("hashchange", recordEntry);
@@ -57,8 +61,9 @@ function nothing() {
 /**
  * Keeps Back working after a jump to a fragment of the current page: a table
  * of contents entry, a heading anchor, the skip link, an issue volume. Those
- * are plain anchors (they must be, for `:target` and `hashchange`). Mounted
- * by each site shell; renders nothing.
+ * are plain anchors (they must be, for `:target` and `hashchange`). Back then
+ * shows the right page, at the place the reader left it. Mounted by each site
+ * shell; renders nothing.
  */
 export function FragmentHistory() {
   useSyncExternalStore(subscribe, nothing, nothing);
