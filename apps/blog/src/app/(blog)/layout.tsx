@@ -117,7 +117,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: ChildrenProps) {
   return (
     <html
-      className={`bg-muted bg-texture antialiased motion-safe:scroll-smooth ${fraunces.variable} ${frauncesItalic.variable} ${newsreader.variable} ${newsreaderItalic.variable} ${jetbrainsMono.variable}`}
+      className={`bg-background antialiased motion-safe:scroll-smooth ${fraunces.variable} ${frauncesItalic.variable} ${newsreader.variable} ${newsreaderItalic.variable} ${jetbrainsMono.variable}`}
       data-scroll-behavior="smooth"
       lang="en"
       suppressHydrationWarning
@@ -135,11 +135,6 @@ export default function RootLayout({ children }: ChildrenProps) {
         <FragmentHistory />
         {isPagesExport ? <OfflineRegistration /> : null}
         <TweaksProvider>
-          <div className="fixed inset-0 flex justify-center sm:px-8">
-            <div className="flex w-full max-w-7xl lg:px-8">
-              <div className="bg-background ring-border w-full ring-1" />
-            </div>
-          </div>
           {children}
           {env.NEXT_PUBLIC_GA_MEASUREMENT_ID ? (
             <GoogleAnalytics
