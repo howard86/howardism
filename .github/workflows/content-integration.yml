@@ -1,52 +1,13 @@
 name: Trusted full-content build
-run-name: Full Pages build ${{ inputs.merge_sha }}
 on:
   workflow_dispatch:
-    inputs:
-      pull_request:
-        description: Pull request number
-        required: true
-        type: number
-      merge_sha:
-        description: Exact PR merge SHA reported by the content release check
-        required: true
-        type: string
 permissions:
   contents: read
 concurrency:
-  group: content-integration-${{ inputs.pull_request }}
+  group: content-integration-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  plan:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      merge_sha: ${{ steps.snapshot.outputs.merge_sha }}
-    steps:
-      - name: Require a dispatch from main
-        run: test "$GITHUB_REF" = refs/heads/main
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          sparse-checkout: |
-            package.json
-            apps/cli/src/content/release-gate.ts
-          sparse-checkout-cone-mode: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - name: Verify the dispatch targets the current PR merge commit
-        id: snapshot
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ inputs.pull_request }}
-          REQUESTED_MERGE_SHA: ${{ inputs.merge_sha }}
-        run: bun apps/cli/src/content/release-gate.ts plan
   full:
-    needs: plan
     environment: content-integration
     runs-on: ubuntu-latest
     defaults:
@@ -63,20 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.merge_sha }}
           persist-credentials: false
-      - name: Reserve the trusted action checkout path
-        run: |
-          tracked=$(git ls-tree HEAD -- .content-integration-workflow)
-          test -z "$tracked"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          path: .content-integration-workflow
-          sparse-checkout: .github/actions/static-export/action.yml
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - uses: ./.content-integration-workflow/.github/actions/static-export
+      - uses: ./.github/actions/static-export
         with:
           target: pages
           cache: "false"

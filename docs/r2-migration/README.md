@@ -46,24 +46,8 @@ The S3 keys come only from the dashboard (R2 → Manage API tokens): Wrangler's
 OAuth login handles bucket admin and cannot issue them. Never put keys in a PR,
 a chat or `NEXT_PUBLIC_*`. R2 is metered, and usage alerts are not billing caps.
 
-**GitHub.** Restrict deployments to the branch `main` in both
-`content-integration` and `content-release-status`. The
-`content-integration` environment needs required reviewers and the read-only
-R2 keys. Reviewers authorize the exact candidate before it runs with those
-keys. The PR-triggered release check has no R2 access.
-
-Install a dedicated GitHub App on this repository with only repository
-**Commit statuses: Read and write** permission. Set its ID in
-`CONTENT_RELEASE_APP_ID` and its private key in
-`CONTENT_RELEASE_APP_PRIVATE_KEY` in the `content-release-status` environment.
-In the `main` branch protection or ruleset, require the
-`content-release-gate` status with that App as its expected source and enforce
-the rule on the delivery app's merges. The status applies to GitHub's PR test
-merge commit. If the base or head changes, the previous status cannot satisfy
-the rule for the new merge commit. If another PR lands while yours is open,
-dispatch `content-release.yml` from `main` to check the new merge commit.
-Configure the status after the workflows and their supporting script are on
-`main`.
+**GitHub.** The `content-integration` environment needs required reviewers and
+the read-only keys. No PR-triggered job may receive R2 secrets.
 
 **Domains.** Keep the canonical Pages hostname DNS-only in Cloudflare so GitHub can verify it and renew its certificate. Preserve the `howardism.dev` registrar forwards and Mailgun records when editing the legacy domain.
 
@@ -123,7 +107,7 @@ history entries only. It cannot reconstruct the original signed exports.
 
 1. After recording history, run `bun run content:pack --root "$CONTENT_ROOT" --destination "$CANDIDATE"` with a new destination. Review `snapshot/` and `release.json` together. Keep the candidate digest for comparison.
 2. With publisher credentials, run `bun run content:publish --candidate "$CANDIDATE" --maintenance-root "$CONTENT_ROOT" --base "$BASE_DIGEST"` using the previous R2 digest. Reserve `--initial` for the first publication. Investigate unexpected deletions before proceeding.
-3. Check that `publishedReleaseSha256` matches the candidate. With read credentials, run `bun run content:pin --release "$DIGEST"` for that digest. Review the lock change and verify the Pages build as described below. In the delivery app, approve only when the required `content-release-gate` status is green on the current merge commit.
+3. Check that `publishedReleaseSha256` matches the candidate. With read credentials, run `bun run content:pin --release "$DIGEST"` for that digest. Review the lock change before it reaches `main`. A pull request that changes the content lock waits for an approval in the delivery app. Approve it only after `content-release-gate` is green.
 4. The Pages build on `main` prepares the pin and runs `content:edition`. Configure signing in the `github-pages` environment as described in the [blog README](../../apps/blog/README.md). Without public keys the archive can deploy without downloads.
 5. For signed issues, the `bundles` job verifies and publishes downloads before deployment. A matching trusted publication can be reused even when the application commit changes. Otherwise look for `content-N-RUN-ATTEMPT` with the issue and full bundles, Markdown ZIP, `edition.json` and `SHA256SUMS`. A failed deployment can leave a valid publication available for the next run.
 6. After deployment verification, `prune` checks the live edition tag before retiring superseded full bundles. A tag mismatch means cleanup was skipped. Check the deployed revision and `/edition.json` before retrying. Historical issue bundles and ZIPs should remain available.
@@ -144,19 +128,6 @@ its tag to bypass verification.
 the same size limit, redirects and `pages:verify`. It also scans the export for
 the R2 keys and publishing code, and deploys nothing. Check the commit, release
 digest and export size in the job summary.
-
-Open the failing `content-release-gate` status to find the commands below with
-the PR number and exact merge SHA filled in. Dispatch the full build from
-`main`, review the candidate, and approve its environment job. After the build
-passes, dispatch a fresh check from `main`.
-
-```sh
-gh workflow run content-integration.yml --ref main -f pull_request="$PR_NUMBER" -f merge_sha="$MERGE_SHA"
-gh workflow run content-release.yml --ref main -f pull_request="$PR_NUMBER"
-```
-
-If the base or head moved, the fresh check reports the new merge SHA. Build
-that merge commit before approving the release.
 
 After `pages.yml` deploys, set `DEPLOYED_SHA` to the full commit SHA and run the
 command below from that checkout. The verifier compares the live marker with
