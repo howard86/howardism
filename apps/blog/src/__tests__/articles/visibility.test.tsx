@@ -4,13 +4,14 @@ import type { ArticleVisibility } from "@howardism/article-contract";
 import { cleanup, render } from "@testing-library/react";
 import { spawnSync } from "bun";
 import type { ReactElement, ReactNode } from "react";
-import type { ArticleMeta } from "@/app/(blog)/articles/service";
+import type { ArticleEntity, ArticleMeta } from "@/app/(blog)/articles/service";
 import {
   getArticles,
   getVisibleArticles,
   isHiddenArticle,
   isHiddenArticleSlug,
 } from "@/app/(blog)/articles/service";
+import { selectLatestNotes } from "@/app/(blog)/latest-notes";
 import {
   articlePageSlug,
   isMissingArticleHref,
@@ -71,6 +72,53 @@ describe("isHiddenArticle", () => {
   it("defaults to the build's deploy target", () => {
     expect(isHiddenArticle(meta("unlisted"))).toBe(isPagesExport);
     expect(isHiddenArticle(meta("public"))).toBe(false);
+  });
+});
+
+describe("homepage latest notes", () => {
+  function article(slug: string, metadata: ArticleMeta): ArticleEntity {
+    return {
+      dateMs: Date.parse(metadata.date),
+      meta: metadata,
+      position: 0,
+      slug,
+      sourceHash: slug,
+    };
+  }
+
+  it("takes three public notes in publication order even in a local preview", () => {
+    const entities = {
+      archived: article("archived", meta("public", true)),
+      draft: article("draft", meta("unlisted")),
+      first: article("first", meta(undefined)),
+      index: article("index", { ...BASE_META, tag: "Index" }),
+      local: article("local", meta("local")),
+      second: article("second", { ...BASE_META, tag: "Essay" }),
+      third: article("third", { ...BASE_META, tag: "Entity" }),
+      older: article("older", meta("public")),
+    };
+    const ids = [
+      "draft",
+      "index",
+      "first",
+      "archived",
+      "second",
+      "local",
+      "third",
+      "older",
+    ];
+    expect(
+      selectLatestNotes({ entities, ids }).map((note) => note.slug)
+    ).toEqual(["first", "second", "third"]);
+  });
+
+  it("allows a release with no eligible notes", () => {
+    expect(
+      selectLatestNotes({
+        entities: { draft: article("draft", meta("unlisted")) },
+        ids: ["draft"],
+      })
+    ).toEqual([]);
   });
 });
 

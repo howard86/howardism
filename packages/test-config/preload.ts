@@ -30,6 +30,7 @@ mock.module("next/image", () => ({
       quality,
       objectFit,
       objectPosition,
+      unoptimized,
       ...rest
     } = props;
     return React.createElement("img", { src, alt, width, height, ...rest });

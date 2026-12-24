@@ -38,8 +38,6 @@ import { TweaksProvider } from "@/components/tweaks/tweaks-provider";
 import { resetReadingStoreCache } from "@/lib/reading-store";
 import { resetShelfManifestCache } from "@/lib/shelf-manifest";
 
-const PLATE_HEADING = /Plate · (?<no>\d{2})/gu;
-
 // TweaksProvider writes theme, size and language onto <html> and into storage;
 // restore both so later files in the shared process start from a clean page.
 let htmlAttributes: [string, string][] = [];
@@ -176,15 +174,20 @@ describe("blog route shells", () => {
   it("shows the newest two issues on the homepage in release order", async () => {
     const { releases } = await getReleaseHistory();
     const { container } = mount(await Home());
-    const issues = [
-      ...(container.textContent ?? "").matchAll(PLATE_HEADING),
-    ].map((match) => Number(match.groups?.no));
-    expect(issues).toEqual(
+    const issues = [...container.querySelectorAll("[data-release-number]")];
+    expect(
+      issues.map((issue) => Number(issue.getAttribute("data-release-number")))
+    ).toEqual(
       releases
         .slice(-2)
         .reverse()
         .map(({ no }) => no)
     );
+    if (releases.length > 0) {
+      expect(container.querySelector('a[href="#this-issue"]')).toBeTruthy();
+      expect(container.querySelector("#this-issue")).toBe(issues[0]);
+      expect(issues[0].closest("details")?.open).toBe(false);
+    }
   });
 
   it("links the homepage to the showreel", async () => {

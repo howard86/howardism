@@ -38,7 +38,8 @@ describe("ThisIssue", () => {
     const html = renderToStaticMarkup(
       <ThisIssue entities={entities} release={release(2)} sources={new Map()} />
     );
-    expect(html).toContain("Plate · 07");
+    expect(html).toContain("Sources for issue 7");
+    expect(html).toContain('data-release-number="7"');
     expect(html).toContain("Filed · 1");
     expect(html).toContain("Revised · 1");
     expect(html).toContain("/articles/n1");

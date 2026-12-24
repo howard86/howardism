@@ -16,6 +16,7 @@ import { BlogShell } from "../(layout)/blog-shell";
 import { SOCIAL_LINKS } from "../social-links";
 import { ArticleLayout } from "./[slug]/article-layout";
 import { DOMAIN_META } from "./domain-meta";
+import { importHeroVariant } from "./hero-variant";
 import { SectionNotes } from "./section-notes";
 import type { ArticleHeading, ArticleMeta, Locale } from "./service";
 import {
@@ -56,19 +57,12 @@ export function importArticleModule(
 }
 
 /**
- * The hero's downscaled `<slug>-<width>.webp` twins, smallest first. The
- * template literal makes the bundler emit every asset matching it, as with the
- * MDX imports above; a release without the variants just yields none, and the
- * hero renders at full size alone.
+ * The hero's downscaled twins, smallest first. If the release predates
+ * variants, the article renders the original alone.
  */
 async function importHeroVariants(slug: string): Promise<StaticImageData[]> {
   const variants = await Promise.all(
-    HERO_VARIANT_WIDTHS.map((width) =>
-      import(`@/content/assets/${slug}-${width}.webp`).then(
-        (mod: { default: StaticImageData }) => mod.default,
-        () => null
-      )
-    )
+    HERO_VARIANT_WIDTHS.map((width) => importHeroVariant(slug, width))
   );
   return variants.filter((variant) => variant !== null);
 }
