@@ -1,0 +1,71 @@
+name: Content release check
+# Fails a content release until `content-integration.yml` has passed for it. That
+# build needs R2 keys and an approval, so this job only looks for its result.
+# The delivery app can require only a check that reports on every pull request, so
+# there is no path filter. A pull request that keeps the content lock passes.
+on:
+  pull_request:
+    branches: [ "main", "scratch/release-base" ]
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: content-release-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  content-release-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Require a full build when the content lock changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          lock=apps/blog/content.lock.json
+          # HEAD is the merge of the pull request into its base. This runs before
+          # any API call, so an API outage blocks only content releases.
+          if git diff --quiet HEAD^1 HEAD -- "$lock"; then
+            echo "Passed: this pull request does not change $lock." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          shopt -s inherit_errexit
+          head=$(git rev-parse HEAD^2)
+          manifest_without_version() { git show "$1:package.json" | jq 'del(.version)'; }
+          head_manifest=$(manifest_without_version "$head")
+
+          # Tests count as build inputs because `next build` type-checks them.
+          build_inputs_changed_since() {
+            git diff --name-only --no-renames "$1" "$head" -- . \
+              ':!docs' ':!README.md' ':!CHANGELOG.md' ':!package.json' ':!.github/workflows'
+            git diff --name-only "$1" "$head" -- .github/workflows/content-integration.yml
+            if [ "$(manifest_without_version "$1")" != "$head_manifest" ]; then echo package.json; fi
+          }
+
+          builds=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/content-integration.yml/runs?status=success&per_page=100" \
+            --jq '.workflow_runs[] | "\(.head_sha)=\(.html_url)"')
+          newest=
+          for build in $builds; do
+            sha=${build%%=*} url=${build#*=}
+            git fetch --quiet --depth 1 origin "$sha" || continue
+            changed=$(build_inputs_changed_since "$sha")
+            if [ -z "$changed" ]; then
+              echo "Full Pages build of the same files: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            newest=${newest:-"The newest full build, $url, had other versions of:"$'\n'"$changed"}
+          done
+          echo "$newest"
+          printf '::error title=No full Pages build::No full Pages build for %s. Start one and approve it:%%0Agh workflow run content-integration.yml --ref %q%%0AWhen it passes, run:%%0Agh run rerun %s\n' \
+            "$head" "$HEAD_REF" "$GITHUB_RUN_ID"
+          exit 1
