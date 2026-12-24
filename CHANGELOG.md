@@ -1,3 +1,10 @@
+# [v2.65.9](https://github.com/howard86/howardism/compare/v2.65.8...v2.65.9) (2026-12-24)
+
+## 🐛 Bug Fixes
+
+- [`83bdcde4`](https://github.com/howard86/howardism/commit/83bdcde4) fix(content): check the merge result, not the branch head
+- [`b0c067ff`](https://github.com/howard86/howardism/commit/b0c067ff) fix(content): read the live base when the check is re-run
+
 # [v2.65.8](https://github.com/howard86/howardism/compare/v2.65.7...v2.65.8) (2026-12-24)
 
 ## 🐛 Bug Fixes
