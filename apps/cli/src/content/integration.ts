@@ -64,7 +64,7 @@ export async function realR2Acceptance(
     );
     await prepareContent({ blogRoot: scratch, profile: "full", store });
     process.stdout.write(
-      `${JSON.stringify({ realR2Acceptance: "passed", releaseSha256, restoredRelease: verifiedPrevious, reports, deploymentParity: "pending", vercelCache: "pending" }, null, 2)}\n`
+      `${JSON.stringify({ realR2Acceptance: "passed", releaseSha256, restoredRelease: verifiedPrevious, reports, vercelCache: "pending" }, null, 2)}\n`
     );
   } finally {
     await rm(scratch, { recursive: true, force: true });
