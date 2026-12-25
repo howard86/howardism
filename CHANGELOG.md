@@ -1,3 +1,15 @@
+# [v2.67.0](https://github.com/howard86/howardism/compare/v2.66.0...v2.67.0) (2026-12-25)
+
+## ✨ New Features
+
+- [`4cf59752`](https://github.com/howard86/howardism/commit/4cf59752) feat(blog): lead with an illustrated cover and recent public notes
+- [`fe69f203`](https://github.com/howard86/howardism/commit/fe69f203) feat(blog): streamline article, question and archive browsing on small screens
+
+## 🐛 Bug Fixes
+
+- [`8f3302f7`](https://github.com/howard86/howardism/commit/8f3302f7) fix(blog): redirect lowercase locale paths without looping on zh-TW
+- [`7d68e79c`](https://github.com/howard86/howardism/commit/7d68e79c) fix(blog): show saved notes on an empty reading history and keep controls clear
+
 # [v2.66.0](https://github.com/howard86/howardism/compare/v2.65.9...v2.66.0) (2026-12-24)
 
 ## ✨ New Features
