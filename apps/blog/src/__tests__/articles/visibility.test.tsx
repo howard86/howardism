@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { fileURLToPath } from "node:url";
 import type { ArticleVisibility } from "@howardism/article-contract";
 import { cleanup, render } from "@testing-library/react";
 import { spawnSync } from "bun";
 import type { ReactElement, ReactNode } from "react";
+import * as heroVariants from "@/app/(blog)/articles/hero-variant";
+import * as articleModules from "@/app/(blog)/articles/render-article";
 import type { ArticleEntity, ArticleMeta } from "@/app/(blog)/articles/service";
 import {
   getArticles,
@@ -11,7 +13,7 @@ import {
   isHiddenArticle,
   isHiddenArticleSlug,
 } from "@/app/(blog)/articles/service";
-import { selectLatestNotes } from "@/app/(blog)/latest-notes";
+import { latestNotes, selectLatestNotes } from "@/app/(blog)/latest-notes";
 import {
   articlePageSlug,
   isMissingArticleHref,
@@ -119,6 +121,44 @@ describe("homepage latest notes", () => {
         ids: ["draft"],
       })
     ).toEqual([]);
+  });
+
+  it("uses the small variant when present and the article's own hero otherwise", async () => {
+    const variant = { src: "/with-variant-800.webp", width: 800, height: 450 };
+    const original = {
+      src: "/older-illustration.png",
+      width: 1600,
+      height: 900,
+    };
+    const withVariant = article("with-variant", BASE_META);
+    const legacy = article("legacy-article-with-a-renamed-hero", BASE_META);
+    const loadVariant = spyOn(
+      heroVariants,
+      "importHeroVariant"
+    ).mockImplementation((slug) =>
+      Promise.resolve(slug === withVariant.slug ? variant : null)
+    );
+    const loadArticle = spyOn(
+      articleModules,
+      "importArticleModule"
+    ).mockResolvedValue({
+      default: () => null,
+      headings: [],
+      heroImage: original,
+      meta: BASE_META,
+      references: [],
+    });
+
+    try {
+      const notes = await latestNotes({
+        entities: { [withVariant.slug]: withVariant, [legacy.slug]: legacy },
+        ids: [withVariant.slug, legacy.slug],
+      });
+      expect(notes.map(({ image }) => image)).toEqual([variant, original]);
+    } finally {
+      loadArticle.mockRestore();
+      loadVariant.mockRestore();
+    }
   });
 });
 

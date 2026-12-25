@@ -8,6 +8,7 @@ import { InternalLink } from "@/components/internal-link";
 import { SaveButton } from "@/components/save-button";
 
 import { importHeroVariant } from "./articles/hero-variant";
+import { importArticleModule } from "./articles/render-article";
 import type { ArticleEntity, Normalise } from "./articles/service";
 import { isHiddenArticle } from "./articles/service";
 
@@ -18,7 +19,7 @@ async function loadNote(article: ArticleEntity) {
   const image = await importHeroVariant(slug, HERO_VARIANT_WIDTHS[0]);
   return {
     article,
-    image: image ?? (await import(`@/content/assets/${slug}.webp`)).default,
+    image: image ?? (await importArticleModule(slug, "en")).heroImage,
   };
 }
 
