@@ -48,52 +48,35 @@ export function DomainPlate({
   const meta = DOMAIN_META[domain];
   const notes = articles.slice(0, VISIBLE_NOTES);
   const banded = index % 2 === 1;
-  const plateNo = String(index + 1).padStart(2, "0");
 
   return (
     <section
       className="border-border px-gutter border-b py-9"
       style={banded ? { background: "var(--card)" } : undefined}
     >
-      <div className="grid grid-cols-1 items-start gap-x-11 gap-y-8 md:grid-cols-[160px_1fr] lg:grid-cols-[180px_1fr_320px]">
-        {/* marker */}
+      <div className="grid grid-cols-1 items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]">
         <div>
-          <div
-            className="font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase"
-            style={{ color: meta.color }}
-          >
-            Plate · {plateNo}
-          </div>
-          <div
-            className="font-display mt-2 text-[96px] leading-[0.86] font-light tracking-[-0.045em]"
-            style={{ color: meta.color }}
-          >
-            {count}
-          </div>
-          <div className="text-foreground-subtle mt-1 font-mono text-[10.5px] tracking-[0.14em] uppercase">
-            filed under {meta.label.toLowerCase()}
-          </div>
-          <div className="mt-3.5 flex flex-col gap-1.5">
+          <h2 className="font-display text-foreground m-0 text-[clamp(1.75rem,2.5vw,2.25rem)] leading-[1.12] font-normal tracking-[-0.025em] wrap-anywhere">
+            <a
+              className="hover:text-brand no-underline"
+              href={`/articles/domain/${domain}`}
+            >
+              {meta.label}
+            </a>
+          </h2>
+          <p className="font-body text-muted-foreground mt-2 max-w-[34em] text-base leading-[1.5]">
+            {meta.blurb}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 lg:mt-5">
             <DomainSparkline bars={bars} color={meta.color} />
-            <div className="text-foreground-subtle font-mono text-[9.5px] tracking-[0.14em] uppercase">
-              Activity · 8 wks
+            <div className="text-muted-foreground font-mono text-xs">
+              Last 8 weeks
             </div>
           </div>
         </div>
 
-        {/* body */}
-        <div>
-          <h2 className="font-display text-foreground m-0 text-[clamp(30px,4vw,40px)] leading-[1.04] font-normal tracking-[-0.022em]">
-            {meta.label},{" "}
-            <em className="font-light italic" style={{ color: meta.color }}>
-              in order.
-            </em>
-          </h2>
-          <p className="font-body text-muted-foreground mt-1.5 max-w-[580px] text-[16px] leading-[1.5]">
-            {meta.blurb}
-          </p>
-
-          <ol className="m-0 mt-5 list-none p-0">
+        <div className="min-w-0">
+          <ol className="m-0 list-none p-0">
             {notes.map((article, i) => (
               <IndexRow
                 accent={meta.color}
@@ -110,11 +93,10 @@ export function DomainPlate({
             ))}
             <li className="border-border border-t py-2.5">
               <a
-                className="border-b border-current pb-0.5 font-mono text-[11px] tracking-[0.18em] uppercase"
+                className="text-foreground hover:text-brand inline-flex min-h-11 items-center text-base underline underline-offset-4"
                 href={`/articles/domain/${domain}`}
-                style={{ color: meta.color }}
               >
-                All {count} notes in {meta.label.toLowerCase()} →
+                All {count} notes in {meta.label} →
               </a>
             </li>
           </ol>
@@ -123,7 +105,7 @@ export function DomainPlate({
         {/* source aside */}
         {issueSource ? (
           <aside
-            className="pt-1 pl-5 md:col-start-2 lg:col-start-auto"
+            className="pt-1 pl-5"
             style={{ borderLeft: `2px solid ${meta.color}` }}
           >
             <div className="text-foreground-subtle font-mono text-[10px] tracking-[0.18em] uppercase">
@@ -154,7 +136,7 @@ export function DomainPlate({
         ) : null}
         {!issueSource && leadSource ? (
           <aside
-            className="pt-1 pl-5 md:col-start-2 lg:col-start-auto"
+            className="pt-1 pl-5"
             style={{ borderLeft: `2px solid ${meta.color}` }}
           >
             <div className="text-foreground-subtle font-mono text-[10px] tracking-[0.18em] uppercase">

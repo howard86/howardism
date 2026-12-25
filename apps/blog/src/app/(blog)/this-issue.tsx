@@ -1,4 +1,3 @@
-import { DataGrid } from "@/components/howardism/data-grid";
 import { DomainDot } from "@/components/howardism/domain-dot";
 import { formatDateShort } from "@/utils/time";
 import type {
@@ -177,7 +176,7 @@ export function ThisIssue({
   previous = false,
   sources,
 }: ThisIssueProps) {
-  const { entry, groups, upkeep, newSlugs, revisedSlugs } = release;
+  const { entry, groups, upkeep } = release;
   const head = groups.slice(0, VISIBLE_SOURCES);
   const tail = groups.slice(VISIBLE_SOURCES);
   const block = (group: (typeof groups)[number]) => (
@@ -191,37 +190,18 @@ export function ThisIssue({
 
   return (
     <section
-      className="border-border px-gutter border-b py-10"
+      className="px-gutter scroll-mt-44 pt-3 pb-8 sm:scroll-mt-36"
       data-release-number={entry.no}
+      id={previous ? undefined : "this-issue"}
     >
-      <div className="grid grid-cols-1 gap-x-11 gap-y-8 lg:grid-cols-[180px_1fr]">
+      <div className="grid grid-cols-1 gap-x-11 gap-y-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <div>
-          <div className="text-brand font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase">
-            Plate · {String(entry.no).padStart(2, "0")}
-          </div>
-          <h2 className="font-display text-foreground mt-2 text-[clamp(30px,4vw,40px)] leading-[1.04] font-normal tracking-[-0.022em]">
-            {previous ? "Previous" : "This"}{" "}
-            <em className="text-brand italic">issue.</em>
+          <h2 className="font-display text-foreground text-[1.7rem] leading-tight font-normal tracking-tight">
+            Sources for issue {entry.no}
           </h2>
-          {previous ? (
-            <time className={META_CLASS} dateTime={entry.date}>
-              {formatDateShort(entry.date)}
-            </time>
-          ) : null}
-          <p className="font-body text-muted-foreground mt-1.5 max-w-[240px] text-[15px] leading-[1.5]">
-            What each source changed. One source usually files a note and
-            rewrites the ones it touches.
+          <p className="font-body text-muted-foreground mt-1.5 text-base leading-normal">
+            {pluralize(groups.length, "source")} and the notes they changed.
           </p>
-          <div className="mt-4">
-            <DataGrid
-              maxWidth={200}
-              rows={[
-                ["New", String(newSlugs.length)],
-                ["Revised", String(revisedSlugs.length)],
-                ["Sources", String(groups.length)],
-              ]}
-            />
-          </div>
         </div>
 
         <div className="min-w-0">

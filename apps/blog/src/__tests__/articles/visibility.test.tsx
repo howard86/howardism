@@ -1,16 +1,19 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { fileURLToPath } from "node:url";
 import type { ArticleVisibility } from "@howardism/article-contract";
 import { cleanup, render } from "@testing-library/react";
 import { spawnSync } from "bun";
 import type { ReactElement, ReactNode } from "react";
-import type { ArticleMeta } from "@/app/(blog)/articles/service";
+import * as heroVariants from "@/app/(blog)/articles/hero-variant";
+import * as articleModules from "@/app/(blog)/articles/render-article";
+import type { ArticleEntity, ArticleMeta } from "@/app/(blog)/articles/service";
 import {
   getArticles,
   getVisibleArticles,
   isHiddenArticle,
   isHiddenArticleSlug,
 } from "@/app/(blog)/articles/service";
+import { latestNotes, selectLatestNotes } from "@/app/(blog)/latest-notes";
 import {
   articlePageSlug,
   isMissingArticleHref,
@@ -71,6 +74,91 @@ describe("isHiddenArticle", () => {
   it("defaults to the build's deploy target", () => {
     expect(isHiddenArticle(meta("unlisted"))).toBe(isPagesExport);
     expect(isHiddenArticle(meta("public"))).toBe(false);
+  });
+});
+
+describe("homepage latest notes", () => {
+  function article(slug: string, metadata: ArticleMeta): ArticleEntity {
+    return {
+      dateMs: Date.parse(metadata.date),
+      meta: metadata,
+      position: 0,
+      slug,
+      sourceHash: slug,
+    };
+  }
+
+  it("takes three public notes in publication order even in a local preview", () => {
+    const entities = {
+      archived: article("archived", meta("public", true)),
+      draft: article("draft", meta("unlisted")),
+      first: article("first", meta(undefined)),
+      index: article("index", { ...BASE_META, tag: "Index" }),
+      local: article("local", meta("local")),
+      second: article("second", { ...BASE_META, tag: "Essay" }),
+      third: article("third", { ...BASE_META, tag: "Entity" }),
+      older: article("older", meta("public")),
+    };
+    const ids = [
+      "draft",
+      "index",
+      "first",
+      "archived",
+      "second",
+      "local",
+      "third",
+      "older",
+    ];
+    expect(
+      selectLatestNotes({ entities, ids }).map((note) => note.slug)
+    ).toEqual(["first", "second", "third"]);
+  });
+
+  it("allows a release with no eligible notes", () => {
+    expect(
+      selectLatestNotes({
+        entities: { draft: article("draft", meta("unlisted")) },
+        ids: ["draft"],
+      })
+    ).toEqual([]);
+  });
+
+  it("uses the small variant when present and the article's own hero otherwise", async () => {
+    const variant = { src: "/with-variant-800.webp", width: 800, height: 450 };
+    const original = {
+      src: "/older-illustration.png",
+      width: 1600,
+      height: 900,
+    };
+    const withVariant = article("with-variant", BASE_META);
+    const legacy = article("legacy-article-with-a-renamed-hero", BASE_META);
+    const loadVariant = spyOn(
+      heroVariants,
+      "importHeroVariant"
+    ).mockImplementation((slug) =>
+      Promise.resolve(slug === withVariant.slug ? variant : null)
+    );
+    const loadArticle = spyOn(
+      articleModules,
+      "importArticleModule"
+    ).mockResolvedValue({
+      default: () => null,
+      headings: [],
+      heroImage: original,
+      meta: BASE_META,
+      references: [],
+    });
+
+    try {
+      const notes = await latestNotes({
+        entities: { [withVariant.slug]: withVariant, [legacy.slug]: legacy },
+        ids: [withVariant.slug, legacy.slug],
+      });
+      expect(notes.map(({ image }) => image)).toEqual([variant, original]);
+    } finally {
+      loadArticle.mockRestore();
+      loadVariant.mockRestore();
+    }
   });
 });
 

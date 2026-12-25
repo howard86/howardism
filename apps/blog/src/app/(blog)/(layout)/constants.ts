@@ -2,6 +2,7 @@ export const NavSection = {
   Home: "/",
   Articles: "/articles",
   Questions: "/questions",
+  Archive: "/archive",
   Shelf: "/shelf",
 } as const;
 export type NavSection = (typeof NavSection)[keyof typeof NavSection];

@@ -68,7 +68,7 @@ export function IndexRow({
   return (
     <li
       className={cn(
-        "grid grid-cols-[auto_1fr_auto] items-baseline gap-x-4",
+        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-3 sm:gap-x-4",
         compact ? "py-2.5" : "py-3.5"
       )}
       style={{
@@ -89,7 +89,7 @@ export function IndexRow({
       <div className="min-w-0">
         <InternalLink
           className={cn(
-            "index-title font-display",
+            "index-title font-display wrap-anywhere",
             compact ? "text-[16px] leading-[1.25]" : "text-[19px] leading-[1.2]"
           )}
           href={`/articles/${slug}`}
@@ -122,7 +122,7 @@ export function IndexRow({
         <span
           className={cn(
             META_CLASS,
-            "col-start-2 row-start-2 mt-1.5 tabular-nums sm:mt-0"
+            "col-start-2 row-start-2 mt-1.5 tabular-nums max-sm:whitespace-normal sm:mt-0"
           )}
         >
           <time dateTime={shownDate}>{formatDateShort(shownDate)}</time> ·{" "}

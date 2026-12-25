@@ -117,23 +117,14 @@ function ReleaseContents({
 function ArchiveInstructions({ no }: { no: number }) {
   return (
     <section
-      className="border-border mt-6 scroll-mt-20 border-t pt-5"
+      className="border-border mt-3 flex scroll-mt-20 flex-wrap items-baseline gap-x-6 border-t pt-3"
       id="downloads"
     >
-      <h2 className="font-display text-foreground text-2xl font-medium">
+      <h2 className="font-display text-foreground text-2xl font-medium max-lg:sr-only">
         Read offline
       </h2>
-      <p className="text-muted-foreground mt-2 max-w-[65ch] text-base leading-relaxed">
-        Download the full archive, then import the .howardism file on your
-        shelf.
-      </p>
-      <p className="text-muted-foreground mt-2 max-w-[65ch] text-sm leading-relaxed">
-        After importing an older issue, check the Offline reading list on Shelf
-        for its articles. Newer saved copies are kept. Shelf marks removed
-        articles as archived once it has a newer site catalog that omits them.
-      </p>
       <ArchiveDownloadStatus />
-      <div className="mt-4 flex flex-wrap items-start gap-x-6 gap-y-2">
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-1">
         <ArchiveDownload full local no={no} />
         <Link
           className="text-foreground inline-flex min-h-11 items-center py-2 text-sm font-medium underline-offset-4 hover:decoration-2"
@@ -145,13 +136,23 @@ function ArchiveInstructions({ no }: { no: number }) {
           </span>
         </Link>
       </div>
-      <details className="text-muted-foreground mt-2 max-w-[65ch] text-sm leading-relaxed">
-        <summary className="hover:text-foreground cursor-pointer py-2 font-medium">
+      <details className="text-muted-foreground max-w-[65ch] text-base leading-relaxed">
+        <summary className="hover:text-foreground min-h-11 cursor-pointer py-2 font-medium">
           Which format should I choose?
         </summary>
         <p>
+          Download the full archive, then import the .howardism file on your
+          shelf.
+        </p>
+        <p className="mt-2">
           Save an issue directly in this browser, or download its new and
           revised articles as a .howardism file for another device.
+        </p>
+        <p className="mt-2">
+          After importing an older issue, check the Offline reading list on
+          Shelf for its articles. Newer saved copies are kept. Shelf marks
+          removed articles as archived once it has a newer site catalog that
+          omits them.
         </p>
         <p className="mt-2">
           Each Markdown ZIP contains the full public MDX collection and its
@@ -179,10 +180,10 @@ export function ArchiveIndex({
   const signed = Object.keys(offlineKeys).length > 0;
   return (
     <PlatePage
-      eyebrowEnd="Plate IV · Archive"
+      header="collection"
       headerChildren={
         <>
-          <p className="font-body text-muted-foreground mt-6 text-base">
+          <p className="font-body text-muted-foreground mt-3 hidden text-lg leading-normal sm:block">
             {DESCRIPTION}
           </p>
           {recent[0] !== undefined &&

@@ -25,15 +25,14 @@ export default function ShelfPage() {
   const signed = Object.keys(offlineKeys).length > 0;
   return (
     <PlatePage
+      header="collection"
       headerChildren={
         <>
-          <p className="font-body text-muted-foreground mt-6 max-w-[680px] text-[clamp(16px,2.2vw,18px)] leading-[1.55]">
-            Articles you&apos;ve meaningfully read, newest first. This list
-            lives only in your browser — nothing is sent anywhere.
+          <p className="text-muted-foreground mt-3 text-base leading-normal sm:text-lg">
+            Your reading history and saved articles live in this browser.
           </p>
           <ShelfStats />
-          <ClearReadingData />
-          <div className="text-foreground mt-4 flex flex-wrap gap-x-6 text-sm font-medium underline-offset-4">
+          <div className="text-foreground mt-1 flex flex-wrap gap-x-6 text-base font-medium underline-offset-4">
             {signed && (
               <a
                 className="hover:text-foreground py-3 underline"
@@ -49,13 +48,13 @@ export default function ShelfPage() {
         </>
       }
       plate="shelf"
-      title="Your shelf,"
-      titleAccent="read & remembered."
+      title="Your shelf"
       width="index"
     >
       <ContinueReading />
       <ShelfTabs />
       {signed && <ShelfOffline trailingSlash={isPagesExport} />}
+      <ClearReadingData />
     </PlatePage>
   );
 }

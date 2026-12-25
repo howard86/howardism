@@ -1,3 +1,4 @@
+import { InternalLink } from "@/components/internal-link";
 import { env } from "@/config/env";
 import { formatDateShort } from "@/utils/time";
 
@@ -64,7 +65,7 @@ export default async function ArticlesIndex() {
   const domains = new Set(
     visible.ids
       .map((slug) => visible.entities[slug]?.meta.domain)
-      .filter(Boolean)
+      .filter((domain) => domain !== undefined)
   );
   const openCount = countOpenQuestionsFor(visible.ids);
   const newestDate = visible.entities[visible.ids[0]]?.meta.date;
@@ -72,29 +73,49 @@ export default async function ArticlesIndex() {
   return (
     <PlatePage
       bleed
+      header="collection"
       headerChildren={
-        <p className="font-body text-muted-foreground mt-6 max-w-[680px] text-[clamp(16px,2.2vw,18px)] leading-[1.55]">
-          Every article in the wiki, grouped by kind: <em>Concept</em> notes,{" "}
-          <em>Entity</em> profiles, and <em>Essay</em> pieces. Hover any title
-          for a preview; click to enter.
-        </p>
+        <div className="text-muted-foreground mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-2 text-base leading-normal sm:text-lg">
+          <p className="flex flex-wrap gap-x-4">
+            <span>
+              {total} articles across {domains.size} domains
+            </span>
+            {newestDate ? (
+              <span>
+                Updated{" "}
+                <time dateTime={newestDate}>{formatDateShort(newestDate)}</time>
+              </span>
+            ) : null}
+          </p>
+          {openCount > 0 && (
+            <InternalLink
+              className="hover:text-brand underline underline-offset-4"
+              href="/questions"
+            >
+              {openCount} open questions
+            </InternalLink>
+          )}
+          {hasZh && (
+            <InternalLink
+              className="hover:text-brand underline underline-offset-4 sm:ml-auto"
+              href="/zh-TW/articles"
+              hrefLang="zh-TW"
+              lang="zh-TW"
+            >
+              繁體中文
+            </InternalLink>
+          )}
+        </div>
       }
-      headerData={[
-        ["Pieces", String(total)],
-        ["Sections", String(populated.length)],
-        ["Domains", String(domains.size)],
-        ["Open Qs", String(openCount)],
-        ["Newest", newestDate ? formatDateShort(newestDate) : "—"],
-      ]}
       plate="articles"
-      title="Writing,"
-      titleAccent="in order."
+      title="Articles"
       width="wide"
     >
       <FilterBar
+        domains={domains}
         sectionSlugs={populated.map(({ section }) => ({
           slug: section.slug,
-          title: section.title,
+          title: section.metaTitle,
         }))}
       />
 
@@ -111,8 +132,7 @@ export default async function ArticlesIndex() {
           navigable={navigable}
           position={i + 1}
           slug={section.slug}
-          title={section.title}
-          total={populated.length}
+          title={section.metaTitle}
           visibleLimit={VISIBLE_BY_SLUG[section.slug] ?? 10}
         />
       ))}

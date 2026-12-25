@@ -30,9 +30,9 @@ import { applyBucket, buildStanzas, filterStanzas } from "./questions-filter";
 type Sort = "concept" | "weight";
 
 const CHIP_CLASS =
-  "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] transition-colors";
+  "flex min-h-10 max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-left font-body text-[15px] leading-tight transition-colors pointer-coarse:min-h-11";
 const META_CLASS =
-  "font-mono text-[10.5px] text-foreground-subtle uppercase tabular-nums tracking-[0.16em]";
+  "font-mono text-xs text-muted-foreground tabular-nums tracking-[0.04em]";
 
 const SORTS: [Sort, string][] = [
   ["concept", "Filed"],
@@ -127,15 +127,15 @@ function TriageTallyButton({
   return (
     <Toggle
       className={cn(
-        "group min-w-[112px] flex-1 shrink-0 text-left transition-opacity",
-        dimmed && "opacity-45"
+        "group min-h-11 min-w-0 text-left",
+        dimmed && "[&>span:last-child]:opacity-40"
       )}
       data-appearance="editorial"
       value={bucketKey}
     >
-      <span className="text-foreground-subtle group-hover:text-foreground group-data-pressed:text-foreground flex items-baseline justify-between gap-2 font-mono text-[10.5px] tracking-[0.14em] uppercase tabular-nums transition-colors">
+      <span className="text-muted-foreground group-hover:text-foreground group-data-pressed:text-foreground flex items-baseline justify-between gap-2 text-[15px] leading-tight tabular-nums transition-colors group-data-pressed:font-semibold">
         <span>{meta.label}</span>
-        <span>{count}</span>
+        <span className="font-mono text-xs">{count}</span>
       </span>
       <span
         aria-hidden="true"
@@ -174,8 +174,57 @@ function DomainChip({
     >
       <span aria-hidden="true" className="size-2 rounded-full bg-[var(--dc)]" />
       {DOMAIN_META[domainKey].label}
-      <span className="text-foreground-subtle">{count}</span>
+      <span className="text-muted-foreground font-mono text-xs">{count}</span>
     </Toggle>
+  );
+}
+
+function DomainFilter({
+  domain,
+  domainCounts,
+}: {
+  domain: WikiDomain | null;
+  domainCounts: ReadonlyMap<WikiDomain, number>;
+}) {
+  return (
+    <details className="group/domains border-border border-t">
+      <summary className="text-brand hover:text-foreground flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-base font-medium [&::-webkit-details-marker]:hidden">
+        {domain ? `Domain · ${DOMAIN_META[domain].label}` : "Filter by domain"}
+        <span
+          aria-hidden="true"
+          className="text-2xl leading-none group-open/domains:rotate-45"
+        >
+          +
+        </span>
+      </summary>
+      <ToggleGroup<WikiDomain | "all">
+        aria-label="Filter by domain"
+        className="flex min-w-0 flex-wrap gap-2 pb-3"
+        data-appearance="editorial"
+        onValueChange={handleDomainChange}
+        value={[domain ?? "all"]}
+      >
+        <Toggle
+          className={cn(
+            CHIP_CLASS,
+            "border-border text-muted-foreground hover:text-foreground data-pressed:border-foreground-subtle data-pressed:text-foreground"
+          )}
+          data-appearance="editorial"
+          value="all"
+        >
+          All domains
+        </Toggle>
+        {DOMAIN_ORDER.filter((key) => (domainCounts.get(key) ?? 0) > 0).map(
+          (key) => (
+            <DomainChip
+              count={domainCounts.get(key)}
+              domainKey={key}
+              key={key}
+            />
+          )
+        )}
+      </ToggleGroup>
+    </details>
   );
 }
 
@@ -306,22 +355,22 @@ export function QuestionsWorklist({
   return (
     <>
       <div
-        className="border-border bg-background/85 sticky top-12 z-30 -mx-3 mt-8 border-b px-3 backdrop-blur-md"
+        className="border-border bg-background top-12 z-30 -mx-3 border-y px-3 min-[960px]:[@media(min-height:780px)]:sticky"
         ref={searchShortcutRef}
       >
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 pb-2.5">
-          <div className="border-border focus-within:border-ring focus-within:ring-ring flex min-w-[220px] flex-1 items-center gap-2 rounded-lg border px-3 py-1.5 focus-within:ring-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3 pb-1">
+          <div className="border-border bg-card focus-within:border-ring focus-within:ring-ring flex min-h-11 min-w-[220px] flex-1 items-center gap-2 rounded-lg border px-3 py-1.5 focus-within:ring-2">
             <span aria-hidden="true" className={META_CLASS}>
               Find
             </span>
             <Input
               aria-label="Search open questions"
-              className="font-body text-foreground placeholder:text-foreground-subtle min-w-0 flex-1 bg-transparent text-[15px] outline-none"
+              className="font-body text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-base outline-none"
               data-appearance="editorial"
               onBlur={endQueryEdit}
               onKeyDown={handleQueryKeyDown}
               onValueChange={handleQueryChange}
-              placeholder="a word in the question, or a concept…"
+              placeholder="a question or concept…"
               ref={inputRef}
               type="search"
               value={query}
@@ -351,7 +400,7 @@ export function QuestionsWorklist({
           >
             {SORTS.map(([key, label]) => (
               <SegmentedControlItem
-                className="border-border text-foreground-subtle hover:bg-secondary hover:text-foreground data-checked:bg-accent data-checked:text-foreground border-r px-3 py-1.5 font-mono text-[10.5px] tracking-[0.1em] uppercase transition-colors last-of-type:border-r-0"
+                className="border-border text-muted-foreground hover:bg-secondary hover:text-foreground data-checked:bg-foreground data-checked:text-background font-body min-h-10 border-r px-3 py-1.5 text-[15px] transition-colors last-of-type:border-r-0 pointer-coarse:min-h-11"
                 data-appearance="editorial"
                 key={key}
                 value={key}
@@ -365,7 +414,7 @@ export function QuestionsWorklist({
         {showTally && (
           <ToggleGroup<TriageBucket>
             aria-label="Filter by triage"
-            className="flex min-w-0 gap-x-6 gap-y-3 overflow-x-auto pb-3"
+            className="grid min-w-0 grid-cols-2 items-end gap-x-5 pb-2 sm:grid-cols-3 md:flex md:gap-x-6 md:[&>button]:flex-1"
             data-appearance="editorial"
             onValueChange={handleBucketChange}
             value={bucket ? [bucket] : []}
@@ -382,33 +431,7 @@ export function QuestionsWorklist({
           </ToggleGroup>
         )}
 
-        <ToggleGroup<WikiDomain | "all">
-          aria-label="Filter by domain"
-          className="flex min-w-0 gap-2 overflow-x-auto pb-3 sm:flex-wrap sm:overflow-visible"
-          data-appearance="editorial"
-          onValueChange={handleDomainChange}
-          value={[domain ?? "all"]}
-        >
-          <Toggle
-            className={cn(
-              CHIP_CLASS,
-              "border-border text-muted-foreground hover:text-foreground data-pressed:border-foreground-subtle data-pressed:text-foreground"
-            )}
-            data-appearance="editorial"
-            value="all"
-          >
-            All domains
-          </Toggle>
-          {DOMAIN_ORDER.filter((key) => (domainCounts.get(key) ?? 0) > 0).map(
-            (key) => (
-              <DomainChip
-                count={domainCounts.get(key)}
-                domainKey={key}
-                key={key}
-              />
-            )
-          )}
-        </ToggleGroup>
+        <DomainFilter domain={domain} domainCounts={domainCounts} />
       </div>
 
       {results.length > 0 ? (

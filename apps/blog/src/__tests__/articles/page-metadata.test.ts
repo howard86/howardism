@@ -16,7 +16,9 @@ import { DEFAULT_OG_IMAGE, SITE_NAME, TWITTER_USERNAME } from "@/app/constants";
 import { env } from "@/config/env";
 
 const base = env.NEXT_PUBLIC_DOMAIN_NAME;
-const [slug] = articles.getTranslatedSlugs();
+const [slug] = articles
+  .getTranslatedSlugs()
+  .filter((candidate) => !articles.isHiddenArticleSlug(candidate, true));
 
 function expectSiteWide(metadata: Metadata, locale = "en_GB") {
   expect(metadata.openGraph).toMatchObject({ siteName: SITE_NAME, locale });

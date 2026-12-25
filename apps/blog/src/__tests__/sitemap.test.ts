@@ -14,6 +14,11 @@ import { env } from "@/config/env";
 const journalPath =
   /^\/(?:essays|concepts|open-questions|paths|reading-list)(?:\/|$)/u;
 
+function expectedUrl(path: string): string {
+  const suffix = process.env.DEPLOY_TARGET === "pages" ? "/" : "";
+  return `${env.NEXT_PUBLIC_DOMAIN_NAME}${path}${suffix}`;
+}
+
 describe("sitemap", () => {
   it("excludes sample journal hubs and details", async () => {
     for (const { url } of await sitemap()) {
@@ -26,9 +31,7 @@ describe("sitemap", () => {
     const urls = entries.map((entry) => entry.url);
 
     for (const section of TAG_SECTIONS) {
-      expect(
-        urls.some((url) => url.endsWith(`/articles/tag/${section.slug}`))
-      ).toBe(true);
+      expect(urls).toContain(expectedUrl(`/articles/tag/${section.slug}`));
     }
   });
 
@@ -37,7 +40,7 @@ describe("sitemap", () => {
     const urls = entries.map((entry) => entry.url);
 
     expect(urls.some((url) => new URL(url).pathname === "/")).toBe(true);
-    expect(urls.some((url) => url.endsWith("/articles"))).toBe(true);
+    expect(urls).toContain(expectedUrl("/articles"));
     expect(urls.length).toBeGreaterThanOrEqual(2 + TAG_SECTIONS.length);
   });
 
@@ -45,12 +48,10 @@ describe("sitemap", () => {
     const entries = await sitemap();
     const urls = entries.map((entry) => entry.url);
 
-    expect(urls.some((url) => url.endsWith("/questions"))).toBe(true);
-    expect(urls.some((url) => url.endsWith("/showreel"))).toBe(true);
+    expect(urls).toContain(expectedUrl("/questions"));
+    expect(urls).toContain(expectedUrl("/showreel"));
     for (const domain of DOMAIN_ORDER) {
-      expect(
-        urls.some((url) => url.endsWith(`/articles/domain/${domain}`))
-      ).toBe(true);
+      expect(urls).toContain(expectedUrl(`/articles/domain/${domain}`));
     }
     for (const entry of entries) {
       expect(entry.changeFrequency).toBeUndefined();
@@ -62,12 +63,12 @@ describe("sitemap", () => {
     const entries = await sitemap();
     const visible = await getVisibleArticles();
     const slugs = getTranslatedSlugs().filter((slug) => visible.entities[slug]);
-    const base = env.NEXT_PUBLIC_DOMAIN_NAME;
-
-    expect(entries.some((e) => e.url === `${base}/zh-TW/articles`)).toBe(true);
+    expect(entries.map((entry) => entry.url)).toContain(
+      expectedUrl("/zh-TW/articles")
+    );
     for (const slug of slugs) {
-      const en = `${base}/articles/${slug}`;
-      const zh = `${base}/zh-TW/articles/${slug}`;
+      const en = expectedUrl(`/articles/${slug}`);
+      const zh = expectedUrl(`/zh-TW/articles/${slug}`);
       const languages = { en, "zh-TW": zh, "x-default": en };
       expect(entries.find((e) => e.url === en)?.alternates?.languages).toEqual(
         languages
@@ -84,7 +85,7 @@ describe("sitemap", () => {
     const newest = Math.max(
       ...visible.ids.map((id) => visible.entities[id]?.dateMs ?? 0)
     );
-    const index = entries.find((e) => e.url.endsWith("/articles"));
+    const index = entries.find((e) => e.url === expectedUrl("/articles"));
 
     expect(new Date(index?.lastModified as Date).getTime()).toBe(newest);
   });

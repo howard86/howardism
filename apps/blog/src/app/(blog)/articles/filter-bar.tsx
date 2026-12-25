@@ -1,50 +1,58 @@
 import { DomainDot } from "@/components/howardism/domain-dot";
 
 import { DOMAIN_META, DOMAIN_ORDER } from "./domain-meta";
+import type { ArticleDomain } from "./service";
 
 interface FilterBarProps {
-  /** Section slugs present on the page, in order, for the "Filed under" row. */
+  domains?: ReadonlySet<ArticleDomain>;
   sectionSlugs: { slug: string; title: string }[];
 }
 
-const ROW_LABEL =
-  "pt-1.5 font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.18em]";
-const PILL =
-  "font-display font-medium text-[18px] text-muted-foreground capitalize transition-colors hover:text-brand";
-const ACTIVE = "border-current border-b pb-0.5 text-brand italic";
-
-/**
- * Two-row filter bar. "Filed under" jumps to each kind plate (in-page
- * anchors); "Domain" links to the `/articles/domain/[domain]` routes.
- */
-export function FilterBar({ sectionSlugs }: FilterBarProps) {
+export function FilterBar({ domains, sectionSlugs }: FilterBarProps) {
+  const topics = DOMAIN_ORDER.filter(
+    (domain) => !domains || domains.has(domain)
+  );
   return (
-    <div className="border-border bg-card/40 px-gutter border-b py-5">
-      <div className="grid grid-cols-1 items-baseline gap-x-6 gap-y-2.5 sm:grid-cols-[88px_1fr]">
-        <span className={ROW_LABEL}>Filed under</span>
-        <div className="flex flex-wrap gap-x-6 gap-y-1.5">
-          <span className={`${PILL} ${ACTIVE}`}>all</span>
-          {sectionSlugs.map(({ slug, title }) => (
-            <a className={PILL} href={`#${slug}`} key={slug}>
-              {title}
-            </a>
-          ))}
-        </div>
-
-        <span className={ROW_LABEL}>Domain</span>
-        <div className="flex flex-wrap gap-x-6 gap-y-1.5">
-          {DOMAIN_ORDER.map((domain) => (
-            <a
-              className={`${PILL} flex items-baseline`}
-              href={`/articles/domain/${domain}`}
-              key={domain}
-            >
-              <DomainDot domain={domain} size={6} />
-              {DOMAIN_META[domain].label}
-            </a>
-          ))}
-        </div>
+    <nav
+      aria-label="Browse articles"
+      className="border-border bg-card/50 px-gutter border-y py-2 text-base sm:text-lg"
+    >
+      <div className="grid grid-cols-2 gap-x-4 sm:flex sm:flex-wrap sm:gap-x-8">
+        {sectionSlugs.map(({ slug, title }) => (
+          <a
+            className="hover:text-brand inline-flex min-h-11 items-center font-medium no-underline hover:underline hover:underline-offset-4"
+            href={`#${slug}`}
+            key={slug}
+          >
+            {title}
+          </a>
+        ))}
       </div>
-    </div>
+      {topics.length > 0 && (
+        <details className="group border-border border-t">
+          <summary className="text-brand hover:text-foreground flex min-h-11 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
+            Browse by domain
+            <span
+              aria-hidden="true"
+              className="text-2xl leading-none group-open:rotate-45"
+            >
+              +
+            </span>
+          </summary>
+          <div className="grid gap-x-6 pb-3 sm:grid-cols-2 lg:grid-cols-3">
+            {topics.map((domain) => (
+              <a
+                className="hover:text-brand flex min-h-11 items-center no-underline"
+                href={`/articles/domain/${domain}`}
+                key={domain}
+              >
+                <DomainDot domain={domain} size={7} />
+                {DOMAIN_META[domain].label}
+              </a>
+            ))}
+          </div>
+        </details>
+      )}
+    </nav>
   );
 }

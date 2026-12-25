@@ -26,23 +26,15 @@ export default function QuestionsPage() {
 
   return (
     <PlatePage
+      header="collection"
       headerChildren={
-        <p className="font-body text-muted-foreground mt-6 max-w-[680px] text-[clamp(16px,2.2vw,18px)] leading-[1.55]">
-          The live worklist, harvested from the wiki&apos;s concept notes.
-          Search it, narrow it to one domain, or pull out only the questions the
-          vault thinks are answerable today — the tally moves with whatever you
-          type. Each line links back to the note that raised it.
+        <p className="text-muted-foreground mt-3 max-w-[55ch] text-base leading-normal text-pretty sm:text-lg">
+          {open} open and {resolved} resolved questions from {concepts.length}{" "}
+          concept notes across {domains.size} domains.
         </p>
       }
-      headerData={[
-        ["Open", String(open)],
-        ["Resolved", String(resolved)],
-        ["Concepts", String(concepts.length)],
-        ["Domains", String(domains.size)],
-      ]}
       plate="questions"
-      title="Open questions,"
-      titleAccent="unresolved."
+      title="Questions"
       width="wide"
     >
       <QuestionsBacklog />

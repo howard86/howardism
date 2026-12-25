@@ -1,6 +1,5 @@
 import { SITE_NAME } from "@/app/constants";
 import { DomainDot } from "@/components/howardism/domain-dot";
-import { InternalLink } from "@/components/internal-link";
 import JsonLd from "@/components/json-ld";
 import { env } from "@/config/env";
 import { formatDateShort } from "@/utils/time";
@@ -37,6 +36,8 @@ import { buildWebSite } from "./articles/structured-data";
 import { Desk } from "./desk";
 import type { IssueSource } from "./domain-plate";
 import { DomainPlate } from "./domain-plate";
+import { HomeCover } from "./home-cover";
+import { LatestNotes, latestNotes } from "./latest-notes";
 import { ThisIssue } from "./this-issue";
 
 /** Domains below this note count are listed in the compact tail, not plated. */
@@ -129,10 +130,7 @@ export default async function Home() {
   const [latest] = recentIssues;
   const leadSourceByDomain = Object.fromEntries(leadSources);
 
-  const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
-  const sourceCount = getWikiSources().length;
-  const newestDate = visible.entities[visible.ids[0]]?.meta.date;
-
+  const notes = await latestNotes(visible);
   const wikiSources = getWikiSources();
   const sourceByTitle = new Map(wikiSources.map((s) => [s.title, s]));
 
@@ -178,111 +176,58 @@ export default async function Home() {
       }))
     : undefined;
 
-  const introLinks = (
-    <div className="text-foreground mt-4 flex flex-wrap gap-x-6 text-sm font-medium underline-offset-4">
-      <InternalLink className="py-3 underline" href="/showreel">
-        Watch the 30-second showreel →
-      </InternalLink>
-      <InternalLink className="py-3 underline" href="/archive">
-        Release archive →
-      </InternalLink>
-    </div>
-  );
-
-  const intro = latest ? (
-    <>
-      <p className="font-body text-muted-foreground mt-6 max-w-[760px] text-[clamp(16px,2.2vw,18.5px)] leading-[1.55]">
-        Working notes on interaction-era AI, kept publicly. A release lands when
-        a batch of sources is finished. Most of the work is revision: each
-        source adds about one note and rewrites a dozen that it touches.
-      </p>
-      {introLinks}
-    </>
-  ) : (
-    <>
-      <p className="font-body text-muted-foreground mt-6 max-w-[760px] text-[clamp(16px,2.2vw,18.5px)] leading-[1.55]">
-        Working notes on interaction-era AI, kept publicly. Each plate is a
-        domain; each domain carries its brightest notes and the source I&apos;m
-        currently digesting. {total} notes across {sourceCount} sources
-        {newestDate ? `, last filed ${formatDateShort(newestDate)}` : ""}.
-        Updated whenever a batch finishes — not on a schedule.
-      </p>
-      {introLinks}
-    </>
-  );
-
-  const figures = latest ? (
-    <div className="mt-6 flex flex-wrap items-baseline gap-x-8 gap-y-2">
-      {(
-        [
-          [latest.newSlugs.length, "new"],
-          [latest.revisedSlugs.length, "revised"],
-        ] as const
-      ).map(([n, label]) => (
-        <span
-          className="font-display text-brand text-[clamp(44px,7vw,64px)] leading-none font-light tracking-[-0.03em]"
-          key={label}
-        >
-          {n}
-          <small className="text-foreground-subtle ml-2 font-mono text-[11px] font-medium tracking-[0.18em] uppercase">
-            {label}
-          </small>
-        </span>
-      ))}
-      <span className="text-foreground-subtle font-mono text-[11px] tracking-[0.14em] uppercase">
-        Released {formatDateShort(latest.entry.date)}
-        {latest.prevDate ? ` · since ${formatDateShort(latest.prevDate)}` : ""}
-      </span>
-    </div>
-  ) : undefined;
-
-  const headerData: [string, string][] = latest
-    ? [
-        [
-          "Answered",
-          `${pluralize(latest.entry.resolved.length, "question")} this issue`,
-        ],
-        ["Curator", "Howard Tai"],
-        ["Cadence", "Batched, not scheduled"],
-        ["Based", "Taiwan, 23°N"],
-      ]
-    : [
-        ["Curator", "Howard Tai"],
-        ["Issue", `Vol. 03 · no. ${total}`],
-        ["Cadence", "Batched, not scheduled"],
-        ["Based", "Taiwan, 23°N"],
-        ["Contact", "howard@howardism.dev"],
-      ];
-
   return (
-    <PlatePage
-      bleed
-      eyebrowEnd={
-        latest ? `Release · ${formatDateShort(latest.entry.date)}` : undefined
-      }
-      figures={figures}
-      headerChildren={intro}
-      headerData={headerData}
-      plate="home"
-      title="A wiki, set"
-      titleAccent="in plates."
-      width="wide"
-    >
+    <PlatePage bleed header="none" plate="home" width="wide">
+      <HomeCover issue={latest?.entry} />
+      <LatestNotes notes={notes} />
       <JsonLd
         data={buildWebSite({
           siteName: SITE_NAME,
           siteUrl: env.NEXT_PUBLIC_DOMAIN_NAME,
         })}
       />
-      {recentIssues.map((release) => (
-        <ThisIssue
-          entities={visible.entities}
-          key={release.entry.no}
-          previous={release !== latest}
-          release={release}
-          sources={sourceByTitle}
-        />
-      ))}
+      {recentIssues.length > 0 && (
+        <div className="border-border border-b">
+          {recentIssues.map((release) => (
+            <details
+              className="group/issue border-border border-t"
+              key={release.entry.no}
+            >
+              <summary className="px-gutter hover:bg-card flex cursor-pointer list-none items-center gap-4 py-5 transition-colors [&::-webkit-details-marker]:hidden">
+                <span className="flex flex-1 flex-wrap items-baseline gap-x-5 gap-y-2">
+                  <span className="font-display text-xl font-medium">
+                    Issue {release.entry.no}
+                  </span>
+                  <time
+                    className="text-muted-foreground font-mono text-xs"
+                    dateTime={release.entry.date}
+                  >
+                    {formatDateShort(release.entry.date)}
+                  </time>
+                  <span className="text-muted-foreground text-base sm:ml-auto">
+                    {release.newSlugs.length} new ·{" "}
+                    {release.revisedSlugs.length} revised ·{" "}
+                    {pluralize(release.entry.resolved.length, "question")}{" "}
+                    answered
+                  </span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="text-brand text-2xl leading-none group-open/issue:rotate-45"
+                >
+                  +
+                </span>
+              </summary>
+              <ThisIssue
+                entities={visible.entities}
+                previous={release !== latest}
+                release={release}
+                sources={sourceByTitle}
+              />
+            </details>
+          ))}
+        </div>
+      )}
       {featured.map((domain, index) => (
         <DomainPlate
           activity={activity}

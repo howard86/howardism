@@ -159,48 +159,48 @@ export default async function ZhArticlesIndex() {
   const links = await getTranslatedArticleLinks();
   const groups = groupByMonth(links);
   const newest = links[0]?.date;
-  const headerData: [string, string][] = [
-    ["篇數", String(links.length)],
-    ["月份", String(groups.length)],
-  ];
-  if (newest) {
-    headerData.push(["最新", DATE_FORMAT.format(toUtc(newest))]);
-  }
-  headerData.push(["翻譯", "AI 機器翻譯"]);
-
   return (
     <PlatePage
       bleed
+      header="collection"
       headerChildren={
-        <p className="font-body text-muted-foreground mt-6 max-w-[680px] text-[clamp(16px,2.2vw,18px)] leading-[1.55]">
-          以下文章由 AI 從英文原文翻譯，內容會隨原文更新而重新翻譯。
+        <div className="text-muted-foreground mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-2 text-base leading-relaxed sm:text-lg">
+          <p>
+            共 {links.length} 篇文章，由 AI 翻譯自英文原文。
+            {newest ? (
+              <>
+                最新文章刊於{" "}
+                <time dateTime={newest}>
+                  {DATE_FORMAT.format(toUtc(newest))}
+                </time>
+                。
+              </>
+            ) : null}
+          </p>
           <InternalLink
-            className="text-foreground hover:text-brand underline underline-offset-4 transition-colors"
+            className="text-foreground hover:text-brand underline underline-offset-4 transition-colors sm:ml-auto"
             href="/articles"
           >
             查看英文版 →
           </InternalLink>
-        </p>
+        </div>
       }
-      headerData={headerData}
       lang="zh-TW"
       plate="articles"
-      title="文章，"
-      titleAccent="繁體中文。"
-      titleJoiner=""
+      title="繁體中文文章"
       width="wide"
     >
       {groups.map((group, groupIndex) => (
         <section
           aria-labelledby={`month-${group.key}`}
-          className="border-border px-gutter border-b py-10"
+          className="border-border px-gutter border-b py-7 lg:py-10"
           key={group.key}
           style={
             groupIndex % 2 === 1 ? { background: "var(--card)" } : undefined
           }
         >
           <div className="grid grid-cols-1 gap-x-11 gap-y-7 lg:grid-cols-[180px_1fr]">
-            <div>
+            <div className="hidden lg:block">
               <div className="text-brand font-mono text-[10.5px] font-medium tracking-[0.22em]">
                 第 {String(groupIndex + 1).padStart(2, "0")} /{" "}
                 {String(groups.length).padStart(2, "0")} 期

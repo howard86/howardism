@@ -92,7 +92,7 @@ function NavLink({
   return (
     <InternalLink
       aria-current={isActive ? "page" : undefined}
-      className="font-body text-muted-foreground hover:text-foreground aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand inline-flex min-h-[44px] items-center rounded-full px-4 py-2 text-[0.9rem] font-medium transition-colors lg:pointer-fine:min-h-0"
+      className="font-body text-muted-foreground hover:text-brand aria-[current=page]:text-brand after:bg-brand relative inline-flex min-h-11 items-center px-1 text-[1.04rem] font-medium no-underline transition-colors after:absolute after:inset-x-1 after:bottom-1 after:h-[2px] after:origin-left after:scale-x-0 aria-[current=page]:after:scale-x-100 motion-safe:after:transition-transform"
       href={href}
     >
       {label}
@@ -100,17 +100,13 @@ function NavLink({
   );
 }
 
-function DesktopNav({ isCondensed }: { isCondensed: boolean }) {
+function DesktopNav() {
   const pathname = usePathname();
 
-  // Condensed, the pill sheds its own surface: the bar already has one.
   return (
     <nav
       aria-label="Primary"
-      className={cn(
-        "hidden gap-0.5 rounded-full @min-[38.37em]:flex",
-        isCondensed ? "p-0" : "border-border bg-card shadow-paper border p-1.5"
-      )}
+      className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-3 @min-[43em]:flex @min-[54em]:gap-6"
     >
       {NAV_SECTION_KEYS.map((key) => (
         <NavLink
@@ -128,7 +124,7 @@ function MobileNav() {
   const pathname = usePathname();
 
   return (
-    <div className="hidden @max-[38.37em]:block">
+    <div className="hidden @max-[43em]:block">
       <Drawer side="top">
         <DrawerTrigger
           aria-label="Menu"
@@ -430,7 +426,7 @@ export function SiteBar() {
     return () => cancelAnimationFrame(frame);
   }, [isFocusMode]);
 
-  let chromeClass = "py-[4px] opacity-100 lg:pointer-fine:py-[16px]";
+  let chromeClass = "py-2 opacity-100 lg:pointer-fine:py-4";
   if (isFocusMode) {
     chromeClass = "pointer-events-none h-0 overflow-hidden py-0 opacity-0";
   } else if (isScrolled) {
@@ -455,7 +451,7 @@ export function SiteBar() {
           "rail:top-[-45px] max-rail:top-[-48px] rail:[&:has(:focus-visible)]:translate-y-[45px] max-rail:[&:has(:focus-visible)]:translate-y-[48px] duration-[120ms] [&:has(:focus-visible)]:transition-none",
         // Opaque rather than translucent + backdrop-blur: the blur re-rasterised
         // the sticky bar on every scrolled frame.
-        isScrolled && !isFocusMode && "border-border bg-background border-b"
+        !isFocusMode && "border-border bg-background border-b"
       )}
     >
       <div className="max-w-wide px-gutter relative mx-auto w-full">
@@ -468,7 +464,7 @@ export function SiteBar() {
         <div className="@container">
           <div
             className={cn(
-              "flex items-center gap-[8px] sm:gap-[12px]",
+              "relative flex items-center gap-0.5 @min-[43em]:gap-3",
               chromeClass,
               isHiddenOnScroll &&
                 "pointer-events-none opacity-0 [header:has(:focus-visible)_&]:pointer-events-auto [header:has(:focus-visible)_&]:opacity-100"
@@ -476,32 +472,33 @@ export function SiteBar() {
             inert={isFocusMode}
             ref={chromeRef}
           >
-            {/* Wordmark + avatar pill */}
-            <div className="flex min-w-0 flex-1 items-center gap-[12px]">
-              <Avatar
+            <InternalLink
+              aria-label="Howardism home"
+              className="font-display text-foreground mr-auto flex min-h-11 w-fit shrink-0 items-center gap-2.5 font-medium no-underline @max-[19em]:gap-1.5"
+              href="/"
+            >
+              <span
+                aria-hidden="true"
                 className={cn(
-                  "[&>span]:bg-brand [&>span]:text-card size-[44px]! shrink-0 overflow-visible rounded-full bg-transparent [&>span]:flex [&>span]:items-center [&>span]:justify-center [&>span]:rounded-full",
+                  "bg-brand text-background grid place-items-center rounded-full leading-none",
                   isScrolled
-                    ? "-mx-[7px] -my-[7px] [&>span]:size-[30px]"
-                    : "-m-[4px] [&>span]:size-[36px]"
-                )}
-                size={isScrolled ? 30 : 36}
-              />
-              <div
-                className={cn(
-                  "min-w-0 flex-col gap-px @max-[14em]:hidden",
-                  isArticle ? "hidden sm:flex" : "flex"
+                    ? "size-8 text-[18px]"
+                    : "size-9 text-[21px] @max-[19em]:size-8 @max-[19em]:text-lg"
                 )}
               >
-                <span className="font-display text-foreground text-[15px] leading-none font-medium tracking-[-0.015em]">
-                  Howardism
-                </span>
-              </div>
-            </div>
+                H
+              </span>
+              <span
+                className={cn(
+                  "text-[22px] leading-none tracking-[-0.04em] @max-[19em]:text-lg @max-[15em]:hidden @min-[48em]:text-[26px]",
+                  isArticle && "hidden sm:block"
+                )}
+              >
+                Howardism
+              </span>
+            </InternalLink>
 
-            {/* Nav */}
-            <DesktopNav isCondensed={isScrolled} />
-
+            <DesktopNav />
             <SearchTrigger />
             <ReaderSettings onFocusModeEntry={requestFocusEntry} />
             <MobileNav />

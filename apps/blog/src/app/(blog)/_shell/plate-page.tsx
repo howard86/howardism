@@ -29,8 +29,8 @@ interface PlatePageProps {
   eyebrowEnd?: ReactNode;
   /** Large figures between the title and the header DataGrid (full header). */
   figures?: ReactNode;
-  /** "none" lets the page render its own header (e.g. the article reader). */
-  header?: "full" | "compact" | "none";
+  /** Collections lead with a heading and summary. Readers supply their own header. */
+  header?: "full" | "compact" | "collection" | "none";
   /** Rendered under the header DataGrid (intro copy, save button). */
   headerChildren?: ReactNode;
   headerData?: [string, ReactNode][];
@@ -81,7 +81,16 @@ export function PlateContent({
   const widthClass = rail ? "max-w-read rail:max-w-index" : WIDTH_CLASS[width];
 
   let headerNode: ReactNode = null;
-  if (header !== "none") {
+  if (header === "collection") {
+    headerNode = (
+      <div className="pt-7 pb-5 sm:pt-10 sm:pb-7">
+        <h1 className="font-display text-foreground text-[clamp(2.4rem,5vw,4rem)] leading-[1.08] font-normal tracking-[-0.035em]">
+          {title ?? meta.title}
+        </h1>
+        {headerChildren}
+      </div>
+    );
+  } else if (header !== "none") {
     const eyebrowStart =
       header === "compact" && domain ? (
         <>
