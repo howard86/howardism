@@ -295,6 +295,29 @@ describe("useFindHighlights", () => {
     expect(highlights.size).toBe(0);
   });
 
+  it("counts results without moving the article behind the search dialog", () => {
+    const scroll = spyOn(Element.prototype, "scrollIntoView");
+    render(
+      <div inert>
+        <Harness active query="loop" />
+      </div>
+    );
+
+    expect(screen.getByTestId("status").textContent).toBe("1/3");
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it("moves directly to the selected result even during a previous scroll", () => {
+    const scroll = spyOn(Element.prototype, "scrollIntoView");
+    render(<Harness active query="loop" />);
+
+    fireEvent.click(screen.getByText("next"));
+    fireEvent.click(screen.getByText("prev"));
+
+    const immediate = { behavior: "instant", block: "center" } as const;
+    expect(scroll.mock.calls.slice(1)).toEqual([[immediate], [immediate]]);
+  });
+
   it("scrolls instantly when reduced motion is requested", () => {
     const matchMedia = spyOn(window, "matchMedia").mockReturnValue({
       matches: true,
