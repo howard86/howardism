@@ -1,0 +1,73 @@
+/* The artwork meets the paper at the spine on wide screens and below the
+   actions on narrow screens. Only the illustration for the active theme loads. */
+.home-cover {
+  --scene: url("/ridgeline-day.webp");
+
+  display: grid;
+  grid-template-rows: 1fr min(52vw, 20rem);
+  padding-top: 2rem;
+}
+
+html.dark .home-cover {
+  --scene: url("/ridgeline-night.webp");
+}
+
+.home-cover::before {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: min(50vw, 19rem);
+  content: "";
+  background: var(--scene) right 16% / cover no-repeat;
+  mask-image: linear-gradient(to bottom, transparent, black 10%);
+}
+
+html[data-theme="sepia"] .home-cover::before {
+  mix-blend-mode: multiply;
+}
+
+@media (min-width: 48rem) {
+  .home-cover {
+    grid-template-rows: 1fr;
+    min-height: clamp(24rem, 33.5vw, 29.5rem);
+    padding-block: 2rem;
+  }
+
+  .home-cover::before {
+    inset: 0 0 0 auto;
+    width: min(76%, 78rem);
+    height: auto;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      rgb(0 0 0 / 5%) 22%,
+      black 46%
+    );
+  }
+}
+
+@media (min-width: 64rem) and (max-height: 52rem) {
+  .home-cover {
+    min-height: 23.5rem;
+    padding-block: 1.5rem;
+  }
+
+  .home-cover h1 {
+    font-size: clamp(3.5rem, 5.85vw, 4.75rem);
+  }
+
+  .home-cover::before {
+    width: min(76%, 64rem);
+  }
+}
+
+@media (min-width: 48rem) and (max-width: 60rem) {
+  .home-cover::before {
+    mask-image: linear-gradient(
+      to right,
+      transparent 18%,
+      rgb(0 0 0 / 7%) 32%,
+      black 56%
+    );
+  }
+}

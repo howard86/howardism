@@ -151,11 +151,13 @@ export function PlateContent({
 }
 
 export function PlatePage({
+  cover,
   lang,
   ...props
-}: PlatePageProps & { lang?: string }) {
+}: PlatePageProps & { cover?: ReactNode; lang?: string }) {
   return (
     <BlogShell lang={lang}>
+      {cover}
       <PlateContent {...props} />
     </BlogShell>
   );

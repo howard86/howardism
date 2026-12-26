@@ -8,6 +8,7 @@ import { PlatePage } from "../_shell/plate-page";
 import { IndexRow } from "../articles/index-row";
 import { RECENT_RELEASE_COUNT } from "../articles/release-view";
 import type { ArticleEntity } from "../articles/service";
+import { BrowseInvitation } from "../browse-invitation";
 import { buildPageMetadata } from "../shared-metadata";
 import { ArchiveDownload, ArchiveDownloadStatus } from "./archives-links";
 import { EditionStatus } from "./edition-status";
@@ -200,9 +201,10 @@ export function ArchiveIndex({
     >
       <IssueVolumes entities={entities} releases={releases} />
       {releases.length === 0 && (
-        <p className="text-muted-foreground mt-9">
-          No releases are available yet.
-        </p>
+        <BrowseInvitation>
+          No releases are available yet. You can browse individual notes by
+          topic or reading time.
+        </BrowseInvitation>
       )}
       {recent.map((release) => (
         <section
