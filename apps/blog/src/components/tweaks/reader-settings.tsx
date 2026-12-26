@@ -38,13 +38,12 @@ const MODES = [
 ] as const;
 
 const PILL_CONTROL =
-  "hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 data-checked:bg-card data-checked:text-foreground data-checked:shadow-paper data-checked:ring-border flex h-[44px] min-w-[44px] flex-1 items-center justify-center rounded-full px-[8px] text-[0.8rem] font-medium outline-none transition-colors focus-visible:ring-[3px] data-checked:ring-1 lg:pointer-fine:h-[28px] lg:pointer-fine:min-w-[28px] lg:pointer-fine:flex-none lg:pointer-fine:px-[10px]";
+  "hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 data-checked:bg-card data-checked:text-foreground data-checked:shadow-paper data-checked:ring-border flex h-[44px] min-w-[44px] flex-1 items-center justify-center rounded-full px-[8px] text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] data-checked:ring-1 lg:pointer-fine:h-9 lg:pointer-fine:min-w-9";
 const PILL_GROUP =
-  "bg-background-2 m-0 flex w-full gap-[4px] rounded-full border-0 p-[4px] lg:pointer-fine:inline-flex lg:pointer-fine:w-auto lg:pointer-fine:gap-[6px]";
+  "bg-background-2 m-0 flex w-full gap-[4px] rounded-full border-0 p-[4px]";
 const SELECT_CONTROL =
   "bg-card border-input text-foreground focus-visible:ring-ring/50 h-[44px] min-h-[44px] w-full min-w-0 appearance-none rounded-md border px-[12px] py-0 pr-[36px] text-base leading-tight outline-none transition-colors focus-visible:ring-[3px] lg:pointer-fine:h-auto lg:pointer-fine:min-h-0 lg:pointer-fine:w-auto lg:pointer-fine:appearance-auto lg:pointer-fine:px-[8px] lg:pointer-fine:py-[4px] lg:pointer-fine:pr-[8px] lg:pointer-fine:text-sm lg:pointer-fine:leading-normal";
-const SECTION_LABEL =
-  "text-foreground-subtle mb-[10px] font-mono text-xs tracking-[0.16em] uppercase lg:pointer-fine:text-[0.6875rem]";
+const SECTION_LABEL = "text-foreground mb-2 text-sm font-semibold";
 const LANGUAGE_GROUP =
   "bg-background-2 flex w-full flex-wrap gap-[4px] rounded-full p-[4px] lg:pointer-fine:inline-flex lg:pointer-fine:w-auto";
 const CURRENT_PILL =
@@ -156,7 +155,7 @@ export function ReaderSettings({
       <PopoverContent
         align="end"
         aria-label="Display and language"
-        className="max-h-(--available-height) w-[calc(100vw_-_16px)] max-w-[320px] min-w-0 overflow-y-auto overscroll-contain p-[10px] lg:pointer-fine:w-[240px] lg:pointer-fine:max-w-[240px]"
+        className="font-interface max-h-(--available-height) w-[calc(100vw_-_16px)] max-w-[320px] min-w-0 overflow-y-auto overscroll-contain p-4 lg:pointer-fine:w-[304px]"
       >
         <div className="flex flex-col gap-[16px] lg:pointer-fine:gap-[20px]">
           <section aria-label="Theme">

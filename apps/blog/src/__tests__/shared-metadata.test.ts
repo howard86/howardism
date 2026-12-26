@@ -24,6 +24,7 @@ describe("shared metadata", () => {
     const font = () => ({ className: "", variable: "" });
     mock.module("next/font/google", () => ({
       Fraunces: font,
+      DM_Sans: font,
       JetBrains_Mono: font,
       Newsreader: font,
     }));

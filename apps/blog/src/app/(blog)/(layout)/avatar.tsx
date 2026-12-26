@@ -4,6 +4,18 @@ import type { ComponentProps } from "react";
 
 import { InternalLink } from "@/components/internal-link";
 
+export function SummitMark({ compact = false }: { compact?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "summit-mark",
+        compact ? "size-8" : "size-9 @max-[19em]:size-8"
+      )}
+    />
+  );
+}
+
 interface AvatarProps
   extends Omit<
     ComponentProps<typeof InternalLink>,
@@ -25,14 +37,16 @@ export function Avatar({
     <SdkAvatar
       aria-label={label}
       className={cn(
-        "bg-brand font-display text-card inline-flex flex-shrink-0 items-center justify-center rounded-full font-medium select-none",
+        "text-foreground inline-flex shrink-0 items-center justify-center rounded-full select-none",
         className
       )}
       data-appearance="editorial"
       render={<InternalLink href={href} {...props} />}
       style={{ width: size, height: size, fontSize: size * 0.45 }}
     >
-      <AvatarFallback aria-hidden>H</AvatarFallback>
+      <AvatarFallback aria-hidden>
+        <SummitMark />
+      </AvatarFallback>
     </SdkAvatar>
   );
 }

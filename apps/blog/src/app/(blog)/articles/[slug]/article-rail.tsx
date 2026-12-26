@@ -37,14 +37,14 @@ export async function ArticleRail({
     <>
       {headings.length >= 2 && (
         <aside aria-label="Article navigation rail" className="reader-left">
-          <div className="pr-3">
+          <div className="pt-6 pr-3">
             <ArticleToc headings={headings} />
           </div>
         </aside>
       )}
       {hasConnections ? (
         <aside aria-label="Article connections" className="reader-right">
-          <div className="flex flex-col gap-8 pr-3 pb-4">
+          <div className="flex flex-col gap-8 pt-6 pr-3 pb-4">
             <PassageSources chinese={chinese} sources={references} />
             <RailSection label="Related articles" links={related} />
             <RailSection
