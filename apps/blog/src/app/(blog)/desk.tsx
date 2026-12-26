@@ -21,6 +21,7 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/u;
 
 /** How many sources the homepage shows. The rest are counted, not listed. */
 const DESK_LIMIT = 24;
+const INITIAL_SOURCES = 6;
 
 function formatWhen(published: string | undefined): string | null {
   if (!published) {
@@ -71,17 +72,12 @@ export function formatAuthors(author: string): string {
  * cited. Backed by the importer's `wiki-sources.json`.
  */
 export function Desk({ sources, recent, recentSpan = 3 }: DeskProps) {
-  if (sources.length === 0) {
+  if (sources.length === 0 || recent?.length === 0) {
     return null;
   }
 
-  const kinds = sources.reduce<Record<string, number>>((acc, s) => {
-    acc[s.kind] = (acc[s.kind] ?? 0) + 1;
-    return acc;
-  }, {});
-
   const shown = sources.slice(0, DESK_LIMIT);
-  const items = recent
+  const items = recent?.length
     ? recent.map(({ source, no, touched }) => ({
         source,
         line: ` · Issue ${no} · ${touched} ${touched === 1 ? "note" : "notes"}`,
@@ -89,79 +85,70 @@ export function Desk({ sources, recent, recentSpan = 3 }: DeskProps) {
     : shown.map((source) => ({
         source,
         line:
-          source.citedBy.length > 0 ? ` · ${source.citedBy.length} refs` : "",
+          source.citedBy.length > 0
+            ? ` · ${source.citedBy.length} ${source.citedBy.length === 1 ? "reference" : "references"}`
+            : "",
       }));
 
-  return (
-    <section className="border-border px-gutter border-b py-10">
-      <div className="grid grid-cols-1 gap-x-11 gap-y-8 lg:grid-cols-[180px_1fr]">
-        <div>
-          <div className="text-brand font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase">
-            Plate · ∞
-          </div>
-          <h2 className="font-display text-foreground mt-2 text-[clamp(30px,4vw,40px)] leading-[1.04] font-normal tracking-[-0.022em]">
-            The <em className="text-brand italic">desk.</em>
-          </h2>
-          <p className="font-body text-muted-foreground mt-1.5 max-w-[200px] text-[15px] leading-[1.5]">
-            {recent
-              ? `Sources processed in the last ${recentSpan} releases, newest first.`
-              : "The sources behind the wiki, ranked by how often they're cited."}
-          </p>
-          <dl className="text-foreground-subtle mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-[10.5px] tracking-[0.14em] uppercase">
-            {Object.entries(kinds).map(([kind, n]) => (
-              <div className="contents" key={kind}>
-                <dt>{kind}</dt>
-                <dd className="text-muted-foreground m-0">{n}</dd>
-              </div>
-            ))}
-            {!recent && sources.length > shown.length && (
-              <div className="contents">
-                <dt>Shown</dt>
-                <dd className="text-muted-foreground m-0">
-                  {shown.length} / {sources.length}
-                </dd>
-              </div>
-            )}
-          </dl>
-        </div>
-
-        <ul className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-0 p-0 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map(({ source, line }) => {
-            const when = formatWhen(source.published);
-            return (
-              <li
-                className="border-border border-b border-dashed py-3"
-                key={source.title}
-              >
-                <div className="text-foreground-subtle font-mono text-[9.5px] tracking-[0.16em] uppercase">
-                  {source.kind}
-                  {when ? ` · ${when}` : ""}
-                  {line}
-                </div>
-                <div className="font-display text-foreground mt-1 text-[15px] leading-[1.25] font-medium">
-                  {source.url ? (
-                    <a
-                      className="hover:text-brand no-underline transition-colors"
-                      href={source.url}
-                      rel="noopener noreferrer"
-                      target="_blank"
-                    >
-                      {source.title}
-                    </a>
-                  ) : (
-                    source.title
-                  )}
-                </div>
-                {source.author ? (
-                  <div className="font-body text-foreground-subtle mt-0.5 text-[12.5px] italic">
-                    {formatAuthors(source.author)}
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+  const entries = items.map(({ source, line }) => (
+    <li className="border-border min-w-0 border-t py-4" key={source.title}>
+      <div className="text-foreground-subtle font-interface text-xs font-medium">
+        {source.kind}
+        {source.published ? ` · ${formatWhen(source.published)}` : ""}
+        {line}
       </div>
+      <div className="font-display text-foreground mt-1.5 text-lg leading-snug font-medium tracking-tight wrap-anywhere">
+        {source.url ? (
+          <a
+            className="hover:text-brand no-underline transition-colors hover:underline hover:underline-offset-4"
+            href={source.url}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            {source.title}
+          </a>
+        ) : (
+          source.title
+        )}
+      </div>
+      {source.author ? (
+        <div className="font-body text-muted-foreground mt-1 text-base leading-normal italic">
+          {formatAuthors(source.author)}
+        </div>
+      ) : null}
+    </li>
+  ));
+
+  return (
+    <section className="px-gutter py-9">
+      <h2 className="font-display text-foreground text-[clamp(1.625rem,3vw,2.375rem)] leading-tight font-medium tracking-[-0.035em]">
+        Sources
+      </h2>
+      <p className="font-body text-muted-foreground mt-2 mb-6 max-w-[60ch] text-lg leading-normal">
+        {recent?.length
+          ? `Research from the last ${recentSpan} issues, newest first.`
+          : "The papers, articles, and talks cited most often in these notes."}
+      </p>
+      <ul className="m-0 grid list-none gap-x-9 p-0 sm:grid-cols-2 lg:grid-cols-3">
+        {entries.slice(0, INITIAL_SOURCES)}
+      </ul>
+      {entries.length > INITIAL_SOURCES && (
+        <details className="group border-border border-t">
+          <summary className="font-interface text-brand hover:text-foreground flex min-h-12 cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">
+              Show {entries.length - INITIAL_SOURCES} more{" "}
+              {entries.length - INITIAL_SOURCES === 1 ? "source" : "sources"}
+            </span>
+            <span className="hidden group-open:inline">Show fewer sources</span>
+            <span aria-hidden="true" className="text-xl group-open:rotate-45">
+              +
+            </span>
+          </summary>
+          <ul className="m-0 grid list-none gap-x-9 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {entries.slice(INITIAL_SOURCES)}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }

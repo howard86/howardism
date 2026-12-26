@@ -27,8 +27,6 @@ import {
 
 import { Book3D, Bookshelf } from "@/components/book3d/book3d";
 
-import { InternalLink } from "@/components/internal-link";
-
 import { SaveButton } from "@/components/save-button";
 import { buildCompareHref, MAX_COMPARE } from "@/lib/compare-ids";
 import type {
@@ -64,6 +62,7 @@ import {
 import { formatRelativeTime } from "@/utils/time";
 
 import { DOMAIN_META } from "../articles/domain-meta";
+import { BrowseInvitation } from "../browse-invitation";
 import type { ListSelection } from "./shelf-article-row";
 import {
   ArchivedBadge,
@@ -74,12 +73,11 @@ import {
 /** Minimum selection that makes a comparison meaningful. */
 const MIN_COMPARE = 2;
 
-const META_CLASS =
-  "font-mono text-[10.5px] text-foreground-subtle uppercase tracking-[0.16em]";
+const META_CLASS = "font-interface text-[13px] text-muted-foreground";
 const CHIP_CLASS =
-  "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] transition-colors";
+  "font-interface flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[13px] font-medium transition-colors pointer-coarse:min-h-11";
 const INVITE_LINK_CLASS =
-  "mt-5 inline-block font-mono text-[11px] text-brand uppercase tracking-[0.16em] no-underline transition-colors hover:text-foreground";
+  "font-interface mt-5 inline-flex min-h-11 items-center text-sm text-brand font-semibold no-underline transition-colors hover:text-foreground";
 
 /** The server snapshot for the clear version; the marker is unread server-side. */
 const getServerClearVersion = () => "0:";
@@ -235,10 +233,10 @@ function TombstoneRow({
 function GroupHeader({ count, label }: { count: number; label: string }) {
   return (
     <li className="flex items-baseline gap-3.5 pt-6 pb-2 first:pt-1">
-      <span className="text-foreground font-mono text-[11px] tracking-[0.2em] uppercase">
+      <span className="text-foreground font-interface text-[15px] font-semibold">
         {label}
       </span>
-      <span className="text-foreground-subtle font-mono text-[10.5px]">
+      <span className="text-muted-foreground font-interface text-[13px]">
         {count}
       </span>
       <span aria-hidden="true" className="bg-border h-px flex-1" />
@@ -278,7 +276,7 @@ function CompareBar({
       data-compare-bar=""
     >
       <div className="max-w-wide mx-auto flex items-center justify-between gap-4">
-        <span className="text-foreground-subtle font-mono text-[11px] tracking-[0.16em] uppercase">
+        <span className="text-muted-foreground font-interface text-[13px] font-medium">
           {count > 0 ? (
             <>
               {count} selected
@@ -295,7 +293,7 @@ function CompareBar({
         <div className="flex items-center gap-2">
           {count > 0 && (
             <Button
-              className="text-foreground-subtle hover:text-foreground rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase transition-colors"
+              className="text-muted-foreground hover:text-foreground font-interface min-h-11 rounded-lg px-3 text-sm font-medium transition-colors"
               data-appearance="editorial"
               onClick={onClear}
             >
@@ -303,7 +301,7 @@ function CompareBar({
             </Button>
           )}
           <Button
-            className="bg-brand text-background rounded-full px-4 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase transition-opacity hover:opacity-90 disabled:opacity-40"
+            className="bg-brand text-background font-interface min-h-11 rounded-lg px-3 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-40"
             data-appearance="editorial"
             disabled={count < MIN_COMPARE}
             onClick={onCompare}
@@ -453,7 +451,9 @@ function DomainChip({
 }
 
 const TAB_TRIGGER_CLASS =
-  "rounded-full px-3.5 font-mono text-[11px] uppercase tracking-[0.16em]";
+  "min-h-11 px-2 sm:px-3.5 font-interface text-sm font-semibold";
+const SEGMENT_CLASS =
+  "min-w-10 max-[22rem]:px-1 border-border text-muted-foreground hover:bg-secondary hover:text-foreground data-checked:bg-accent data-checked:text-foreground min-h-10 border-r px-2 font-interface text-[13px] font-medium transition-colors last-of-type:border-r-0 sm:px-3 pointer-coarse:min-h-11";
 
 /** What Books view leaves out, and where to find it. */
 function BooksHint({ unavailable = 0 }: { unavailable?: number }) {
@@ -665,7 +665,7 @@ export function ShelfTabs() {
       </p>
       <Button
         aria-describedby={`${noticeId}-removed`}
-        className="text-brand hover:text-foreground rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase underline transition-colors pointer-coarse:min-h-11"
+        className="text-brand hover:text-foreground font-interface min-h-11 rounded-lg px-3 text-sm font-medium underline transition-colors"
         data-appearance="editorial"
         onClick={handleUndo}
         ref={focusUndoButton}
@@ -674,7 +674,7 @@ export function ShelfTabs() {
       </Button>
       <Button
         aria-label="Dismiss"
-        className="text-foreground-subtle hover:text-foreground rounded-full px-3 py-1.5 font-mono text-[11px] tracking-[0.16em] uppercase transition-colors pointer-coarse:size-11"
+        className="text-muted-foreground hover:text-foreground font-interface min-h-11 rounded-lg px-3 text-sm font-medium transition-colors pointer-coarse:size-11"
         data-appearance="editorial"
         onClick={handleDismissUndo}
       >
@@ -694,16 +694,10 @@ export function ShelfTabs() {
         ref={wrapperRef}
         tabIndex={-1}
       >
-        <div className="border-border mt-9 border-t">
-          <EmptyState>
-            Your shelf fills itself as you read — get past the opening of any
-            article and it lands here. Start anywhere in the index, and come
-            back when you want to pick something up again.
-          </EmptyState>
-          <InternalLink className={INVITE_LINK_CLASS} href="/articles">
-            Browse all articles →
-          </InternalLink>
-        </div>
+        <BrowseInvitation>
+          Your shelf fills itself as you read. Bookmark a note to save it for
+          later, or start reading and return here to pick up where you left off.
+        </BrowseInvitation>
         {undoNotice}
       </section>
     );
@@ -912,8 +906,8 @@ function ShelfLists({
   return (
     <>
       <Tabs onValueChange={handleTabChange} value={tab}>
-        <div className="border-border bg-background/85 sticky top-12 z-30 -mx-3 mt-9 border-b px-3 backdrop-blur-md">
-          <div className="flex flex-wrap items-center gap-3 pt-3 pb-2 md:gap-4">
+        <div className="border-border bg-background/85 sticky top-12 z-30 -mx-3 mt-5 border-y px-3 backdrop-blur-md">
+          <div className="flex flex-wrap items-center gap-2 pt-2 pb-2 md:gap-4">
             <TabsList aria-label="Reading shelf" variant="line">
               <TabsTab className={TAB_TRIGGER_CLASS} value="history">
                 History
@@ -930,7 +924,7 @@ function ShelfLists({
             </TabsList>
             <span className="flex-1" />
             <Toggle
-              className="border-border text-muted-foreground hover:border-brand hover:text-brand data-pressed:border-brand data-pressed:bg-brand data-pressed:text-background rounded-lg border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase transition-colors"
+              className="border-border text-muted-foreground hover:border-brand hover:text-brand data-pressed:border-brand data-pressed:bg-brand data-pressed:text-background font-interface min-h-10 rounded-lg border px-3 text-sm font-medium transition-colors pointer-coarse:min-h-11"
               data-appearance="editorial"
               onPressedChange={handleCompareModeChange}
               pressed={compareMode}
@@ -946,7 +940,7 @@ function ShelfLists({
             >
               {VIEWS.map(([key, label]) => (
                 <SegmentedControlItem
-                  className="border-border text-foreground-subtle hover:bg-secondary hover:text-foreground data-checked:bg-accent data-checked:text-foreground border-r px-2 py-1.5 font-mono text-[10.5px] tracking-[0.1em] uppercase transition-colors last-of-type:border-r-0 sm:px-3"
+                  className={SEGMENT_CLASS}
                   data-appearance="editorial"
                   key={key}
                   value={key}
@@ -964,7 +958,7 @@ function ShelfLists({
             >
               {SORTS.map(([key, label]) => (
                 <SegmentedControlItem
-                  className="border-border text-foreground-subtle hover:bg-secondary hover:text-foreground data-checked:bg-accent data-checked:text-foreground border-r px-2 py-1.5 font-mono text-[10.5px] tracking-[0.1em] uppercase transition-colors last-of-type:border-r-0 sm:px-3"
+                  className={SEGMENT_CLASS}
                   data-appearance="editorial"
                   key={key}
                   value={key}
@@ -976,7 +970,7 @@ function ShelfLists({
           </div>
           <ToggleGroup<WikiDomain | "all">
             aria-label="Filter by domain"
-            className="flex min-w-0 gap-2 overflow-x-auto pb-3"
+            className="flex min-w-0 gap-2 overflow-x-auto pb-2"
             data-appearance="editorial"
             onValueChange={handleDomainChange}
             value={[domain ?? "all"]}

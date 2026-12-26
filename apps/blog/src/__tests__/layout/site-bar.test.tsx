@@ -714,7 +714,8 @@ describe("SiteBar", () => {
     expect(menu.getByRole("button", { name: "Close" })).toBeTruthy();
     const home = menu.getAllByRole("link", { name: "Home" });
     expect(home.map((link) => link.getAttribute("href"))).toEqual(["/", "/"]);
-    expect(home.map((link) => link.textContent)).toEqual(["H", "Home"]);
+    expect(home[0]?.getAttribute("aria-label")).toBe("Home");
+    expect(home[1]?.textContent).toBe("Home");
     const navigation = within(
       menu.getByRole("navigation", { name: "Mobile primary" })
     );

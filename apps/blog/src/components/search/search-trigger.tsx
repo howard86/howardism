@@ -47,7 +47,7 @@ export function SearchTrigger() {
       aria-haspopup="dialog"
       aria-keyshortcuts="/ Control+K Meta+K"
       aria-label={searchCopy[lang].search}
-      className="text-muted-foreground hover:bg-accent hover:text-foreground border-border flex size-11 shrink-0 items-center justify-center gap-2 rounded-full transition-colors @min-[54em]:h-10 @min-[54em]:w-auto @min-[54em]:border @min-[54em]:px-3.5"
+      className="font-interface text-foreground hover:bg-accent border-border flex size-11 shrink-0 items-center justify-center gap-2 rounded-full transition-colors @min-[58em]:h-10 @min-[58em]:w-auto @min-[58em]:border @min-[58em]:px-3.5"
       data-appearance="editorial"
       onClick={openSearch}
       onFocus={warmSearch}
@@ -58,10 +58,10 @@ export function SearchTrigger() {
         className="size-[20px] lg:pointer-fine:size-[18px]"
         icon={Search01Icon}
       />
-      <span className="font-body hidden text-base @min-[54em]:inline">
+      <span className="hidden text-sm font-medium @min-[58em]:inline">
         {lang === "zh-TW" ? "搜尋" : "Search"}
       </span>
-      <kbd className="border-border ml-1 hidden h-5 min-w-8 place-items-center rounded border px-1 font-mono text-xs @min-[54em]:pointer-fine:grid">
+      <kbd className="text-muted-foreground bg-background-2 ml-1 hidden h-5 min-w-8 place-items-center rounded px-1 font-mono text-xs @min-[58em]:pointer-fine:grid">
         {shortcut}
       </kbd>
     </Button>

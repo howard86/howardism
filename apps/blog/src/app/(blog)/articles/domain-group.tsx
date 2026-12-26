@@ -25,13 +25,15 @@ export function DomainGroup({
 
   return (
     <div>
-      <div className="text-muted-foreground flex items-baseline font-mono text-xs tracking-[0.09em] uppercase">
+      <div className="font-interface text-muted-foreground flex items-center text-sm font-medium">
         <DomainDot domain={domain} />
         {meta.label}
-        <span className="ml-2">{articles.length}</span>
+        <span className="text-foreground-subtle ml-2 text-xs">
+          {articles.length}
+        </span>
       </div>
 
-      <ol className="m-0 mt-3 list-none p-0">
+      <ol className="m-0 mt-2 list-none p-0">
         {visible.map((article, i) => (
           <IndexRow
             accent={meta.color}

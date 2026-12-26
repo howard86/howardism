@@ -12,10 +12,19 @@ import type { ArticleEntity } from "./service";
 
 const NO_NAVIGABLE: ReadonlySet<string> = new Set();
 
+/** The listing and search results need only these public-facing fields. */
+export interface IndexArticle {
+  meta: Pick<
+    ArticleEntity["meta"],
+    "date" | "description" | "domain" | "readingTime" | "tag" | "tags" | "title"
+  >;
+  slug: string;
+}
+
 interface IndexRowProps {
   /** Numeral tint (domain or kind color). */
   accent: string;
-  article: ArticleEntity;
+  article: IndexArticle;
   density?: "comfortable" | "compact";
   /** First row in its list — gets the accent top rule instead of a hairline. */
   first?: boolean;
@@ -37,7 +46,8 @@ interface IndexRowProps {
   showSave?: boolean;
 }
 
-const META_CLASS = "index-meta font-mono";
+const META_CLASS =
+  "index-meta font-interface text-xs font-medium tracking-normal normal-case";
 
 /**
  * The single article-list row, used by every index on the blog. Five facts,
@@ -77,10 +87,12 @@ export function IndexRow({
     >
       <span
         className={cn(
-          "font-display leading-[0.9] font-light tracking-[-0.03em]",
-          compact ? "text-[22px]" : "text-[28px]"
+          "font-display leading-none font-normal tracking-[-0.03em]",
+          compact ? "text-xl" : "text-2xl"
         )}
-        style={{ color: accent }}
+        style={{
+          color: `color-mix(in oklab, ${accent} 80%, var(--foreground))`,
+        }}
       >
         {prefix}
         {String(ordinal).padStart(2, "0")}
@@ -90,7 +102,7 @@ export function IndexRow({
         <InternalLink
           className={cn(
             "index-title font-display wrap-anywhere",
-            compact ? "text-[16px] leading-[1.25]" : "text-[19px] leading-[1.2]"
+            compact ? "text-base leading-snug" : "text-xl leading-snug"
           )}
           href={`/articles/${slug}`}
           previewMeta={{
@@ -102,7 +114,7 @@ export function IndexRow({
           {meta.title}
         </InternalLink>
         {isNew ? (
-          <span className="bg-brand-soft text-brand ml-2 rounded-[2px] px-1.5 py-px align-middle font-mono text-[9.5px] font-medium tracking-[0.14em] uppercase">
+          <span className="bg-brand-soft text-foreground font-interface ml-2 rounded-[2px] px-1.5 py-px align-middle text-xs font-semibold">
             New
           </span>
         ) : null}

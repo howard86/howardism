@@ -11,13 +11,13 @@ const assetGroups = [
 /** Site assets live here; page navigation stays in the header. */
 export function Footer() {
   return (
-    <footer className="mt-auto pt-8 pb-8">
+    <footer className="mt-auto pb-7">
       <div className="max-w-wide px-gutter mx-auto w-full">
-        <div className="border-border grid gap-6 border-t border-dashed pt-6 md:grid-cols-3">
+        <div className="border-border grid gap-6 border-t pt-7 md:grid-cols-3">
           {assetGroups.map(({ id, heading, links }) => (
             <section aria-labelledby={`footer-${id}`} key={id}>
               <h2
-                className="text-muted-foreground mb-3 font-mono text-[11px] tracking-[0.14em] uppercase"
+                className="text-muted-foreground mb-3 font-mono text-xs tracking-[0.14em] uppercase"
                 id={`footer-${id}`}
               >
                 {heading}
@@ -38,7 +38,7 @@ export function Footer() {
           ))}
           <section aria-labelledby="footer-elsewhere">
             <h2
-              className="text-muted-foreground mb-3 font-mono text-[11px] tracking-[0.14em] uppercase"
+              className="text-muted-foreground mb-3 font-mono text-xs tracking-[0.14em] uppercase"
               id="footer-elsewhere"
             >
               Elsewhere

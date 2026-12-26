@@ -32,7 +32,7 @@ interface DomainPlateProps {
 const VISIBLE_NOTES = 4;
 
 /**
- * One home-page domain plate: a giant count numeral + activity sparkline, the
+ * One home-page domain plate with the weekly activity sparkline, the
  * domain's freshest notes, and the source most cited within the domain.
  */
 export function DomainPlate({
@@ -108,7 +108,7 @@ export function DomainPlate({
             className="pt-1 pl-5"
             style={{ borderLeft: `2px solid ${meta.color}` }}
           >
-            <div className="text-foreground-subtle font-mono text-[10px] tracking-[0.18em] uppercase">
+            <div className="font-interface text-muted-foreground text-[13px] font-medium">
               Sourced from · {issueSource.kind} · this issue
             </div>
             <div className="font-display text-foreground mt-1.5 text-[18px] leading-[1.25] font-medium tracking-[-0.01em]">
@@ -125,11 +125,8 @@ export function DomainPlate({
                 issueSource.title
               )}
             </div>
-            <div
-              className="mt-3.5 font-mono text-[10px] tracking-[0.16em] uppercase"
-              style={{ color: meta.color }}
-            >
-              ● {issueSource.touched}{" "}
+            <div className="font-interface text-muted-foreground mt-2.5 text-[13px] font-medium">
+              {issueSource.touched}{" "}
               {issueSource.touched === 1 ? "note" : "notes"} touched here
             </div>
           </aside>
@@ -139,7 +136,7 @@ export function DomainPlate({
             className="pt-1 pl-5"
             style={{ borderLeft: `2px solid ${meta.color}` }}
           >
-            <div className="text-foreground-subtle font-mono text-[10px] tracking-[0.18em] uppercase">
+            <div className="font-interface text-muted-foreground text-[13px] font-medium">
               Sourced from · {leadSource.kind}
             </div>
             <div className="font-display text-foreground mt-1.5 text-[18px] leading-[1.25] font-medium tracking-[-0.01em]">
@@ -157,17 +154,14 @@ export function DomainPlate({
               )}
             </div>
             {leadSource.author || leadSource.published ? (
-              <div className="font-body text-foreground-subtle mt-1 text-[13.5px] italic">
+              <div className="font-body text-muted-foreground mt-1 text-sm italic">
                 {[leadSource.author, leadSource.published]
                   .filter(Boolean)
                   .join(" · ")}
               </div>
             ) : null}
-            <div
-              className="mt-3.5 font-mono text-[10px] tracking-[0.16em] uppercase"
-              style={{ color: meta.color }}
-            >
-              ● {leadSource.citedBy.length}{" "}
+            <div className="font-interface text-muted-foreground mt-2.5 text-[13px] font-medium">
+              {leadSource.citedBy.length}{" "}
               {leadSource.citedBy.length === 1 ? "ref" : "refs"} in wiki
             </div>
           </aside>

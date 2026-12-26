@@ -58,7 +58,7 @@ export function SaveButton({
       className={cn(
         "text-foreground-subtle hover:text-brand data-pressed:text-brand inline-flex shrink-0 items-center gap-1.5 rounded-full transition-colors",
         showLabel
-          ? "border-border data-pressed:border-brand/40 border px-3 py-1.5 font-mono text-[10.5px] tracking-[0.16em] uppercase"
+          ? "font-interface border-border text-foreground data-pressed:border-brand/40 border px-3 py-1.5 text-sm font-medium"
           : "size-7 justify-center pointer-coarse:size-11",
         className
       )}

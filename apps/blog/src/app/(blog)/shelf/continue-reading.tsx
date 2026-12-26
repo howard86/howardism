@@ -6,6 +6,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { InternalLink } from "@/components/internal-link";
 import {
   getHistory,
+  getResumePosition,
   getServerReadingSnapshot,
   subscribeReadingStore,
 } from "@/lib/reading-store";
@@ -32,7 +33,7 @@ function ResumeCard({ row }: { row: LinkedShelfRow }) {
         style={{ "--dc": accent, borderTopColor: accent } as CSSProperties}
       >
         <span
-          className="font-mono text-[9.5px] tracking-[0.16em] uppercase"
+          className="font-mono text-xs tracking-[0.08em] uppercase"
           style={{ color: accent }}
         >
           {row.label}
@@ -49,7 +50,7 @@ function ResumeCard({ row }: { row: LinkedShelfRow }) {
             style={{ background: accent, width: `${pct}%` }}
           />
         </span>
-        <span className="text-foreground-subtle mt-2 flex justify-between font-mono text-[10px] tracking-[0.08em] uppercase">
+        <span className="text-foreground-subtle mt-2 flex justify-between font-mono text-xs tracking-[0.04em] uppercase">
           <span>
             resume at{" "}
             <b className="font-semibold" style={{ color: accent }}>
@@ -67,10 +68,10 @@ function ResumeCard({ row }: { row: LinkedShelfRow }) {
  * "Continue reading" — a horizontal snap-scroll rail of the newest in-progress
  * reads, resolved from the browser-local history. Renders nothing
  * server-side, while loading, or when everything on the shelf is finished.
- * Opening a card resumes via the article's own resume chip. The article
+ * The homepage links straight to the last section when available. The article
  * manifest is fetched only once there's history to resolve against it.
  */
-export function ContinueReading() {
+export function ContinueReading({ compact = false }: { compact?: boolean }) {
   const history = useSyncExternalStore(
     subscribeReadingStore,
     getHistory,
@@ -94,13 +95,38 @@ export function ContinueReading() {
     return null;
   }
 
+  if (compact) {
+    const [latest] = rows;
+    const saved = getResumePosition(latest.slug);
+    const href = latest.href + (saved?.hash ?? "");
+    return (
+      <div className="px-gutter">
+        {/* A document navigation lets WebKit restore the fragment on reload. */}
+        <a
+          className="border-border text-foreground hover:text-brand flex min-h-14 flex-wrap items-baseline gap-x-4 gap-y-1 border-b py-4 no-underline transition-colors"
+          href={href}
+        >
+          <span className="font-interface text-brand text-sm font-semibold">
+            Continue reading
+          </span>
+          <span className="font-display min-w-0 basis-full truncate text-lg sm:flex-1">
+            {latest.title}
+          </span>
+          <span className="text-muted-foreground font-mono text-xs">
+            {Math.round(latest.pct * 100)}% read →
+          </span>
+        </a>
+      </div>
+    );
+  }
+
   return (
     <section aria-label="Continue reading" className="mt-6">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-4">
-        <h2 className="text-foreground-subtle font-mono text-[11px] tracking-[0.18em] uppercase">
+        <h2 className="text-foreground-subtle font-mono text-xs tracking-[0.08em] uppercase">
           Continue reading
         </h2>
-        <span className="text-foreground-subtle font-mono text-[10.5px] tracking-[0.14em] uppercase">
+        <span className="text-foreground-subtle font-mono text-xs tracking-[0.08em] uppercase">
           {rows.length} in progress
         </span>
       </div>

@@ -6,11 +6,9 @@ import type { CSSProperties, ReactNode } from "react";
 import { InternalLink } from "@/components/internal-link";
 import { DONE_PCT } from "@/lib/shelf-view";
 
-const META_CLASS =
-  "font-mono text-[11px] text-foreground-subtle uppercase tracking-[0.12em]";
+const META_CLASS = "font-interface text-[13px] text-muted-foreground";
 /** Micro type stop for the mobile meta line, tag chips, and badges. */
-const MICRO_CLASS =
-  "font-mono text-[9.5px] text-foreground-subtle uppercase tracking-[0.08em]";
+const MICRO_CLASS = "font-interface text-xs text-muted-foreground";
 
 /** Most subject chips a row shows before they crowd the title. */
 const MAX_CHIPS = 3;
@@ -53,9 +51,9 @@ export function toRowSelection(
 
 /** Grid templates; the compare checkbox prepends a column when selection is on. */
 const GRID_PLAIN =
-  "grid-cols-[40px_minmax(0,1fr)_auto] md:grid-cols-[52px_minmax(0,1fr)_150px_112px_116px_auto]";
+  "grid-cols-[40px_minmax(0,1fr)_auto] lg:grid-cols-[52px_minmax(0,1fr)_150px_112px_128px_auto]";
 const GRID_SELECT =
-  "grid-cols-[18px_40px_minmax(0,1fr)_auto] md:grid-cols-[18px_52px_minmax(0,1fr)_150px_112px_116px_auto]";
+  "grid-cols-[18px_40px_minmax(0,1fr)_auto] lg:grid-cols-[18px_52px_minmax(0,1fr)_150px_112px_128px_auto]";
 
 function ProgressFacts({ pct }: { pct: number }) {
   if (pct >= DONE_PCT * 100) {
@@ -144,7 +142,7 @@ export function ShelfArticleRow({
   return (
     <li
       className={cn(
-        "group border-border -mx-3 grid items-start gap-x-3 rounded-md border-t px-3 py-4 transition-colors md:items-center md:gap-x-4",
+        "group border-border -mx-3 grid items-start gap-x-3 rounded-md border-t px-3 py-4 transition-colors lg:items-center lg:gap-x-4",
         selection ? GRID_SELECT : GRID_PLAIN,
         selection?.selected
           ? "bg-brand/5 hover:bg-brand/10"
@@ -156,20 +154,20 @@ export function ShelfArticleRow({
         <Checkbox
           aria-label={selection.label}
           checked={selection.selected}
-          className="data-checked:border-brand data-checked:bg-brand mt-2 size-[18px] shrink-0 disabled:opacity-40 md:mt-0"
+          className="data-checked:border-brand data-checked:bg-brand mt-2 size-[18px] shrink-0 disabled:opacity-40 lg:mt-0"
           disabled={selection.disabled}
           onCheckedChange={selection.onCheckedChange}
         >
           <CheckboxIndicator />
         </Checkbox>
       ) : null}
-      <span className="font-display text-foreground-subtle text-[22px] leading-[0.9] font-light tracking-[-0.03em] whitespace-nowrap md:text-[28px]">
+      <span className="font-display text-foreground-subtle text-[22px] leading-[0.9] font-light tracking-[-0.03em] whitespace-nowrap lg:text-[28px]">
         {marker}
       </span>
       <div className="min-w-0">
         <span className="flex flex-wrap items-baseline gap-2">
           <InternalLink
-            className="font-display text-foreground text-[17px] leading-[1.25] font-medium tracking-[-0.012em] wrap-anywhere no-underline transition-colors group-hover:text-[var(--dc)] md:text-[19px]"
+            className="font-display text-foreground group-hover:text-brand text-lg leading-snug font-medium tracking-[-0.012em] wrap-anywhere no-underline transition-colors lg:text-[19px]"
             href={href}
           >
             {title}
@@ -194,7 +192,7 @@ export function ShelfArticleRow({
         <span
           className={cn(
             MICRO_CLASS,
-            "mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 md:hidden"
+            "mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 lg:hidden"
           )}
         >
           <span
@@ -215,7 +213,7 @@ export function ShelfArticleRow({
         </span>
       </div>
       <span
-        className={`hidden items-center gap-2 whitespace-nowrap md:flex ${META_CLASS}`}
+        className={`hidden items-center gap-2 whitespace-nowrap lg:flex ${META_CLASS}`}
       >
         <span
           aria-hidden="true"
@@ -223,11 +221,11 @@ export function ShelfArticleRow({
         />
         <span className="truncate">{label}</span>
       </span>
-      <span className="hidden md:block">
+      <span className="hidden lg:block">
         {pct !== null && <ProgressFacts pct={pct} />}
       </span>
       <span
-        className={`hidden text-right leading-relaxed text-balance md:block ${META_CLASS}`}
+        className={`hidden text-right leading-relaxed text-balance lg:block ${META_CLASS}`}
       >
         {timeText} · {readingTime}′
       </span>

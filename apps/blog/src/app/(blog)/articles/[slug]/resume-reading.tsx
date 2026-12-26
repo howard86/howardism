@@ -1,5 +1,6 @@
 "use client";
 
+import type { ResumePosition } from "@howardism/article-contract/offline";
 import { Button } from "@ui-sdk/react/button";
 import { useMemo, useSyncExternalStore } from "react";
 import type { ArticleScrollFrame } from "@/hooks/use-article-scroll";
@@ -7,13 +8,15 @@ import {
   findActiveHeadingIndex,
   subscribeToArticleScroll,
 } from "@/hooks/use-article-scroll";
-import { perSlugKey, recordProgress } from "@/lib/reading-store";
-import { RESUME_MAX_PCT } from "@/lib/shelf-view";
+import {
+  getResumePosition,
+  perSlugKey,
+  recordProgress,
+} from "@/lib/reading-store";
 import { throttle } from "@/utils/throttle";
 
 import type { ArticleHeading } from "../service";
 
-const MIN_PCT = 0.25; // below this, "resume" isn't worth offering
 const PERSIST_THROTTLE_MS = 2000;
 
 function prefersReducedMotion(): boolean {
@@ -22,41 +25,16 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-interface SavedProgress {
-  headingId: string;
-  pct: number;
-}
-
-function readSaved(slug: string): SavedProgress | null {
-  try {
-    const raw = localStorage.getItem(perSlugKey(slug));
-    if (!raw) {
-      return null;
-    }
-    const parsed = JSON.parse(raw) as Partial<SavedProgress>;
-    if (
-      typeof parsed.headingId !== "string" ||
-      typeof parsed.pct !== "number"
-    ) {
-      return null;
-    }
-    return { headingId: parsed.headingId, pct: parsed.pct };
-  } catch {
-    return null;
-  }
-}
-
 interface ResumeReadingProps {
   headings: ArticleHeading[];
   slug: string;
 }
 
 function getOffer(slug: string, sectionIds: readonly string[]) {
-  const saved = sectionIds.length >= 2 ? readSaved(slug) : null;
+  const saved = sectionIds.length >= 2 ? getResumePosition(slug) : null;
   if (
     !saved ||
-    saved.pct < MIN_PCT ||
-    saved.pct > RESUME_MAX_PCT ||
+    window.location.hash === saved.hash ||
     !sectionIds.includes(saved.headingId) ||
     !document.getElementById(saved.headingId)
   ) {
@@ -66,7 +44,7 @@ function getOffer(slug: string, sectionIds: readonly string[]) {
 }
 
 function createResumeController(slug: string, sectionIds: readonly string[]) {
-  let resume: SavedProgress | null = null;
+  let resume: ResumePosition | null = null;
   let notify: (() => void) | null = null;
 
   const dismiss = () => {
