@@ -189,36 +189,38 @@ export function ConceptStanza({
   const open = lines.filter((line) => line.bucket !== "resolved").length;
 
   return (
-    <li>
-      <div className="flex items-baseline justify-between gap-4">
+    <li
+      className="grid min-w-0 grid-cols-1 gap-3 border-t-2 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.5fr)] lg:gap-10 lg:pt-6"
+      style={{ borderColor: color }}
+    >
+      <div className="flex items-baseline justify-between gap-3 lg:flex-col lg:justify-start">
         <InternalLink
-          className="font-display text-foreground hover:text-brand text-[18px] font-medium no-underline transition-colors"
+          className="font-display text-foreground hover:text-brand text-[21px] leading-[1.22] font-medium tracking-[-0.015em] wrap-anywhere no-underline transition-colors lg:text-2xl"
           href={`/articles/${slug}#open-questions`}
         >
           <Highlighted pattern={pattern} text={title} />
         </InternalLink>
-        <span className="text-foreground-subtle shrink-0 font-mono text-[10.5px] tracking-[0.12em] uppercase tabular-nums">
+        <span className="font-interface text-muted-foreground shrink-0 text-[13px] font-medium tabular-nums">
           {open} open
         </span>
       </div>
-      <ul
-        className="m-0 mt-2.5 list-none border-t-2 p-0"
-        style={{ borderColor: color }}
-      >
+      <ul className="m-0 max-w-[76ch] min-w-0 list-none p-0">
         {lines.map((line) => {
           const meta = TRIAGE_META[line.bucket];
           const settled = line.bucket === "resolved";
           return (
             <li
-              className={`border-border font-body border-b py-2.5 text-[15px] leading-[1.55] last:border-b-0 ${
-                settled ? "text-foreground-subtle" : "text-muted-foreground"
+              className={`border-border font-body border-b py-4 text-[17px] leading-[1.62] wrap-anywhere first:pt-0 last:border-b-0 last:pb-0 sm:text-lg ${
+                settled ? "text-muted-foreground" : "text-foreground"
               }`}
               key={`${line.bucket}-${line.text}`}
             >
               {meta.code ? (
                 <span
-                  className="mr-2 font-mono text-[10px] tracking-[0.14em] uppercase"
-                  style={{ color: meta.tone }}
+                  className="font-interface mr-2 text-xs font-semibold tracking-[0.05em] uppercase"
+                  style={{
+                    color: `color-mix(in oklab, ${meta.tone} 65%, var(--foreground))`,
+                  }}
                 >
                   {meta.code}
                 </span>

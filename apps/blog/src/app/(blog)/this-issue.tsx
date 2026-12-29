@@ -15,7 +15,7 @@ const REVISED_LIMIT = 10;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/u;
 
 const META_CLASS =
-  "font-mono text-[9.5px] text-foreground-subtle uppercase tracking-[0.16em]";
+  "font-interface text-xs text-muted-foreground font-semibold tracking-[0.03em]";
 
 type SourceInfo = Pick<
   WikiSource,
@@ -132,7 +132,7 @@ function SourceBlock({
           )}
         </div>
         {info?.author ? (
-          <div className="font-body text-foreground-subtle mt-0.5 text-[12.5px] italic">
+          <div className="font-body text-muted-foreground mt-0.5 text-sm italic">
             {formatAuthors(info.author)}
           </div>
         ) : null}
@@ -141,7 +141,7 @@ function SourceBlock({
         {group.new.length > 0 ? (
           <>
             <div className={META_CLASS}>Filed · {group.new.length}</div>
-            <ul className="font-display m-0 mt-1.5 list-none p-0 text-[15px] leading-[1.5] font-medium">
+            <ul className="font-display m-0 mt-1.5 list-none p-0 text-base leading-[1.5] font-medium">
               {group.new.map((slug) => (
                 <li key={slug}>
                   <NoteLink entities={entities} slug={slug} />
@@ -190,7 +190,7 @@ export function ThisIssue({
 
   return (
     <section
-      className="px-gutter scroll-mt-44 pt-3 pb-8 sm:scroll-mt-36"
+      className="scroll-mt-44 pt-3 pb-8 sm:scroll-mt-36"
       data-release-number={entry.no}
       id={previous ? undefined : "this-issue"}
     >
@@ -208,7 +208,7 @@ export function ThisIssue({
           {head.map(block)}
           {tail.length > 0 ? (
             <details className="group">
-              <summary className="border-brand text-brand mt-2 inline-block cursor-pointer list-none border-b pb-0.5 font-mono text-[11px] tracking-[0.18em] uppercase group-open:mb-2 [&::-webkit-details-marker]:hidden">
+              <summary className="border-brand text-brand font-interface mt-2 inline-flex min-h-10 cursor-pointer list-none items-center border-b pb-0.5 text-sm font-medium group-open:mb-2 [&::-webkit-details-marker]:hidden">
                 All {groups.length} sources this issue →
               </summary>
               {tail.map(block)}

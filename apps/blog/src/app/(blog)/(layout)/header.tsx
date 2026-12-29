@@ -35,7 +35,7 @@ import {
 import useHasScrolled from "@/hooks/use-has-scrolled";
 import { useScrollDirection } from "@/hooks/use-scroll-direction";
 
-import { Avatar } from "./avatar";
+import { Avatar, SummitMark } from "./avatar";
 import { NAV_SECTION_KEYS, NavSection } from "./constants";
 
 const LOCALE_PREFIX = /^\/zh-TW(?=\/|$)/u;
@@ -92,7 +92,7 @@ function NavLink({
   return (
     <InternalLink
       aria-current={isActive ? "page" : undefined}
-      className="font-body text-muted-foreground hover:text-brand aria-[current=page]:text-brand after:bg-brand relative inline-flex min-h-11 items-center px-1 text-[1.04rem] font-medium no-underline transition-colors after:absolute after:inset-x-1 after:bottom-1 after:h-[2px] after:origin-left after:scale-x-0 aria-[current=page]:after:scale-x-100 motion-safe:after:transition-transform"
+      className="font-interface text-foreground hover:text-brand aria-[current=page]:text-brand after:bg-brand relative inline-flex min-h-11 items-center px-1 text-[15px] font-medium no-underline transition-colors after:absolute after:inset-x-1 after:bottom-0.5 after:h-[2px] after:origin-left after:scale-x-0 aria-[current=page]:after:scale-x-100 motion-safe:after:transition-transform"
       href={href}
     >
       {label}
@@ -106,7 +106,7 @@ function DesktopNav() {
   return (
     <nav
       aria-label="Primary"
-      className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-3 @min-[43em]:flex @min-[54em]:gap-6"
+      className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 @min-[47em]:flex @min-[58em]:gap-5 @min-[68em]:gap-7"
     >
       {NAV_SECTION_KEYS.map((key) => (
         <NavLink
@@ -124,7 +124,7 @@ function MobileNav() {
   const pathname = usePathname();
 
   return (
-    <div className="hidden @max-[43em]:block">
+    <div className="hidden @max-[47em]:block">
       <Drawer side="top">
         <DrawerTrigger
           aria-label="Menu"
@@ -173,7 +173,7 @@ function MobileNav() {
                           aria-current={
                             isRouteActive(pathname, href) ? "page" : undefined
                           }
-                          className="font-body text-foreground aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand flex min-h-12 items-center justify-between rounded-lg px-2 text-[15px] transition-colors"
+                          className="font-interface text-foreground aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand flex min-h-12 items-center justify-between rounded-lg px-2 text-[15px] transition-colors"
                           href={href}
                         />
                       }
@@ -474,23 +474,13 @@ export function SiteBar() {
           >
             <InternalLink
               aria-label="Howardism home"
-              className="font-display text-foreground mr-auto flex min-h-11 w-fit shrink-0 items-center gap-2.5 font-medium no-underline @max-[19em]:gap-1.5"
+              className="font-display text-foreground mr-auto flex min-h-11 w-fit shrink-0 items-center gap-2.5 font-semibold no-underline @max-[19em]:gap-1.5"
               href="/"
             >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "bg-brand text-background grid place-items-center rounded-full leading-none",
-                  isScrolled
-                    ? "size-8 text-[18px]"
-                    : "size-9 text-[21px] @max-[19em]:size-8 @max-[19em]:text-lg"
-                )}
-              >
-                H
-              </span>
+              <SummitMark compact={isScrolled} />
               <span
                 className={cn(
-                  "text-[22px] leading-none tracking-[-0.04em] @max-[19em]:text-lg @max-[15em]:hidden @min-[48em]:text-[26px]",
+                  "text-[23px] leading-none tracking-[-0.045em] @max-[19em]:text-lg @max-[15em]:hidden @min-[54em]:text-[29px]",
                   isArticle && "hidden sm:block"
                 )}
               >

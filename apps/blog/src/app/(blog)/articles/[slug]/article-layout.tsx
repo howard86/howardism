@@ -15,10 +15,9 @@ import type { PassageSource } from "@/components/passage-sources";
 import { ReaderGrid } from "@/components/reader-grid";
 import { SaveButton } from "@/components/save-button";
 import { env } from "@/config/env";
-import { formatDate } from "@/utils/time";
+import { formatDate, formatDateShort } from "@/utils/time";
 import { PlateContent } from "../../_shell/plate-page";
 import { plainDescription } from "../../[locale]/articles/plain-description";
-import { PLATE_META } from "../../plate-meta";
 import { DOMAIN_META } from "../domain-meta";
 import { kindHasDropCap } from "../kind-meta";
 import type {
@@ -60,9 +59,9 @@ const ARTICLE_ROUTE: Record<Locale, string> = {
 };
 
 const NAV_KICKER_CLASS =
-  "font-mono text-[10.5px] text-[var(--article-accent)] uppercase tracking-[0.22em]";
+  "font-interface text-[13px] text-muted-foreground font-semibold";
 const NAV_TITLE_CLASS =
-  "article-nav-title font-display text-[15px] text-foreground leading-[1.25] transition-colors wrap-anywhere group-hover:text-[var(--article-accent)]";
+  "article-nav-title font-display text-base text-foreground leading-snug transition-colors wrap-anywhere group-hover:text-brand";
 
 /** One end of the previous/next pair; renders nothing without a target. */
 function NavLink({
@@ -242,43 +241,33 @@ function EyebrowEnd({
   locale: Locale;
   translationHref?: string;
 }) {
+  const alternate = locale === "en" ? "zh-TW" : "en";
   return (
     <>
       {locale === "zh-TW" && (
-        <span className="article-notice-badge border-border text-muted-foreground sm:text-foreground-subtle rounded-sm border px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] normal-case sm:text-[9.5px] sm:tracking-[0.18em] sm:uppercase">
+        <span className="article-notice-badge border-border text-muted-foreground rounded-sm border px-2 py-1 text-xs">
           <span className="whitespace-nowrap">
             機器翻譯 · machine-translated
           </span>
         </span>
       )}
-      {translationHref && locale === "en" && (
+      {translationHref ? (
         <InternalLink
-          className="article-eyebrow-link text-muted-foreground sm:text-foreground-subtle font-mono text-[11px] tracking-[0.03em] whitespace-nowrap normal-case transition-colors hover:text-[var(--article-link)] sm:text-[10.5px] sm:tracking-[0.06em] sm:uppercase"
+          className="article-eyebrow-link text-muted-foreground font-medium whitespace-nowrap transition-colors"
           href={translationHref}
-          hrefLang="zh-TW"
-          lang="zh-TW"
+          hrefLang={alternate}
+          lang={alternate}
         >
-          繁體中文 →
+          {alternate === "zh-TW" ? "繁體中文 →" : "English →"}
         </InternalLink>
-      )}
-      {translationHref && locale === "zh-TW" && (
-        <InternalLink
-          className="article-eyebrow-link text-muted-foreground sm:text-foreground-subtle font-mono text-[11px] tracking-[0.03em] whitespace-nowrap normal-case transition-colors hover:text-[var(--article-link)] sm:text-[10.5px] sm:tracking-[0.06em] sm:uppercase"
-          href={translationHref}
-          hrefLang="en"
-          lang="en"
-        >
-          English →
-        </InternalLink>
-      )}
+      ) : null}
       {locale === "zh-TW" && isStale && (
-        <span className="article-stale-badge rounded-sm border px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] normal-case sm:text-[9.5px] sm:tracking-[0.18em] sm:uppercase">
+        <span className="article-stale-badge rounded-sm border px-2 py-1 text-xs">
           <span className="whitespace-nowrap">
             過時翻譯 · stale translation
           </span>
         </span>
       )}
-      <span className="hidden whitespace-nowrap sm:inline">HOWARDISM</span>
     </>
   );
 }
@@ -342,25 +331,30 @@ export function ArticleLayout({
         />
       }
       eyebrowStart={
-        <>
-          <span className="hidden whitespace-nowrap sm:inline">
-            {PLATE_META.domains.label}
-          </span>
-          {meta.domain ? (
-            <>
-              <span aria-hidden="true" className="mx-1.5 hidden sm:inline">
-                ·
-              </span>
-              <span className="min-w-0 wrap-anywhere whitespace-normal sm:whitespace-nowrap">
-                <DomainLabel domain={meta.domain} />
-              </span>
-            </>
-          ) : null}
-        </>
+        meta.domain ? (
+          <InternalLink
+            className="article-eyebrow-link inline-flex min-w-0 items-center wrap-anywhere no-underline underline-offset-4 hover:underline"
+            href={`/articles/domain/${meta.domain}`}
+          >
+            <DomainLabel domain={meta.domain} size={8} />
+          </InternalLink>
+        ) : (
+          meta.tag
+        )
       }
       title={meta.title}
       variant="compact"
-    />
+    >
+      <div className="font-interface text-muted-foreground flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] sm:text-sm">
+        <time dateTime={meta.date}>{formatDateShort(meta.date)}</time>
+        <span aria-hidden="true">·</span>
+        <span>
+          {locale === "zh-TW"
+            ? `閱讀約 ${meta.readingTime} 分鐘`
+            : `${meta.readingTime} min read`}
+        </span>
+      </div>
+    </DiscPageHeader>
   );
 
   const description = plainDescription(meta.description);
@@ -372,10 +366,10 @@ export function ArticleLayout({
             <span className="line-clamp-5 group-open:line-clamp-none print:line-clamp-none">
               {description}
             </span>
-            <span className="text-foreground mt-2 block font-mono text-xs group-open:hidden print:hidden">
+            <span className="font-interface text-foreground mt-2 block text-sm font-semibold group-open:hidden print:hidden">
               {locale === "zh-TW" ? "展開摘要 ↓" : "Show full introduction ↓"}
             </span>
-            <span className="text-foreground mt-2 hidden font-mono text-xs group-open:block print:hidden">
+            <span className="font-interface text-foreground mt-2 hidden text-sm font-semibold group-open:block print:hidden">
               {locale === "zh-TW" ? "收合摘要 ↑" : "Collapse introduction ↑"}
             </span>
           </summary>
@@ -405,9 +399,7 @@ export function ArticleLayout({
   const endRule = (
     <div className="my-10 flex items-center gap-3">
       <div className="bg-border h-px flex-1" />
-      <span className="font-mono text-xs text-[var(--article-accent)]">
-        § end
-      </span>
+      <span className="text-muted-foreground font-mono text-xs">§ end</span>
       <div className="bg-border h-px flex-1" />
     </div>
   );
@@ -415,7 +407,7 @@ export function ArticleLayout({
   const aboutCard = (
     <Card className="px-4 py-4 sm:px-6 sm:py-5">
       <div className="article-meta-heading font-mono">About this piece</div>
-      <p className="font-body text-muted-foreground m-0 text-xs">
+      <p className="font-body text-muted-foreground m-0 text-sm">
         Articles in this journal are synthesised by AI agents from a curated
         wiki and are refreshed automatically as new concepts arrive. Topics,
         framing, and editorial direction are curated by Howardism.
@@ -442,7 +434,7 @@ export function ArticleLayout({
         <SaveButton className="article-save-button" showLabel slug={slug} />
         {canSaveOffline(meta) && <SaveOfflineButton slug={slug} />}
         <details className="article-meta">
-          <summary className="article-meta-toggle font-mono">
+          <summary className="article-meta-toggle font-interface">
             <span className="article-meta-toggle__label article-meta-toggle__label--full">
               {locale === "zh-TW" ? "引用與資料" : "Cite & details"}
             </span>

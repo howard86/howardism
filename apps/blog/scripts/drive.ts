@@ -22,6 +22,7 @@ const localHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const han = /\p{Script=Han}/gu;
 const trailingCount = /\d+$/u;
 const thisArticle = /^This article \d+$/u;
+const articleWord = /\b[a-z]{4,}\b/gu;
 const firstMatch = /^1 of \d+$/u;
 const secondMatch = /^2 of \d+$/u;
 const chineseOnly = /^\p{Script=Han}+$/u;
@@ -171,11 +172,18 @@ const journeys: Record<string, Journey> = {
     path: "/articles/",
     async run(page, snap) {
       await openArticle(page, mainRows(page).getByRole("link").first());
+      // The first article changes with each issue. Pick a term with a next match.
+      const text = await page
+        .locator("[data-article-body] p:visible")
+        .allTextContents();
+      const words = text.join(" ").toLowerCase().match(articleWord);
+      const query = words?.find((word, index) => words.indexOf(word) !== index);
+      assert(query, "the article needs a repeated word to exercise Next match");
       await page.getByRole("button", { name: "Search site" }).click();
       const palette = page.getByRole("dialog", { name: "Search site" });
       await palette
         .getByRole("combobox", { name: "Search or find in this article" })
-        .fill("summary");
+        .fill(query);
       await palette.getByRole("button", { name: thisArticle }).click();
       await palette.getByRole("option", { name: "Go to first match" }).click();
       const bar = page.getByRole("search", { name: "Find in article" });
@@ -270,6 +278,7 @@ const journeys: Record<string, Journey> = {
       await triage.click();
       await main.getByText(new RegExp(`^${count} of \\d+·`, "u")).waitFor();
       const triaged = await textOf(tally);
+      await main.locator("summary", { hasText: "Filter by domain" }).click();
       await main
         .getByRole("group", { name: "Filter by domain" })
         .getByRole("button")

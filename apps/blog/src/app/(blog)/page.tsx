@@ -3,7 +3,6 @@ import { DomainDot } from "@/components/howardism/domain-dot";
 import JsonLd from "@/components/json-ld";
 import { env } from "@/config/env";
 import { formatDateShort } from "@/utils/time";
-
 import { PlatePage } from "./_shell/plate-page";
 import { DOMAIN_META, DOMAIN_ORDER } from "./articles/domain-meta";
 import {
@@ -38,12 +37,15 @@ import type { IssueSource } from "./domain-plate";
 import { DomainPlate } from "./domain-plate";
 import { HomeCover } from "./home-cover";
 import { LatestNotes, latestNotes } from "./latest-notes";
+import { SectionHeading } from "./section-heading";
+import { ContinueReading } from "./shelf/continue-reading";
 import { ThisIssue } from "./this-issue";
 
-/** Domains below this note count are listed in the compact tail, not plated. */
+/** Minimum number of notes for a roundup when release history is unavailable. */
 const MIN_PLATE_COUNT = 6;
 /** With a release history, at most this many touched domains get a plate. */
 const MAX_ISSUE_PLATES = 6;
+const INITIAL_ROUNDUPS = 2;
 const DESK_RECENT_LIMIT = 24;
 
 const pluralize = (n: number, word: string) =>
@@ -53,13 +55,10 @@ interface IssuePlan {
   activity: Record<string, NoteActivity>;
   featured: ArticleDomain[];
   issueSources: Partial<Record<ArticleDomain, IssueSource>>;
-  tail: ArticleDomain[];
 }
 
 /**
- * With a release history: plate only the domains the latest release touched
- * (top {@link MAX_ISSUE_PLATES} by notes touched, ties by total count); the
- * rest go to the quiet row.
+ * Rank topics touched in the latest issue by notes changed, then by total count.
  */
 function planIssuePlates({
   latest,
@@ -83,9 +82,6 @@ function planIssuePlates({
   const featured = DOMAIN_ORDER.filter((domain) => stats.has(domain))
     .sort((a, b) => touched(b) - touched(a) || counts[b] - counts[a])
     .slice(0, MAX_ISSUE_PLATES);
-  const tail = DOMAIN_ORDER.filter(
-    (domain) => counts[domain] > 0 && !featured.includes(domain)
-  );
   const issueSources: IssuePlan["issueSources"] = {};
   const activity: IssuePlan["activity"] = {};
   for (const domain of featured) {
@@ -103,7 +99,7 @@ function planIssuePlates({
       activity[entity.slug] = getNoteActivity(entity.slug);
     }
   }
-  return { featured, tail, issueSources, activity };
+  return { featured, issueSources, activity };
 }
 
 export default async function Home() {
@@ -146,13 +142,10 @@ export default async function Home() {
         featured: DOMAIN_ORDER.filter(
           (domain) => counts[domain] >= MIN_PLATE_COUNT
         ),
-        tail: DOMAIN_ORDER.filter(
-          (domain) => counts[domain] > 0 && counts[domain] < MIN_PLATE_COUNT
-        ),
         issueSources: {} as Partial<Record<ArticleDomain, IssueSource>>,
         activity: {} as Record<string, NoteActivity>,
       };
-  const { featured, tail, issueSources, activity } = plan;
+  const { featured, issueSources, activity } = plan;
 
   const notesFor = (domain: ArticleDomain) => {
     const articles = articlesByDomain[domain] ?? [];
@@ -162,6 +155,21 @@ export default async function Home() {
         )
       : articles;
   };
+
+  const roundups = featured.map((domain, index) => (
+    <DomainPlate
+      activity={activity}
+      articles={notesFor(domain)}
+      bars={sparklines[domain]}
+      count={counts[domain]}
+      domain={domain}
+      index={index}
+      issueSource={issueSources[domain]}
+      key={domain}
+      leadSource={leadSourceByDomain[domain]}
+    />
+  ));
+  const moreRoundups = roundups.slice(INITIAL_ROUNDUPS);
 
   const isVisible = (slug: string) => visible.entities[slug] !== undefined;
   const recent = latest
@@ -177,9 +185,16 @@ export default async function Home() {
     : undefined;
 
   return (
-    <PlatePage bleed header="none" plate="home" width="wide">
-      <HomeCover issue={latest?.entry} />
+    <PlatePage
+      bleed
+      cover={<HomeCover issue={latest?.entry} />}
+      header="none"
+      plate="home"
+      width="wide"
+    >
+      <ContinueReading compact />
       <LatestNotes notes={notes} />
+      <TopicDirectory counts={counts} />
       <JsonLd
         data={buildWebSite({
           siteName: SITE_NAME,
@@ -187,13 +202,22 @@ export default async function Home() {
         })}
       />
       {recentIssues.length > 0 && (
-        <div className="border-border border-b">
+        <section
+          aria-labelledby="recent-issues"
+          className="border-border px-gutter border-b py-6"
+        >
+          <SectionHeading
+            action="Release archive"
+            href="/archive"
+            id="recent-issues"
+            title="Recent issues"
+          />
           {recentIssues.map((release) => (
             <details
               className="group/issue border-border border-t"
               key={release.entry.no}
             >
-              <summary className="px-gutter hover:bg-card flex cursor-pointer list-none items-center gap-4 py-5 transition-colors [&::-webkit-details-marker]:hidden">
+              <summary className="hover:bg-card flex cursor-pointer list-none items-center gap-4 py-5 transition-colors [&::-webkit-details-marker]:hidden">
                 <span className="flex flex-1 flex-wrap items-baseline gap-x-5 gap-y-2">
                   <span className="font-display text-xl font-medium">
                     Issue {release.entry.no}
@@ -226,28 +250,23 @@ export default async function Home() {
               />
             </details>
           ))}
-        </div>
+        </section>
       )}
-      {featured.map((domain, index) => (
-        <DomainPlate
-          activity={activity}
-          articles={notesFor(domain)}
-          bars={sparklines[domain]}
-          count={counts[domain]}
-          domain={domain}
-          index={index}
-          issueSource={issueSources[domain]}
-          key={domain}
-          leadSource={leadSourceByDomain[domain]}
-        />
-      ))}
-
-      {tail.length > 0 && (
-        <DomainTail
-          counts={counts}
-          domains={tail}
-          heading={latest ? "Quiet this issue" : "Also in the wiki"}
-        />
+      {roundups.slice(0, INITIAL_ROUNDUPS)}
+      {moreRoundups.length > 0 && (
+        <details className="group/roundups border-border border-b">
+          <summary className="px-gutter font-interface text-brand hover:text-foreground flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            {moreRoundups.length} more topic{" "}
+            {moreRoundups.length === 1 ? "roundup" : "roundups"}
+            <span
+              aria-hidden="true"
+              className="text-2xl group-open/roundups:rotate-45"
+            >
+              +
+            </span>
+          </summary>
+          {moreRoundups}
+        </details>
       )}
 
       <Desk
@@ -259,31 +278,32 @@ export default async function Home() {
   );
 }
 
-/** Compact row for small domains that don't warrant a full plate. */
-function DomainTail({
-  domains,
-  counts,
-  heading,
-}: {
-  counts: Record<ArticleDomain, number>;
-  domains: ArticleDomain[];
-  heading: string;
-}) {
+function TopicDirectory({ counts }: { counts: Record<ArticleDomain, number> }) {
+  const domains = DOMAIN_ORDER.filter((domain) => counts[domain] > 0);
+  if (domains.length === 0) {
+    return null;
+  }
   return (
-    <section className="border-border px-gutter border-b py-9">
-      <div className="text-foreground-subtle font-mono text-[10.5px] font-medium tracking-[0.22em] uppercase">
-        {heading}
-      </div>
-      <ul className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
+    <section
+      aria-labelledby="topics"
+      className="border-border px-gutter border-y py-8"
+    >
+      <SectionHeading
+        action="Open questions"
+        href="/questions"
+        id="topics"
+        title="Explore by topic"
+      />
+      <ul className="grid list-none gap-x-9 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {domains.map((domain) => (
           <li key={domain}>
             <a
-              className="font-display text-foreground hover:text-brand inline-flex items-baseline text-[20px] no-underline transition-colors"
+              className="font-body text-foreground border-border hover:text-brand flex min-h-12 items-center border-t py-2 text-lg no-underline transition-colors"
               href={`/articles/domain/${domain}`}
             >
               <DomainDot domain={domain} size={7} />
               {DOMAIN_META[domain].label}
-              <span className="text-foreground-subtle ml-2 font-mono text-[11px] tracking-[0.12em]">
+              <span className="text-foreground-subtle ml-auto pl-3 font-mono text-xs">
                 {counts[domain]}
               </span>
             </a>

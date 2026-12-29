@@ -36,11 +36,11 @@ export function KindPlate({
 
   return (
     <section
-      className="border-border px-gutter scroll-mt-16 border-b py-7 lg:py-10"
+      className="border-border px-gutter scroll-mt-16 border-b py-5 lg:py-8"
       id={slug}
       style={banded ? { background: "var(--card)" } : undefined}
     >
-      <div className="grid grid-cols-1 gap-x-10 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
         <div>
           <h2 className="font-display text-foreground flex flex-wrap items-baseline gap-x-3 text-[clamp(1.75rem,2.5vw,2.25rem)] leading-tight font-normal tracking-tight">
             {title}
@@ -55,7 +55,7 @@ export function KindPlate({
 
         <div className="min-w-0">
           {groups ? (
-            <div className="flex flex-col gap-7">
+            <div className="flex flex-col gap-6">
               {groups.map((group) => (
                 <DomainGroup
                   articles={group.articles}

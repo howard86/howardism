@@ -15,34 +15,34 @@ export function FilterBar({ domains, sectionSlugs }: FilterBarProps) {
   return (
     <nav
       aria-label="Browse articles"
-      className="border-border bg-card/50 px-gutter border-y py-2 text-base sm:text-lg"
+      className="border-border font-interface px-gutter border-b pb-1 text-sm"
     >
-      <div className="grid grid-cols-2 gap-x-4 sm:flex sm:flex-wrap sm:gap-x-8">
-        {sectionSlugs.map(({ slug, title }) => (
-          <a
-            className="hover:text-brand inline-flex min-h-11 items-center font-medium no-underline hover:underline hover:underline-offset-4"
-            href={`#${slug}`}
-            key={slug}
+      <details className="group">
+        <summary className="text-brand hover:text-foreground flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold [&::-webkit-details-marker]:hidden">
+          Jump to a section or domain
+          <span
+            aria-hidden="true"
+            className="text-2xl leading-none group-open:rotate-45"
           >
-            {title}
-          </a>
-        ))}
-      </div>
-      {topics.length > 0 && (
-        <details className="group border-border border-t">
-          <summary className="text-brand hover:text-foreground flex min-h-11 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
-            Browse by domain
-            <span
-              aria-hidden="true"
-              className="text-2xl leading-none group-open:rotate-45"
+            +
+          </span>
+        </summary>
+        <div className="border-border grid grid-cols-2 gap-x-4 border-t py-2 sm:flex sm:flex-wrap sm:gap-x-8">
+          {sectionSlugs.map(({ slug, title }) => (
+            <a
+              className="hover:text-brand inline-flex min-h-11 items-center font-semibold no-underline hover:underline hover:underline-offset-4"
+              href={`#${slug}`}
+              key={slug}
             >
-              +
-            </span>
-          </summary>
-          <div className="grid gap-x-6 pb-3 sm:grid-cols-2 lg:grid-cols-3">
+              {title}
+            </a>
+          ))}
+        </div>
+        {topics.length > 0 && (
+          <div className="border-border grid gap-x-6 border-t py-3 sm:grid-cols-2 lg:grid-cols-3">
             {topics.map((domain) => (
               <a
-                className="hover:text-brand flex min-h-11 items-center no-underline"
+                className="hover:text-brand flex min-h-11 items-center no-underline hover:underline hover:underline-offset-4"
                 href={`/articles/domain/${domain}`}
                 key={domain}
               >
@@ -51,8 +51,8 @@ export function FilterBar({ domains, sectionSlugs }: FilterBarProps) {
               </a>
             ))}
           </div>
-        </details>
-      )}
+        )}
+      </details>
     </nav>
   );
 }

@@ -17,11 +17,11 @@ export function PassageSources({
     return null;
   }
   return (
-    <details className="border-border border-y py-3">
-      <summary className="text-foreground-subtle cursor-pointer font-mono text-xs">
+    <details className="border-border border-y">
+      <summary className="font-interface text-muted-foreground hover:text-brand min-h-11 cursor-pointer py-3 text-[13px] font-medium">
         {chinese ? "文中引用" : "Cited passages"} ({sources.length})
       </summary>
-      <ol className="font-body mt-4 space-y-4 text-sm">
+      <ol className="font-body mb-4 space-y-4 text-sm">
         {sources.map(({ href, id, title }) => (
           <li key={href}>
             <a

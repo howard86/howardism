@@ -1,7 +1,12 @@
 import "@/styles/globals.css";
 
 import type { Metadata, Viewport } from "next";
-import { Fraunces, JetBrains_Mono, Newsreader } from "next/font/google";
+import {
+  DM_Sans,
+  Fraunces,
+  JetBrains_Mono,
+  Newsreader,
+} from "next/font/google";
 import type { ChildrenProps } from "react";
 
 import { FragmentHistory } from "@/components/fragment-history";
@@ -64,6 +69,13 @@ const newsreaderItalic = Newsreader({
   preload: false,
 });
 
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  weight: "variable",
+  variable: "--font-interface",
+  display: "swap",
+});
+
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   weight: "variable",
@@ -108,8 +120,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f3eb" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e1218" },
+    { media: "(prefers-color-scheme: light)", color: "#fbf9f4" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1924" },
   ],
   colorScheme: "light dark",
 };
@@ -117,7 +129,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: ChildrenProps) {
   return (
     <html
-      className={`bg-background antialiased motion-safe:scroll-smooth ${fraunces.variable} ${frauncesItalic.variable} ${newsreader.variable} ${newsreaderItalic.variable} ${jetbrainsMono.variable}`}
+      className={`bg-background antialiased motion-safe:scroll-smooth ${fraunces.variable} ${frauncesItalic.variable} ${newsreader.variable} ${newsreaderItalic.variable} ${jetbrainsMono.variable} ${dmSans.variable}`}
       data-scroll-behavior="smooth"
       lang="en"
       suppressHydrationWarning

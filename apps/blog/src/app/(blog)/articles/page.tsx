@@ -1,9 +1,12 @@
 import { InternalLink } from "@/components/internal-link";
+import { PREVIEW_DESCRIPTION_MAX } from "@/components/internal-link-shared";
 import { env } from "@/config/env";
+import { truncate } from "@/utils/text";
 import { formatDateShort } from "@/utils/time";
-
 import { PlatePage } from "../_shell/plate-page";
 import { buildPageMetadata } from "../shared-metadata";
+
+import { ArticleFinder } from "./article-finder";
 import { groupArticlesByDomain } from "./domain-groups";
 import { FilterBar } from "./filter-bar";
 import { KindPlate } from "./kind-plate";
@@ -67,6 +70,27 @@ export default async function ArticlesIndex() {
       .map((slug) => visible.entities[slug]?.meta.domain)
       .filter((domain) => domain !== undefined)
   );
+  const searchable = visible.ids.flatMap((slug) => {
+    const meta = visible.entities[slug]?.meta;
+    if (!meta) {
+      return [];
+    }
+    const { date, description, domain, readingTime, tag, tags, title } = meta;
+    return [
+      {
+        slug,
+        meta: {
+          date,
+          description: truncate(description, PREVIEW_DESCRIPTION_MAX),
+          domain,
+          readingTime,
+          tag,
+          tags,
+          title,
+        },
+      },
+    ];
+  });
   const openCount = countOpenQuestionsFor(visible.ids);
   const newestDate = visible.entities[visible.ids[0]]?.meta.date;
 
@@ -75,13 +99,13 @@ export default async function ArticlesIndex() {
       bleed
       header="collection"
       headerChildren={
-        <div className="text-muted-foreground mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-2 text-base leading-normal sm:text-lg">
+        <div className="font-interface text-muted-foreground mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-2 text-sm leading-normal">
           <p className="flex flex-wrap gap-x-4">
             <span>
               {total} articles across {domains.size} domains
             </span>
             {newestDate ? (
-              <span>
+              <span className="hidden sm:inline">
                 Updated{" "}
                 <time dateTime={newestDate}>{formatDateShort(newestDate)}</time>
               </span>
@@ -111,33 +135,39 @@ export default async function ArticlesIndex() {
       title="Articles"
       width="wide"
     >
-      <FilterBar
+      <ArticleFinder
+        articles={searchable}
         domains={domains}
-        sectionSlugs={populated.map(({ section }) => ({
-          slug: section.slug,
-          title: section.metaTitle,
-        }))}
-      />
-
-      {populated.map(({ section, articles }, i) => (
-        <KindPlate
-          articles={articles}
-          blurb={section.intro}
-          groups={
-            section.slug === "concept"
-              ? groupArticlesByDomain(articles)
-              : undefined
-          }
-          key={section.slug}
-          navigable={navigable}
-          position={i + 1}
-          slug={section.slug}
-          title={section.metaTitle}
-          visibleLimit={VISIBLE_BY_SLUG[section.slug] ?? 10}
+        navigable={navigable}
+      >
+        <FilterBar
+          domains={domains}
+          sectionSlugs={populated.map(({ section }) => ({
+            slug: section.slug,
+            title: section.metaTitle,
+          }))}
         />
-      ))}
 
-      <TagIndex tags={tagIndex} />
+        {populated.map(({ section, articles }, i) => (
+          <KindPlate
+            articles={articles}
+            blurb={section.intro}
+            groups={
+              section.slug === "concept"
+                ? groupArticlesByDomain(articles)
+                : undefined
+            }
+            key={section.slug}
+            navigable={navigable}
+            position={i + 1}
+            slug={section.slug}
+            title={section.metaTitle}
+            visibleLimit={VISIBLE_BY_SLUG[section.slug] ?? 10}
+          />
+        ))}
+
+        <TagIndex tags={tagIndex} />
+      </ArticleFinder>
     </PlatePage>
   );
 }

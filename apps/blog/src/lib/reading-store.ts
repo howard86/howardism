@@ -13,6 +13,8 @@ import {
   SavedEntrySchema,
 } from "@howardism/article-contract/offline";
 
+import { isResumable } from "./shelf-view";
+
 /** Per-slug resume-progress key prefix (shared with the resume chip). */
 const PER_SLUG_PREFIX = "howardism:reading:";
 /** History index key. Distinct from the per-slug prefix (no trailing colon). */
@@ -292,6 +294,34 @@ export function getSavedForExport(): SavedEntry[] {
     seen.add(parsed.slug);
     return [parsed];
   });
+}
+
+/** A section the reader can resume, including older records with extra fields. */
+export function getResumePosition(
+  slug: string
+): (ResumePosition & { hash: string }) | null {
+  try {
+    const saved = parseStoredJson(
+      localStorage.getItem(perSlugKey(slug))
+    ) as Partial<ResumePosition> | null;
+    const position = ResumePositionSchema.safeParse({
+      headingId: saved?.headingId,
+      pct: saved?.pct,
+    });
+    if (
+      position.success &&
+      position.data.pct >= MIN_RECORD_PCT &&
+      isResumable(position.data.pct)
+    ) {
+      return {
+        ...position.data,
+        hash: `#${encodeURIComponent(position.data.headingId)}`,
+      };
+    }
+  } catch {
+    // Storage can be unavailable, or a corrupt heading can fail URI encoding.
+  }
+  return null;
 }
 
 /** Per-slug resume positions written by the article reader, keyed by slug. */

@@ -63,13 +63,16 @@ export function ArticleToc({
   }
 
   return (
-    <nav aria-label="On this page" className="font-mono text-xs">
+    <nav
+      aria-label="On this page"
+      className="font-interface text-[13px] leading-[1.45]"
+    >
       {!hideLabel && (
-        <div className="text-foreground-subtle mb-3 font-medium tracking-[0.16em] uppercase">
+        <div className="text-muted-foreground mb-4 text-sm font-semibold">
           On this page
         </div>
       )}
-      <ol className="m-0 flex list-none flex-col gap-1.5 pl-0">
+      <ol className="m-0 flex list-none flex-col gap-2 pl-0">
         {headings.map((heading) => {
           const isActive = activeId === heading.id;
           return (

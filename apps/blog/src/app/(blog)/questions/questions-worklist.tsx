@@ -2,6 +2,8 @@
 
 import type { WikiDomain } from "@howardism/article-contract";
 import { cn } from "@howardism/ui/lib/utils";
+import { Search01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@ui-sdk/react/button";
 import { Input } from "@ui-sdk/react/input";
 import {
@@ -30,9 +32,9 @@ import { applyBucket, buildStanzas, filterStanzas } from "./questions-filter";
 type Sort = "concept" | "weight";
 
 const CHIP_CLASS =
-  "flex min-h-10 max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-left font-body text-[15px] leading-tight transition-colors pointer-coarse:min-h-11";
+  "flex min-h-10 max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-left font-interface text-sm leading-tight transition-colors pointer-coarse:min-h-11";
 const META_CLASS =
-  "font-mono text-xs text-muted-foreground tabular-nums tracking-[0.04em]";
+  "font-interface text-[13px] text-muted-foreground tabular-nums";
 
 const SORTS: [Sort, string][] = [
   ["concept", "Filed"],
@@ -133,7 +135,7 @@ function TriageTallyButton({
       data-appearance="editorial"
       value={bucketKey}
     >
-      <span className="text-muted-foreground group-hover:text-foreground group-data-pressed:text-foreground flex items-baseline justify-between gap-2 text-[15px] leading-tight tabular-nums transition-colors group-data-pressed:font-semibold">
+      <span className="text-muted-foreground group-hover:text-foreground group-data-pressed:text-foreground font-interface flex items-baseline justify-between gap-2 text-sm leading-tight tabular-nums transition-colors group-data-pressed:font-semibold">
         <span>{meta.label}</span>
         <span className="font-mono text-xs">{count}</span>
       </span>
@@ -188,7 +190,7 @@ function DomainFilter({
 }) {
   return (
     <details className="group/domains border-border border-t">
-      <summary className="text-brand hover:text-foreground flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-base font-medium [&::-webkit-details-marker]:hidden">
+      <summary className="font-interface text-foreground hover:text-brand flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
         {domain ? `Domain · ${DOMAIN_META[domain].label}` : "Filter by domain"}
         <span
           aria-hidden="true"
@@ -359,25 +361,28 @@ export function QuestionsWorklist({
         ref={searchShortcutRef}
       >
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3 pb-1">
-          <div className="border-border bg-card focus-within:border-ring focus-within:ring-ring flex min-h-11 min-w-[220px] flex-1 items-center gap-2 rounded-lg border px-3 py-1.5 focus-within:ring-2">
-            <span aria-hidden="true" className={META_CLASS}>
-              Find
-            </span>
+          <div className="border-foreground-subtle/80 bg-card focus-within:border-ring focus-within:ring-ring flex min-h-11 min-w-[220px] flex-1 items-center gap-2 rounded-lg border px-3 py-1.5 focus-within:ring-2">
+            <HugeiconsIcon
+              aria-hidden="true"
+              className="text-muted-foreground shrink-0"
+              icon={Search01Icon}
+              size={20}
+            />
             <Input
               aria-label="Search open questions"
-              className="font-body text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-base outline-none"
+              className="font-interface text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-base outline-none"
               data-appearance="editorial"
               onBlur={endQueryEdit}
               onKeyDown={handleQueryKeyDown}
               onValueChange={handleQueryChange}
-              placeholder="a question or concept…"
+              placeholder="Search questions or concepts"
               ref={inputRef}
               type="search"
               value={query}
             />
             {query.length === 0 && (
               <kbd
-                className="border-border text-foreground-subtle hidden rounded border px-1.5 py-0.5 font-mono text-[10px] sm:block"
+                className="border-border text-foreground-subtle hidden rounded border px-1.5 py-0.5 font-mono text-xs sm:block"
                 title="Press / to search"
               >
                 /
@@ -400,7 +405,7 @@ export function QuestionsWorklist({
           >
             {SORTS.map(([key, label]) => (
               <SegmentedControlItem
-                className="border-border text-muted-foreground hover:bg-secondary hover:text-foreground data-checked:bg-foreground data-checked:text-background font-body min-h-10 border-r px-3 py-1.5 text-[15px] transition-colors last-of-type:border-r-0 pointer-coarse:min-h-11"
+                className="border-border text-muted-foreground hover:bg-secondary hover:text-foreground data-checked:bg-foreground data-checked:text-background font-interface min-h-10 border-r px-3 py-1.5 text-sm font-medium transition-colors last-of-type:border-r-0 pointer-coarse:min-h-11"
                 data-appearance="editorial"
                 key={key}
                 value={key}

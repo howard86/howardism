@@ -59,7 +59,7 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 const META_CLASS =
-  "font-mono text-[10.5px] text-foreground-subtle tracking-[0.08em] tabular-nums";
+  "font-interface text-[13px] text-muted-foreground tabular-nums";
 
 interface MonthGroup {
   key: string;
@@ -122,7 +122,7 @@ function ArticleRow({
           {article.title}
         </InternalLink>
         {article.description ? (
-          <p className="font-body text-muted-foreground mt-1.5 line-clamp-2 max-w-[40em] text-[15px] leading-[1.8]">
+          <p className="font-body text-muted-foreground mt-1.5 line-clamp-2 max-w-[40em] text-base leading-[1.8]">
             {plainDescription(article.description)}
           </p>
         ) : null}
@@ -201,14 +201,14 @@ export default async function ZhArticlesIndex() {
         >
           <div className="grid grid-cols-1 gap-x-11 gap-y-7 lg:grid-cols-[180px_1fr]">
             <div className="hidden lg:block">
-              <div className="text-brand font-mono text-[10.5px] font-medium tracking-[0.22em]">
+              <div className="text-brand font-mono text-xs font-medium tracking-[0.08em]">
                 第 {String(groupIndex + 1).padStart(2, "0")} /{" "}
                 {String(groups.length).padStart(2, "0")} 期
               </div>
               <div className="font-display text-brand mt-2 text-[56px] leading-[0.86] font-light tracking-[-0.045em] lg:text-[96px]">
                 {group.links.length}
               </div>
-              <div className="text-foreground-subtle mt-1 font-mono text-[10.5px] tracking-[0.14em]">
+              <div className="text-foreground-subtle mt-1 font-mono text-xs tracking-[0.08em]">
                 篇文章
               </div>
             </div>

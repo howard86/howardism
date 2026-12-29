@@ -673,6 +673,31 @@ describe("ShelfTabs history tab", () => {
     ).toBe("/articles/gamma");
   });
 
+  it("links straight to the most recent unfinished section from the homepage", async () => {
+    seedHistory([
+      { slug: "beta", pct: 0.98 },
+      { slug: "alpha", pct: 0.5 },
+    ]);
+    localStorage.setItem(
+      "howardism:reading:alpha",
+      JSON.stringify({ headingId: "trade offs", pct: 0.5 })
+    );
+
+    render(<ContinueReading compact />);
+    const link = await screen.findByRole("link", { name: CONTINUE_READING });
+    expect(link.textContent).toContain("Alpha Article");
+    expect(link.getAttribute("href")).toBe("/articles/alpha#trade%20offs");
+  });
+
+  it("links to the article when the saved position cannot be read", async () => {
+    seedHistory([{ slug: "alpha", pct: 0.5 }]);
+    localStorage.setItem("howardism:reading:alpha", "{");
+
+    render(<ContinueReading compact />);
+    const link = await screen.findByRole("link", { name: CONTINUE_READING });
+    expect(link.getAttribute("href")).toBe("/articles/alpha");
+  });
+
   it("offers no continue-reading card for a read past the resume offer", async () => {
     seedHistory([{ slug: "alpha", pct: 0.93 }]);
     render(<ContinueReading />);

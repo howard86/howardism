@@ -110,11 +110,12 @@ function collectRanges(
 const NO_MATCHES = { count: 0, current: -1 };
 const getServerSnapshot = () => NO_MATCHES;
 
-function showMatch(range: Range): void {
-  range.startContainer.parentElement?.scrollIntoView({
-    block: "center",
-    behavior: prefersReducedMotion() ? "auto" : "smooth",
-  });
+function showMatch(range: Range, behavior: ScrollBehavior): void {
+  const target = range.startContainer.parentElement;
+  // The search dialog previews the count while the article is inert.
+  if (target && !target.closest("[inert]")) {
+    target.scrollIntoView({ block: "center", behavior });
+  }
 }
 
 function createFindController() {
@@ -165,7 +166,7 @@ function createFindController() {
     registry.set(HIGHLIGHT_ACTIVE, new Highlight(ranges[current]));
     if (scrolledFor !== query) {
       scrolledFor = query;
-      showMatch(ranges[current]);
+      showMatch(ranges[current], prefersReducedMotion() ? "auto" : "smooth");
     }
     publish({ count: ranges.length, current });
 
@@ -176,7 +177,8 @@ function createFindController() {
       current = (current + offset + ranges.length) % ranges.length;
       const range = ranges[current];
       registry.set(HIGHLIGHT_ACTIVE, new Highlight(range));
-      showMatch(range);
+      // A second smooth scroll can cancel the first one mid-page in WebKit.
+      showMatch(range, "instant");
       publish({ count: ranges.length, current });
     };
     move = moveMatch;
