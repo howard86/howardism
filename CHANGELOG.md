@@ -1,3 +1,14 @@
+# [v2.68.0](https://github.com/howard86/howardism/compare/v2.67.0...v2.68.0) (2026-12-30)
+
+## ✨ New Features
+
+- [`484ca6cf`](https://github.com/howard86/howardism/commit/484ca6cf) feat(blog): illustrate the front page and resume saved sections
+- [`c0a42ba3`](https://github.com/howard86/howardism/commit/c0a42ba3) feat(blog): filter articles by topic, search and reading time
+
+## 🐛 Bug Fixes
+
+- [`e28a542d`](https://github.com/howard86/howardism/commit/e28a542d) fix(blog): keep search previews still and jump to the active match
+
 # [v2.67.0](https://github.com/howard86/howardism/compare/v2.66.0...v2.67.0) (2026-12-25)
 
 ## ✨ New Features
