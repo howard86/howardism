@@ -217,14 +217,17 @@ export function buildPaths(
     const available = steps.flatMap(({ slug, sectionId, note }) => {
       const article = articles.get(slug);
       const headings = headingsBySlug.get(slug);
+      if (!(article && headings)) {
+        return [];
+      }
       const matches = (heading: ArticleHeading) =>
         heading.depth === 2 && heading.id === sectionId;
-      const section = headings?.en.find(matches);
-      if (!(article && section)) {
+      const section = headings.en.find(matches);
+      if (!section) {
         return [];
       }
       const translatedSection = article.translatedTitle
-        ? headings?.translated?.find(matches)
+        ? headings.translated?.find(matches)
         : undefined;
       return [
         {
